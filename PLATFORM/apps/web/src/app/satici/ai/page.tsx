@@ -6,6 +6,7 @@ import { useState } from "react";
 import { fmtDate, PageHead, useLoad } from "@/components/dashboard";
 import { cert, ScoreRing, SourceTag, TrustCard, type TrustView } from "@/components/connectus";
 import { aiErrorText, ErrorBox } from "@/components/ui";
+import { Icon, type IconName } from "@/components/icons";
 import { api } from "@/lib/api";
 
 /** Üretici AI Asistanı (ConnectUs üretici AI Modu): fırsatlar, profil ve güven, teklif asistanı. */
@@ -52,10 +53,10 @@ interface Suggestion {
 }
 
 type Tab = "firsat" | "profil" | "teklif";
-const TABS: { k: Tab; title: string; text: string; qs: string[] }[] = [
-  { k: "firsat", title: "Fırsatlar", text: "Şartlarına uyduğun açık talepler", qs: ["Bana uygun hangi talepler var?", "Hangi taleplere neden giremiyorum?"] },
-  { k: "profil", title: "Profil ve güven", text: "Güven skorunu artıracak adımlar", qs: ["Güven skorumu nasıl artırırım?", "Hangi belgeyi yüklemeliyim?"] },
-  { k: "teklif", title: "Geri teklif asistanı", text: "Fiyat aralığı, termin ve not", qs: ["Bu talebe ne fiyat vermeliyim?", "Teklif notumu yaz"] },
+const TABS: { k: Tab; title: string; text: string; icon: IconName; qs: string[] }[] = [
+  { k: "firsat", title: "Fırsatlar", text: "Şartlarına uyduğun açık talepler", icon: "search", qs: ["Bana uygun hangi talepler var?", "Hangi taleplere neden giremiyorum?"] },
+  { k: "profil", title: "Profil ve güven", text: "Güven skorunu artıracak adımlar", icon: "shield", qs: ["Güven skorumu nasıl artırırım?", "Hangi belgeyi yüklemeliyim?"] },
+  { k: "teklif", title: "Geri teklif asistanı", text: "Fiyat aralığı, termin ve not", icon: "wallet", qs: ["Bu talebe ne fiyat vermeliyim?", "Teklif notumu yaz"] },
 ];
 
 export default function SellerAi() {
@@ -91,13 +92,16 @@ export default function SellerAi() {
 
       <div className="aimode-tabs">
         {TABS.map((t) => (
-          <button key={t.k} className={`aimode-tab${tab === t.k ? " active" : ""}`} onClick={() => setTab(t.k)}>
+          <button key={t.k} className={`aimode-tab${tab === t.k ? " active" : ""}`} onClick={() => setTab(t.k)} aria-pressed={tab === t.k}>
+            <span className="aimode-ico"><Icon name={t.icon} size={20} /></span>
+            {t.k === "firsat" && opps && opps.fitting.length > 0 && <span className="aimode-count">{opps.fitting.length}</span>}
             <strong>{t.title}</strong>
             <span className="subtle">{t.text}</span>
           </button>
         ))}
       </div>
       <div className="template-qs">
+        <span className="qs-label">Hızlı sor</span>
         {TABS.find((t) => t.k === tab)!.qs.map((q) => (
           <button
             key={q}
@@ -108,7 +112,9 @@ export default function SellerAi() {
               el?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           >
+            <Icon name="spark" size={14} />
             {q}
+            <span className="q-go"><Icon name="arrow" size={14} /></span>
           </button>
         ))}
       </div>

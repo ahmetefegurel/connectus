@@ -41,14 +41,24 @@
 .trust-badge { font-variant-numeric: tabular-nums; }
 
 /* ── AI Mod sekmeleri ── */
-.aimode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-.aimode-tab { font: inherit; display: flex; flex-direction: column; gap: 3px; text-align: left; min-width: 190px; flex: 1; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--stone); color: var(--ink); cursor: pointer; transition: border-color 180ms, background 180ms, transform 180ms; }
-.aimode-tab:hover { border-color: var(--ink-3); }
-.aimode-tab.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.aimode-tab.active .subtle { color: color-mix(in srgb, var(--paper) 70%, transparent); }
-.aimode-tab strong { font-size: 14.5px; letter-spacing: -0.015em; }
-.template-qs { display: flex; flex-wrap: wrap; gap: 8px; }
-.template-qs .chip { text-align: left; }
+.aimode-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+.aimode-tab { position: relative; font: inherit; display: flex; flex-direction: column; gap: 4px; text-align: left; min-width: 190px; flex: 1; padding: 16px 18px; border-radius: 22px; border: 1.5px solid var(--line); background: var(--stone); color: var(--ink); cursor: pointer; box-shadow: 0 10px 24px -22px rgba(30,26,23,.5); transition: border-color 180ms, background 180ms, transform 250ms var(--ease-pop), box-shadow 250ms; }
+.aimode-tab:hover { border-color: var(--copper-glow); transform: translateY(-2px); box-shadow: 0 18px 32px -24px rgba(93,46,28,.55); }
+.aimode-tab.active { background: var(--copper-gradient); border-color: transparent; color: var(--copper-ink); box-shadow: 0 18px 34px -20px rgba(93,46,28,.75); }
+.aimode-tab.active .subtle { color: rgba(251,243,232,.82); }
+.aimode-tab strong { font-size: 15.5px; letter-spacing: -0.02em; }
+.aimode-ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: var(--copper-tint); color: var(--copper-deep); margin-bottom: 6px; transition: background 180ms, color 180ms; }
+.aimode-tab.active .aimode-ico { background: rgba(251,243,232,.18); color: var(--copper-ink); }
+.aimode-count { position: absolute; top: 14px; right: 14px; min-width: 26px; height: 26px; padding: 0 8px; display: inline-grid; place-items: center; border-radius: 999px; background: var(--copper); color: var(--copper-ink); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.aimode-tab.active .aimode-count { background: var(--copper-ink); color: var(--copper-deep); }
+/* Hazır sorular: basılabilir oldukları belli olsun */
+.template-qs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qs-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-right: 4px; }
+.template-qs .chip { display: inline-flex; align-items: center; gap: 8px; text-align: left; padding: 9px 14px 9px 12px; border-radius: 999px; border: 1.5px solid var(--copper-glow); background: #fffaf3; color: var(--copper-deep); font-weight: 600; font-size: 14px; cursor: pointer; box-shadow: 0 6px 14px -12px rgba(93,46,28,.6); transition: background 160ms, border-color 160ms, transform 220ms var(--ease-pop); }
+.template-qs .chip:hover { background: var(--copper-tint); border-color: var(--copper); transform: translateY(-1px); }
+.template-qs .chip svg { flex-shrink: 0; }
+.template-qs .chip .q-go { opacity: 0.6; transition: transform 200ms var(--ease-out), opacity 160ms; }
+.template-qs .chip:hover .q-go { opacity: 1; transform: translateX(2px); }
 .compare-table th, .compare-table td { vertical-align: top; }
 .compare-table thead th { text-transform: none; letter-spacing: -0.01em; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 650; color: var(--ink); }
 .compare-table thead th .subtle { font-size: 12.5px; }

@@ -185,7 +185,10 @@
 .badge-count { font-size: 14px; color: var(--ink-2); background: var(--paper-2); border-radius: 999px; padding: 6px 12px; }
 .badge-count strong { color: var(--copper-deep); font-size: 16px; }
 .badge-sub { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
-.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 14px; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 14px 10px; }
+.badge-board .badge-item > span:not(.seal):not(.badge-prog) { display: none; }
+.badge-board .badge-item.locked > span:not(.seal) { display: block; }
+.badge-board .badge-item strong { font-size: 13.5px; }
 .badge-item { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
 .badge-item .seal { margin-bottom: 6px; }
 .badge-item strong { font-size: 15px; letter-spacing: -0.02em; }
@@ -204,7 +207,11 @@
 
 /* ── Alıcı talepleri (satıcı): değişkenler ve teklif ver öne çıksın ── */
 .rfq-card { display: flex; flex-direction: column; gap: 16px; }
-.rfq-card.dim { background: var(--paper); }
+/* Şartlarına uymadığın talepler: renkler kalır, kart soluklaşır; üstüne gelince netleşir */
+.rfq-card.dim > *:not(.rfq-fit):not(.rfq-foot) { opacity: 0.6; filter: saturate(0.75); transition: opacity 220ms, filter 220ms; }
+.rfq-card.dim:hover > * { opacity: 1; filter: none; }
+.rfq-card.dim .rfq-foot .btn { border-color: var(--copper-glow); color: var(--copper-deep); background: var(--copper-tint); }
+.rfq-card.dim .rfq-foot .btn:hover { border-color: var(--copper); background: var(--copper-glow); }
 .rfq-title { margin: 0; font-size: 21px; letter-spacing: -0.03em; line-height: 1.2; }
 .rfq-score { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; width: 70px; height: 70px; border-radius: 20px; background: var(--ok-tint); color: var(--ok); }
 .rfq-score strong { font-size: 26px; line-height: 1; letter-spacing: -0.04em; }

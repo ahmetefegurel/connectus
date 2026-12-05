@@ -46,7 +46,7 @@ describe("satıcı üyelik paketleri", () => {
     expect(plans.body.map((p: any) => p.tier)).toEqual(["BASLANGIC", "GUMUS", "ALTIN"]);
     const me = await call("GET", "/membership/me", "s1");
     expect(me.body.tier).toBe("GUMUS");
-    expect(me.body.feeRateBps).toBe(250);
+    expect(me.body.feeRateBps).toBe(260);
     expect(me.body.usage.activeProducts).toBeGreaterThan(0);
     expect((await call("GET", "/membership/me", "buyer")).status).toBe(403);
   });
@@ -57,7 +57,7 @@ describe("satıcı üyelik paketleri", () => {
     expect(r.body.charged).toBe(planFor("ALTIN").yearlyMonthlyPrice * 12);
     const me = await call("GET", "/membership/me", "s1");
     expect(me.body.tier).toBe("ALTIN");
-    expect(me.body.feeRateBps).toBe(200);
+    expect(me.body.feeRateBps).toBe(220);
     expect(me.body.usage.maxActiveProducts).toBeNull();
     const list = await call("GET", "/products?pageSize=60");
     const mine = await call("GET", `/products?q=${encodeURIComponent("Demir Ahşap")}&pageSize=60`);
@@ -68,7 +68,7 @@ describe("satıcı üyelik paketleri", () => {
 
   it("Başlangıç paketinde aylık teklif limiti uygulanır", async () => {
     const usage = (await call("GET", "/membership/me", "s2")).body.usage;
-    expect(usage.monthlyQuotes).toBe(10);
+    expect(usage.monthlyQuotes).toBe(5);
     const left = usage.monthlyQuotes - usage.quotesThisMonth; // seed'de verilmiş teklifler de sayılır
     const ids: string[] = [];
     for (let i = 0; i <= left; i++) {

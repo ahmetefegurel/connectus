@@ -149,8 +149,6 @@ export default function ProfileAi() {
         belgenizi yükleyin: AI belgeyi okur, kurallar profilinizle tutarlılığını kontrol eder, güven skorunuz güncellenir.
       </p>
 
-      {pub && <BadgeBoard badges={computeBadges(pub, cap?.trust ?? null)} />}
-
       <div className="agent-layout">
         <div className="stack">
           <div className="card stack">
@@ -271,6 +269,8 @@ export default function ProfileAi() {
           )}
         </aside>
       </div>
+
+      {pub && <BadgeBoard badges={computeBadges(pub, cap?.trust ?? null)} />}
     </div>
   );
 }

@@ -71,7 +71,7 @@ export default function MyPlan() {
       {data && plan && (
         <>
           <div className="kpi-grid">
-            <Kpi accent label="Mevcut paket" value={plan.name.replace(" Tedarikçi", "")} hint={data.tier === "BASLANGIC" ? "Ücretsiz paket" : <TierBadge tier={data.tier} />} />
+            <Kpi accent label="Mevcut paket" value={plan.name.replace(" Paket", "")} hint={data.tier === "BASLANGIC" ? "Ücretsiz paket" : <TierBadge tier={data.tier} />} />
             <Kpi label="Güvenli ödeme bedeli" value={`%${(data.feeRateBps / 100).toLocaleString("tr-TR")}`} hint="tamamlanan siparişin mal bedelinden" />
             <Kpi label="Yenileme" value={data.renewsAt ? fmtDate(data.renewsAt) : "—"} hint={data.period === "YEARLY" ? "Yıllık ödeme" : data.period === "MONTHLY" ? "Aylık ödeme" : "Ücretsiz paket"} />
             <Kpi label="Son 30 gün satış" value={formatTL(data.last30DaysGross)} hint="maliyet karşılaştırmasında kullanılır" />

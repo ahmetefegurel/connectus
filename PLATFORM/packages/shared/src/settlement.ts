@@ -2,7 +2,7 @@ import { applyBps, type Bps, type Kurus } from "./money";
 
 /**
  * Karar 12: Platform komisyonu ile ödeme/taksit maliyeti tamamen ayrıdır.
- *  - Platform güvenli ödeme bedeli: satıcıdan, mal bedelinin KDV hariç tutarı üzerinden %2-%3 (+ %20 KDV, satıcıya faturalanır).
+ *  - Platform güvenli ödeme bedeli: satıcıdan, mal bedelinin KDV hariç tutarı üzerinden %2,2-%3,5 (+ %20 KDV, satıcıya faturalanır).
  *    KDV satıcının geliri değil, devlete geçer; komisyon onun üzerinden alınmaz (pazaryerlerinde yaygın uygulama)
  *  - Taksit vade farkı: alıcıya ödeme ekranında şeffaf gösterilir ve alıcı öder (PSP'ye geçer)
  *  - Tek çekim kart işlem bedeli: satıcı hakedişinden ayrı kalem olarak düşülür

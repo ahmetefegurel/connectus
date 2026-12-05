@@ -483,6 +483,13 @@ td.r, th.r { text-align: right; }
 .plan-perks li { display: flex; gap: 8px; align-items: flex-start; }
 .plan-perks svg { color: var(--copper); flex-shrink: 0; margin-top: 2px; }
 .plan-featured { border: 0; }
+/* Gümüş Paket kartı: metal gümüş (Altın bakır kartla eşleşsin) */
+.plan-silver { position: relative; overflow: hidden; background: linear-gradient(150deg, #ffffff 0%, #e6ecf4 30%, #c3cedc 62%, #eef2f8 100%); border: 1px solid #a9b6c8; color: #15233a; box-shadow: inset 0 1px 0 #fff, 0 22px 40px -28px rgba(40,60,95,.55); }
+.plan-silver::before { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.65) 45%, transparent 60%); background-size: 260% 100%; animation: tier-shine 6s linear infinite; pointer-events: none; }
+.plan-silver > * { position: relative; }
+.plan-silver .eyebrow, .plan-silver .plan-sub, .plan-silver .plan-price span { color: #4a5a72; }
+.plan-silver .plan-perks svg { color: #3f5578; }
+.plan-silver.plan-current { border-color: var(--ok); }
 .plan-featured .plan-name, .plan-featured .plan-price strong { color: #fff; }
 .plan-featured .plan-price span, .plan-featured .plan-sub { color: rgba(251, 243, 232, .7); }
 .plan-featured .plan-perks svg { color: var(--copper-glow); }

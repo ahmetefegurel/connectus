@@ -6,8 +6,8 @@ import { useState } from "react";
 import { Icon } from "./icons";
 
 export function TierBadge({ tier }: { tier?: string | null }) {
-  if (tier === "ALTIN") return <span className="badge tier-gold">★ Altın Tedarikçi</span>;
-  if (tier === "GUMUS") return <span className="badge tier-silver">◆ Gümüş Tedarikçi</span>;
+  if (tier === "ALTIN") return <span className="badge tier-gold">★ Altın Paket</span>;
+  if (tier === "GUMUS") return <span className="badge tier-silver">◆ Gümüş Paket</span>;
   return null;
 }
 
@@ -56,7 +56,7 @@ export function PlansGrid({
         const isCurrent = current === p.tier;
         const featured = p.tier === "ALTIN";
         return (
-          <div key={p.tier} className={`plan${featured ? " plan-featured copper" : ""}${isCurrent ? " plan-current" : ""}`}>
+          <div key={p.tier} className={`plan${featured ? " plan-featured copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
             <div className="row-between">
               <span className="eyebrow">{p.tagline}</span>
               {isCurrent && <span className="badge badge-ok">Mevcut paket</span>}

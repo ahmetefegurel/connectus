@@ -26,7 +26,7 @@ export default function PlansPage() {
       <PlanTable />
       <div className="alert alert-info">
         <strong>Komisyon nasıl hesaplanır?</strong> Güvenli ödeme bedeli yalnızca tamamlanan siparişin mal bedelinden alınır; üyelik ücreti ayrıca
-        faturalanır. Ayda 100.000 TL satan bir satıcı Başlangıç’ta 3.000 TL, Altın’da 2.000 TL + 1.999 TL (yıllık) öder: satış büyüdükçe üst paket
+        faturalanır. Ayda 100.000 TL satan bir satıcı Başlangıç’ta 3.500 TL, Altın’da 2.200 TL + 1.990 TL (yıllık) öder: satış büyüdükçe üst paket
         kendini öder. {seller && <Link href="/satici/uyelik"><strong>Kendi satışınla hesapla →</strong></Link>}
       </div>
     </div>

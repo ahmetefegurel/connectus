@@ -343,9 +343,7 @@ export function BadgeBoard({ badges }: { badges: Badge[] }) {
           <strong className="num">{won.length}</strong> / {badges.length} damga
         </span>
       </div>
-      <p className="subtle" style={{ margin: 0 }}>
-        Damgalar mağaza sayfanda alıcılara görünür ve aramada öne çıkarır. Her biri gerçek bir veriye bağlı: belge, sevk süresi, yanıt hızı, alıcı puanı.
-      </p>
+      <p className="subtle" style={{ margin: 0 }}>Mağaza sayfanda alıcılara görünür. Her biri gerçek bir veriye bağlı: belge, sevk süresi, yanıt hızı, alıcı puanı.</p>
 
       <div className="badge-sub">Kazandıkların</div>
       {won.length === 0 ? (
@@ -353,8 +351,8 @@ export function BadgeBoard({ badges }: { badges: Badge[] }) {
       ) : (
         <div className="badge-grid">
           {won.map((b, i) => (
-            <div className="badge-item" key={b.id}>
-              <Seal badge={b} tilt={TILTS[i % TILTS.length]} />
+            <div className="badge-item" key={b.id} title={b.how}>
+              <Seal badge={b} size={66} tilt={TILTS[i % TILTS.length]} />
               <strong>{b.name}</strong>
               <span>{b.how}</span>
             </div>
@@ -368,7 +366,7 @@ export function BadgeBoard({ badges }: { badges: Badge[] }) {
           <div className="badge-grid">
             {next.map((b) => (
               <div className="badge-item locked" key={b.id}>
-                <Seal badge={b} />
+                <Seal badge={b} size={66} />
                 <strong>{b.name}</strong>
                 <span>{b.how}</span>
                 {b.progress && <span className="badge-prog num">{progressText(b)}</span>}
