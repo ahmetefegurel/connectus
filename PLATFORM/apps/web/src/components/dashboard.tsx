@@ -17,6 +17,7 @@ export interface DashItem {
   count?: number;
   /** Aynı menü öğesinin kapsadığı diğer sayfalar (ör. Ürün ekle → katalog aktar) */
   also?: string[];
+  icon?: IconName;
 }
 export interface DashGroup {
   label: string;
@@ -34,8 +35,19 @@ export function VerificationBadge({ status }: { status: string }) {
   return <span className={`badge ${v.tone}`}>{v.label}</span>;
 }
 
-/** Alibaba "My Alibaba" tarzı sol menülü panel iskeleti. 900px altında menü yatay çiplere döner. */
-export function DashboardShell({ title, groups, children, cta }: { title: string; groups: DashGroup[]; children: ReactNode; cta?: ReactNode }) {
+/** Firma adının baş harfleri (ör. "Demir Ahşap Mobilya" → "DA") */
+export function orgInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !/^(san|tic|ltd|şti|a\.?ş)\.?$/i.test(w))
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toLocaleUpperCase("tr-TR"))
+    .join("");
+}
+
+/** Alibaba "My Alibaba" tarzı sol menülü panel iskeleti. 900px altında menü yatay çiplere döner.
+ *  storeHref: firmanın herkese açık mağaza sayfası; firma adının hemen altında, her sayfada görünür. */
+export function DashboardShell({ title, groups, children, cta, storeHref }: { title: string; groups: DashGroup[]; children: ReactNode; cta?: ReactNode; storeHref?: string }) {
   const path = usePathname();
   const { me } = useAuth();
   // En uzun eşleşen bağlantı aktif olur (ör. /satici/finans/islemler, /satici/finans'ı ezmesin)
@@ -49,29 +61,47 @@ export function DashboardShell({ title, groups, children, cta }: { title: string
     <div className="dash">
       <aside className="dash-nav" aria-label={`${title} menüsü`}>
         <div className="dash-org">
-          <div className="eyebrow">{title}</div>
           {me && (
             <>
-              <strong>{me.org.legalName}</strong>
+              <div className="dash-org-id">
+                <span className="org-mono" aria-hidden>{orgInitials(me.org.legalName)}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="eyebrow">{title}</div>
+                  <strong title={me.org.legalName}>{me.org.legalName}</strong>
+                </div>
+              </div>
               <VerificationBadge status={me.org.verificationStatus} />
             </>
+          )}
+          {storeHref && (
+            <Link href={storeHref} target="_blank" className="dash-store">
+              <Icon name="store" size={16} />
+              <span>Mağaza sayfam</span>
+              <Icon name="external" size={14} />
+            </Link>
           )}
         </div>
         {cta}
         {groups.map((g) => (
           <nav className="dash-group" key={g.label} aria-label={g.label}>
             <div className="eyebrow">{g.label}</div>
-            {g.items.map((i) => (
-              <Link
-                key={i.href}
-                href={i.href}
-                className={`dash-link ${i.href === activeHref ? "active" : ""}`}
-                aria-current={i.href === activeHref ? "page" : undefined}
-              >
-                <span>{i.label}</span>
-                {i.count ? <span className="dash-count">{i.count}</span> : i.external ? <span className="ext">↗</span> : null}
-              </Link>
-            ))}
+            <div className="dash-links">
+              {g.items.map((i) => (
+                <Link
+                  key={i.href}
+                  href={i.href}
+                  className={`dash-link ${i.href === activeHref ? "active" : ""}`}
+                  aria-current={i.href === activeHref ? "page" : undefined}
+                >
+                  {i.icon && <Icon name={i.icon} size={16} />}
+                  <span className="dash-link-label">{i.label}</span>
+                  {i.count ? <span className="dash-count">{i.count}</span> : null}
+                  <span className="dash-chev" aria-hidden>
+                    <Icon name={i.external ? "external" : "chevron"} size={14} />
+                  </span>
+                </Link>
+              ))}
+            </div>
           </nav>
         ))}
       </aside>

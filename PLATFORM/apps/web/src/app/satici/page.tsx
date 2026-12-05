@@ -2,8 +2,8 @@
 
 import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
-import { AddProductsHero } from "@/components/add-products";
-import { DashBoard, fmtDate, hoursLabel, Kpi, useLoad } from "@/components/dashboard";
+import { DashBoard, fmtDate, hoursLabel, Kpi, orgInitials, useLoad, VerificationBadge } from "@/components/dashboard";
+import { Icon } from "@/components/icons";
 import { fmtRating } from "@/components/reviews";
 import { ErrorBox, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/lib/store";
@@ -18,8 +18,7 @@ function minutes(m: number | null) {
 }
 
 /** Performans ve rozetler: alıcıların mağaza sayfasında gördüğü karne */
-function Scorecard({ orgId, holdHours }: { orgId: string; holdHours?: number }) {
-  const { data, error } = useLoad<SellerProfile>(`/sellers/${orgId}/profile`);
+function Scorecard({ data, error, holdHours }: { data: SellerProfile | null; error: string | null; holdHours?: number }) {
   if (error) return <div className="card subtle">Satıcı karnesi firma doğrulaması tamamlanınca görünür.</div>;
   if (!data) return null;
   const st = data.stats;
@@ -41,6 +40,66 @@ function Scorecard({ orgId, holdHours }: { orgId: string; holdHours?: number }) 
       </div>
       <p className="subtle">Bu karne mağaza sayfanızda alıcılara gösterilir. Hızlı yanıt ve zamanında sevk aramada üst sıralara çıkarır.</p>
     </div>
+  );
+}
+
+/** KPI kutularında kuruşsuz tutar: ₺691.416 (kutuya sığar, sağ-sol boşluk dengeli kalır) */
+const tl0 = (kurus: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(kurus / 100);
+
+/** Genel bakışın tepesi: firma kimliği büyük, mağaza sayfası tek tıkta, bugün bekleyen işler */
+function StoreHero({ s, profile }: { s: SellerStats | null; profile: SellerProfile | null }) {
+  const { me } = useAuth();
+  if (!me) return null;
+  const st = profile?.stats;
+  const todo = s
+    ? [
+        { n: s.actions.invoiceNeeded, label: "fatura bekliyor" },
+        { n: s.actions.shipNeeded, label: "kargolanacak" },
+        { n: s.actions.disputes, label: "ihtilaflı" },
+      ].filter((t) => t.n > 0)
+    : [];
+  return (
+    <section className="org-hero" aria-label="Mağazam">
+      <div className="org-hero-main">
+        <span className="org-mono lg" aria-hidden>{orgInitials(me.org.legalName)}</span>
+        <div className="org-hero-id">
+          <div className="eyebrow">Firmam · Genel bakış</div>
+          <h1>{me.org.legalName}</h1>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <VerificationBadge status={me.org.verificationStatus} />
+            {profile?.manufacturerBadge && <span className="badge badge-brand">Üretici · Fabrika</span>}
+            {me.org.city && <span className="badge">{me.org.city}</span>}
+          </div>
+          <div className="org-facts">
+            {s && <span><strong className="num">{s.products.total}</strong> ürün · <span className="num">{s.products.active}</span> aktif</span>}
+            {st?.ratingAvg != null && <span>★ <strong className="num">{fmtRating(st.ratingAvg)}</strong> · {st.reviewCount} değerlendirme</span>}
+            {st && <span><strong className="num">{st.completedOrderCount}</strong> tamamlanan sipariş</span>}
+          </div>
+        </div>
+        <div className="org-hero-actions">
+          <Link href={`/magaza/${me.org.id}`} target="_blank" className="btn btn-primary">
+            <Icon name="store" size={17} /> Mağaza sayfamı aç <Icon name="external" size={14} />
+          </Link>
+          <Link href="/satici/ayarlar" className="btn">
+            <Icon name="sliders" size={16} /> Mağaza ayarları
+          </Link>
+        </div>
+      </div>
+      {s && (
+        <div className="org-today">
+          <span className="eyebrow">Bugün</span>
+          {todo.length === 0 ? (
+            <span className="subtle">Bekleyen işin yok. Yeni siparişler burada görünür.</span>
+          ) : (
+            todo.map((t) => (
+              <Link key={t.label} href="/satici/siparisler" className="today-chip">
+                <span className="dash-count">{t.n}</span> {t.label} <Icon name="chevron" size={13} />
+              </Link>
+            ))
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -78,20 +137,21 @@ export default function SellerOverview() {
   const { me } = useAuth();
   const stats = useLoad<SellerStats>("/dashboard/seller/stats");
   const fin = useLoad<SellerSummary>("/finance/seller/summary");
+  const profile = useLoad<SellerProfile>(me ? `/sellers/${me.org.id}/profile` : null);
   const s = stats.data;
   const f = fin.data;
   const totalActions = s ? s.actions.invoiceNeeded + s.actions.shipNeeded + s.actions.disputes : 0;
 
   return (
     <div className="stack-lg">
-      <AddProductsHero total={s?.products.total} />
+      <StoreHero s={s} profile={profile.data} />
       <ErrorBox error={stats.error ?? fin.error} />
 
       <DashBoard meta="Son 30 gün · satış, para ve vitrin">
         <div className="kpi-grid">
-          <Kpi icon="wallet" label="Ciro" value={s ? formatTL(s.last30Days.gross) : "…"} trend={s ? trendPct(s.last30Days.gross, s.previous30Days.gross) : null} hint={s ? (s.previous30Days.gross ? "önceki 30 güne göre" : "Önceki dönemde satış yok") : undefined} />
+          <Kpi icon="wallet" label="Ciro" value={s ? tl0(s.last30Days.gross) : "…"} trend={s ? trendPct(s.last30Days.gross, s.previous30Days.gross) : null} hint={s ? (s.previous30Days.gross ? "önceki 30 güne göre" : "Önceki dönemde satış yok") : undefined} />
           <Kpi icon="box" label="Sipariş" value={s ? <span className="num">{s.last30Days.orders}</span> : "…"} hint={s ? `Ortalama sepet ${formatTL(s.last30Days.avgOrderValue)}` : undefined} />
-          <Kpi icon="shield" label="Teslim onayı bekleyen" value={f ? formatTL(f.pendingInEscrow) : "…"} hint={f ? `${f.pendingOrderCount} sipariş, onayla aktarılır` : undefined} accent />
+          <Kpi icon="shield" label="Teslim onayı bekleyen" value={f ? tl0(f.pendingInEscrow) : "…"} hint={f ? `${f.pendingOrderCount} sipariş, onayla aktarılır` : undefined} accent />
           <Kpi icon="store" label="Aktif ürün" value={s ? <span className="num">{s.products.active}</span> : "…"} hint={s ? `${s.products.total} üründen` : undefined} />
         </div>
       </DashBoard>
@@ -103,7 +163,7 @@ export default function SellerOverview() {
         </div>
       )}
 
-      {me && <Scorecard orgId={me.org.id} holdHours={f?.holdPolicy.holdHours} />}
+      {me && <Scorecard data={profile.data} error={profile.error} holdHours={f?.holdPolicy.holdHours} />}
 
       <div className="grid-2" style={{ alignItems: "start" }}>
         <div className="card stack">

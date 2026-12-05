@@ -37,6 +37,14 @@ const P: Record<string, string> = {
   toy: "M12 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6 21a6 6 0 0 1 12 0zM8 13h8",
   globe: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9M12 3c-2.5 2.7-3.8 5.7-3.8 9s1.3 6.3 3.8 9",
   table: "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14",
+  chevron: "M9 6l6 6-6 6",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+  chart: "M4 20V11M10 20V5M16 20v-8M3 20h18",
+  lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
+  sliders: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
+  external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  plus: "M12 5v14M5 12h14",
   upload: "M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4",
 };
 

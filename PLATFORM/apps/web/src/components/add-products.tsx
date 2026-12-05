@@ -1,59 +1,93 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Icon } from "@/components/icons";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { CatalogImport, type CatalogSource } from "@/components/catalog-import";
+import { PageHead } from "@/components/dashboard";
+import { Icon, type IconName } from "@/components/icons";
+import { ProductStudio } from "@/components/product-studio";
 
-/** Satıcı panelinin ana işi: ürün ekleme. Sol menünün tepesinde her sayfada görünür. */
+/** Ürün ekleme yolları. Adres: /satici/urun-ekle?yol=<id> */
+export type AddWay = "foto" | "katalog" | "excel" | "site";
+const WAYS: { id: AddWay; icon: IconName; tag: string; title: string; desc: string }[] = [
+  { id: "foto", icon: "camera", tag: "Tek ürün · AI", title: "Fotoğraftan ürün", desc: "Bir fotoğraf çek, AI ilanı 30 saniyede doldurur." },
+  { id: "katalog", icon: "upload", tag: "Toplu · AI", title: "PDF / fotoğraf katalog", desc: "Basılı katalog, fiyat listesi, WhatsApp görseli." },
+  { id: "excel", icon: "table", tag: "Toplu", title: "Excel / CSV", desc: "Muhasebe ya da stok programından dışa aktarım." },
+  { id: "site", icon: "globe", tag: "Toplu · AI", title: "Web sitem", desc: "E-ticaret sitendeki tüm ürünler, fiyat ve görselle." },
+];
+const TO_SOURCE: Record<Exclude<AddWay, "foto">, CatalogSource> = { katalog: "file", excel: "sheet", site: "url" };
+const FROM_SOURCE: Record<CatalogSource, AddWay> = { file: "katalog", sheet: "excel", url: "site" };
+
+export const addHref = (way: AddWay) => `/satici/urun-ekle?yol=${way}`;
+
+/** Sol menünün tepesinde her sayfada: iki ekleme yolu, eşit ağırlıkta */
 export function AddProductsCta() {
   const path = usePathname();
-  const onAdd = path.startsWith("/satici/urun-ekle") || path.startsWith("/satici/katalog-aktar");
+  const onAdd = path.startsWith("/satici/urun-ekle");
   return (
-    <div className="copper add-cta">
-      <span className="eyebrow">Mağazanı büyüt</span>
-      <Link href="/satici/urun-ekle" className={`add-cta-main${onAdd ? " on" : ""}`}>
-        <Icon name="camera" size={18} />
-        <span>Ürün ekle</span>
+    <div className={`copper add-cta${onAdd ? " on" : ""}`}>
+      <span className="eyebrow">Ürün ekle</span>
+      <Link href={addHref("foto")} className="add-cta-btn">
+        <Icon name="camera" size={17} />
+        <span>Fotoğraftan ürün</span>
       </Link>
-      <Link href="/satici/katalog-aktar" className="add-cta-sub">
-        <Icon name="upload" size={15} />
+      <Link href={addHref("katalog")} className="add-cta-btn">
+        <Icon name="upload" size={17} />
         <span>Katalog aktar</span>
       </Link>
     </div>
   );
 }
 
-/** Genel bakışın en üstünde: iki ekleme yolu, büyük ve net */
-export function AddProductsHero({ total }: { total?: number }) {
+/** Ürün ekle sayfası: dört yol yan yana; seçilen kartın içeriği hemen altında açılır, tekrar basınca kapanır. */
+export function AddProducts() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const raw = params.get("yol");
+  const way = WAYS.some((w) => w.id === raw) ? (raw as AddWay) : null;
+  const go = (w: AddWay | null) => router.replace(w ? addHref(w) : "/satici/urun-ekle", { scroll: false });
+
   return (
-    <section className="add-hero" aria-label="Ürün ekle">
-      <div className="add-hero-head">
-        <div>
-          <div className="eyebrow">Firmam · Genel bakış</div>
-          <h1>
-            Vitrinine <span className="serif">ürün ekle</span>
-          </h1>
-          <p className="muted">
-            {total ? `Mağazanda ${total} ürün var. ` : ""}Tek ürünü fotoğraftan, bütün kataloğu tek seferde ekle. AI başlığı, kategoriyi, HS kodunu ve fiyat basamaklarını doldurur, sen onaylarsın.
-          </p>
-        </div>
+    <div className="stack-lg">
+      <PageHead eyebrow="Firmam · Ürün ekle" title="Mağazana" accent="ürün ekle" />
+      <p className="muted" style={{ margin: "-8px 0 0", maxWidth: 720 }}>
+        Bir yol seç. Tek ürünü fotoğraftan, bütün kataloğu tek seferde ekleyebilirsin; AI başlığı, kategoriyi ve HS kodunu doldurur, sen onaylarsın.
+      </p>
+
+      <div className="way-grid" role="tablist" aria-label="Ürün ekleme yolu">
+        {WAYS.map((w) => {
+          const on = way === w.id;
+          return (
+            <button
+              key={w.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls="way-panel"
+              className={`way${on ? " on" : ""}`}
+              onClick={() => go(on ? null : w.id)}
+            >
+              <span className="way-ico"><Icon name={w.icon} size={22} /></span>
+              <span className="eyebrow">{w.tag}</span>
+              <strong>{w.title}</strong>
+              <span className="way-desc">{w.desc}</span>
+              <span className="way-go">
+                {on ? "Kapat" : "Aç"} <Icon name="chevron" size={15} />
+              </span>
+            </button>
+          );
+        })}
       </div>
-      <div className="add-hero-grid">
-        <Link href="/satici/urun-ekle" className="add-option copper">
-          <span className="add-ico"><Icon name="camera" size={26} /></span>
-          <span className="eyebrow">Tek ürün · AI</span>
-          <strong>Fotoğraftan ürün ekle</strong>
-          <span className="add-desc">Bir fotoğraf çek, ilan 30 saniyede hazır.</span>
-          <span className="add-go">Başla <Icon name="arrow" size={16} /></span>
-        </Link>
-        <Link href="/satici/katalog-aktar" className="add-option">
-          <span className="add-ico"><Icon name="upload" size={26} /></span>
-          <span className="eyebrow">Toplu · AI</span>
-          <strong>Kataloğunu aktar</strong>
-          <span className="add-desc">Excel listesi, PDF katalog ya da web siten. Yüzlerce ürün tek seferde.</span>
-          <span className="add-go">Aktar <Icon name="arrow" size={16} /></span>
-        </Link>
+
+      <div id="way-panel" role="tabpanel">
+        {way === "foto" && <ProductStudio />}
+        {way && way !== "foto" && <CatalogImport source={TO_SOURCE[way]} onSourceChange={(s) => go(FROM_SOURCE[s])} />}
+        {!way && (
+          <div className="way-empty">
+            <Icon name="arrow" size={16} /> Yukarıdan bir yol seç; ayrıntıları burada açılır.
+          </div>
+        )}
       </div>
-    </section>
+    </div>
   );
 }
