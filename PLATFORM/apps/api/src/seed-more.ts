@@ -18,6 +18,8 @@ import { MORE_C_CATEGORIES, MORE_C_ITEMS, MORE_C_SELLERS } from "./seed-more-c";
 import photosC from "./seed-photos-more-c.json";
 import { MORE_A_CATEGORIES, MORE_A_ITEMS, MORE_A_SELLERS } from "./seed-more-a";
 import photosA from "./seed-photos-more-a.json";
+import photosH from "./seed-photos-more-h.json";
+import { MH_CATEGORIES, MH_ITEMS, MH_SELLERS } from "./synthetic/sellers";
 
 export type MoreSeller = {
   key: string; email: string; name: string; legalName: string; city: string; district: string;
@@ -36,6 +38,8 @@ const GROUPS: { categories: [string, string, string, number][]; sellers: MoreSel
   { categories: MORE_F_CATEGORIES, sellers: MORE_F_SELLERS, items: MORE_F_ITEMS, photos: photosF as Record<string, SeedPhoto> },
   { categories: MORE_C_CATEGORIES, sellers: MORE_C_SELLERS, items: MORE_C_ITEMS, photos: photosC as Record<string, SeedPhoto> },
   { categories: MORE_A_CATEGORIES, sellers: MORE_A_SELLERS, items: MORE_A_ITEMS, photos: photosA as Record<string, SeedPhoto> },
+  // Mobilya hırdavatı dikeyi (sentetik sohbet verisiyle eşleştirme demosu)
+  { categories: MH_CATEGORIES, sellers: MH_SELLERS.map(({ traits: _t, products: _p, ...s }) => s), items: MH_ITEMS, photos: photosH as Record<string, SeedPhoto> },
 ];
 
 export const MORE = {

@@ -50,6 +50,13 @@
       "when": 1796472134343,
       "tag": "0006_bizarre_stryfe",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796485084392,
+      "tag": "0007_trade_conversations",
+      "breakpoints": true
     }
   ]
 }

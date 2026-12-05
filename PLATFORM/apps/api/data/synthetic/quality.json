@@ -1,0 +1,156 @@
+{
+  "total": 1601,
+  "messages": {
+    "total": 12193,
+    "perConversation": 7.6
+  },
+  "outcomes": {
+    "NO_DEAL": {
+      "count": 1054,
+      "share": 0.658,
+      "target": "%55–75 (B2B sorgu→sipariş dönüşümü düşük; çoğu teklif sonuçsuz)",
+      "ok": true
+    },
+    "COMPLETED": {
+      "count": 511,
+      "share": 0.319,
+      "target": "%22–42",
+      "ok": true
+    },
+    "RETURNED": {
+      "count": 36,
+      "share": 0.022,
+      "target": "%1–6 (siparişlerin %3–10'u)",
+      "ok": true
+    }
+  },
+  "returnShareOfOrders": {
+    "value": 0.066,
+    "target": "%3–10",
+    "ok": true
+  },
+  "reasons": {
+    "fiyat": 222,
+    "cevapsiz": 125,
+    "alici_vazgecti": 483,
+    "sorunsuz": 175,
+    "pazarlikla_dondu": 185,
+    "tekrar_siparis": 105,
+    "kapasite": 170,
+    "alternatifle_kurtarildi": 46,
+    "termin": 12,
+    "kalite": 14,
+    "platform_disi": 42,
+    "hasar_eksik": 9,
+    "olcu_uyumsuz": 8,
+    "renk_farki": 5
+  },
+  "diversity": {
+    "distinct1": 0.014,
+    "distinct2": 0.077,
+    "duplicateMessageShare": 0.642,
+    "nearDuplicateConversationShare": 0,
+    "openingVariety": 0.998
+  },
+  "leakage": {
+    "bestSingleTokenAccuracy": 0.687,
+    "token": "biraz",
+    "majorityBaseline": 0.658,
+    "ok": true
+  },
+  "coverage": {
+    "sellers": 18,
+    "minPerSeller": 10,
+    "families": {
+      "teker": 349,
+      "ayak": 140,
+      "mentese": 126,
+      "amortisor": 100,
+      "kulp": 187,
+      "vida": 217,
+      "ray": 144,
+      "sunger": 161,
+      "kumas": 101,
+      "levha": 76
+    },
+    "buyerTypes": {
+      "koltuk imalatçısı": 272,
+      "ofis mobilyası üreticisi": 218,
+      "mobilya mağazası": 166,
+      "yatak ve baza üreticisi": 184,
+      "e-ticaret satıcısı": 170,
+      "hırdavat bayisi": 232,
+      "mutfak dolabı atölyesi": 190,
+      "otel ve proje firması": 169
+    },
+    "styles": {
+      "kisa": 322,
+      "resmi": 318,
+      "ascii": 317,
+      "sesli": 323,
+      "samimi": 321
+    }
+  },
+  "samples": [
+    {
+      "id": "mh-kayseri-teker-0000",
+      "outcome": "NO_DEAL",
+      "reason": "fiyat"
+    },
+    {
+      "id": "mh-kayseri-teker-0001",
+      "outcome": "NO_DEAL",
+      "reason": "cevapsiz"
+    },
+    {
+      "id": "mh-kayseri-teker-0002",
+      "outcome": "NO_DEAL",
+      "reason": "alici_vazgecti"
+    },
+    {
+      "id": "mh-kayseri-teker-0003",
+      "outcome": "COMPLETED",
+      "reason": "sorunsuz"
+    },
+    {
+      "id": "mh-kayseri-teker-0007",
+      "outcome": "COMPLETED",
+      "reason": "pazarlikla_dondu"
+    },
+    {
+      "id": "mh-kayseri-teker-0008",
+      "outcome": "COMPLETED",
+      "reason": "tekrar_siparis"
+    },
+    {
+      "id": "mh-kayseri-teker-0022",
+      "outcome": "NO_DEAL",
+      "reason": "kapasite"
+    },
+    {
+      "id": "mh-kayseri-teker-0045",
+      "outcome": "COMPLETED",
+      "reason": "alternatifle_kurtarildi"
+    },
+    {
+      "id": "mh-kayseri-teker-0111",
+      "outcome": "NO_DEAL",
+      "reason": "termin"
+    },
+    {
+      "id": "mh-ostim-teker-0012",
+      "outcome": "RETURNED",
+      "reason": "kalite"
+    },
+    {
+      "id": "mh-ostim-teker-0022",
+      "outcome": "NO_DEAL",
+      "reason": "platform_disi"
+    },
+    {
+      "id": "mh-ostim-teker-0038",
+      "outcome": "RETURNED",
+      "reason": "hasar_eksik"
+    }
+  ]
+}

@@ -100,6 +100,7 @@ export function Header() {
           ) : me ? (
             <>
               {nl("/ajan", <><span className="status-dot" /> &nbsp;Tedarik Ajanı</>)}
+              {nl("/eslestir", "Satıcı Eşleştir")}
               {nl("/hesabim", "Hesabım")}
               {nl("/mesajlar", "Mesajlar")}
               {cart}

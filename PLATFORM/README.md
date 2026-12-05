@@ -110,6 +110,7 @@ Hızlı giriş: `admin` / `admin` → demo alıcı, `satici` / `satici` → demo
 | **Fotoğraftan ilan** (satıcı) | **Vision + structured output**: JSON Schema ile `response_format` (`json_schema`, desteklenmezse `json_object`), Zod doğrulama, şemaya uymazsa tek onarım turu. Fiyat önerisi modelden değil, benzer ilanların retrieval sonucundan gelir | `features.ts › draftListingFromImage`, `POST /ai/listing-draft`, web `/satici/urun-ekle` |
 | **Mesaj cevap taslağı** (satıcı) | Structured output (`reply`, `intent`, `facts_used`); sistem mesajına sohbetteki ürünün kademe ve stok bilgisi katalogdan eklenir (grounding) | `features.ts › suggestReply`, `POST /ai/conversations/:id/suggest-reply` |
 | **Katalog okuma** (satıcı) | **Vision + structured output** (`catalog_extract` şeması): fiyat listesi/katalog fotoğrafı doğrudan görsel modele gider; PDF ve web sayfası metni parçalara bölünüp paralel yapılandırılır. Arama motorunun emin olamadığı ürünler tek bir çağrıyla modele sınıflandırılır (`catalog_categorize`). Model yoksa/test modunda Tesseract OCR + kurallı ayrıştırıcı | `catalog-import/service.ts`, `POST /seller/catalog-import/*`, web `/satici/katalog-aktar` |
+| **Akıllı satıcı eşleştirme** (alıcı) | Structured output (`match_intent`): serbest metinden ürün ailesi, adet, kalite ve **öncelik etiketleri** çıkar. Model yalnızca etiketi seçer; etiketten sıralama ağırlığına geçiş kodda sabit ve açıklanabilir. Model yoksa/test modunda kurallı ayrıştırıcı | `match/intent.ts`, `POST /match`, web `/eslestir` |
 | **Örtük kaçak tespiti** | Regex somut bilgi (IBAN, telefon, e-posta) bulamazsa model niyeti sınıflandırır (structured output, 4 sn zaman aşımı, hata durumunda mesaj yine iletilir). Güven ≥ 0.7 ise kullanıcı uyarılır, mesaj engellenmez | `features.ts › classifyLeakage`, `messaging/routes.ts` |
 
 Her model çağrısı `ai_runs` tablosuna (özellik, model, süre, başarı, araç sayısı) yazılır. Testler (`apps/api/src/ai.test.ts`) gerçek bir tool-calling modelin adımlarını taklit eden senaryolu sahte modelle ajan döngüsünü, onarım turunu, yetki ve 503 yollarını doğrular.
@@ -193,6 +194,63 @@ Satıcı ürünlerini tek tek girmez; mevcut kataloğunu verir, kontrol eder, te
 Çıkarılan her ürün için: Türkçe fiyat biçimi (`1.250,00 TL`), paket yapısı (koli içi, `12'li`, S-XL seri, 25 kg çuval; kg/litre ambalaj fiyatı birim fiyata çevrilir), arama motoruyla kategori oylaması, aynı kategorideki benzer ilanlardan piyasa fiyat aralığı ve mağazadaki benzer ürün uyarısı. Yayında paket sınırı aşılırsa fazlası taslak kaydedilir. Web adresleri SSRF korumalı çekilir (yalnızca http/https, özel ağ adresleri kapalı, boyut/süre sınırı, yönlendirmeler tek tek denetlenir; geliştirmede `IMPORT_ALLOW_PRIVATE`).
 
 Demo dosyaları: `apps/web/public/demo/` (örnek tedarikçi sitesi, Excel/CSV, PDF katalog, fiyat listesi fotoğrafı; hepsi kurgusal).
+
+## Akıllı satıcı eşleştirme (mobilya hırdavatı)
+
+Alıcı ne istediğini kendi diliyle yazar: *"10000 tane A kalite mobilya tekeri istiyorum, başım ağrımasın, satıcıyla anlaşabileyim"*. Sistem geçmiş pazarlık sohbetlerinden her satıcı için gizli bir karne çıkarır ve isteğe göre sıralar (`/eslestir`).
+
+1. **İstek ayrıştırma:** ürün ailesi (teker, ayak, menteşe, ray, amortisör, kulp, vida, sünger, kumaş, levha), adet ("10 bin", "10.000", "on bin"), kalite ve öncelikler. "Başım ağrımasın" → sorunsuz teslim + termin + platform içi güven; "anlaşabileyim" → pazarlığa açıklık + anlaşmaya varma; "ucuz" → fiyat; "acil" → hız + termin; "muadil de olur" → çözüm üretme; "tek yerden" → çeşitlilik. 5.000 adet üstünde büyük sipariş deneyimi ağırlaşır.
+2. **Satıcı karnesi** (`match/score.ts`): yalnızca platformun gerçekten bildiği şeylerden hesaplanır: mesaj metni, zaman damgası, sipariş/teslim/iade kaydı, katalog. Her metrik Beta öncülüyle yumuşatılır; az verili satıcı ortalamaya çekilir ve **"Yeni satıcı"** rozeti alır.
+
+   | Metrik | Nasıl ölçülür |
+   |---|---|
+   | Anlaşmaya varma | Cevap verdiği sohbetlerden siparişe dönenler |
+   | Sorunsuz teslim | Siparişlerde iade/itiraz açılmama |
+   | Termine uyum | Gerçekleşen teslim günü ≤ söz verilen |
+   | Yanıt hızı | Cevapsız bırakmama × ilk yanıt süresi medyanı |
+   | Pazarlığa açıklık | Karşı teklif sonrası satıcının yazdığı fiyat düşmüş mü |
+   | Çözüm üretme (yaratıcılık) | Stok/kapasite yetmeyince parti bölme, muadil, ortak üretim önerme ÷ tüm sıkışma anları |
+   | Ürün çeşitliliği | Satış yaptığı farklı ürün ailesi sayısı |
+   | Büyük sipariş deneyimi | Sorunsuz teslim ettiği en büyük siparişler |
+   | Platform içi güven | WhatsApp, elden/faturasız ödeme önermeme |
+   | Fiyat avantajı | Aynı üründe platform ortalamasına oran |
+
+3. **Sıralama** (`match/engine.ts`): ağırlıklı ortalama × kapasite uyumu (istenen adet, bu ailede teslim ettiği en büyük sipariş ve stokla karşılaştırılır; çözüm üreten satıcıya kısmi puan). **Üyelik paketi bu sıralamayı etkilemez.** Ana sıralama parametreleri ekranda açıklanır (P2B Tüzüğü 2019/1150 m.5).
+4. **Risk uyarısı (B):** geçmişte platform dışına çekme, yüksek iade, gecikme, geç dönme, kanıtsız kapasite, az veri. Sohbet ekranında da alıcıya gösterilir (`GET /conversations/:id/insights`).
+5. **Sonraki adım (C):** satıcıya düzenlenebilir ilk mesaj taslağı (ölçü teyidi, parti planı, platform içi ödeme) ve veriden çıkan ipuçları: "teyitli siparişlerde iade %3, teyitsizde %15", "karşı teklifte ortalama %6 indirim", ailedeki en sık iade nedeni.
+6. **Kanıt paneli:** satıcının sonuç dağılımı, satış yaptığı aileler ve her sonuç türünden işin bağlandığı/koptuğu anın 3 mesajlık alıntısı (alıcı kimliği yok).
+
+### Sentetik sohbet verisi
+
+Gerçek pazarlık verisi henüz yok; yöntemi kanıtlamak için **1.600 sohbet** simüle edildi (`npm run synth -w @tedarikhub/api` → `apps/api/data/synthetic/`).
+
+- **18 kurgusal satıcı**, her birinin gizli karakteri var (`synthetic/sellers.ts`: yanıt süresi, cevapsız bırakma, esneklik, yaratıcılık, iade eğilimi, ölçü titizliği, termin, kapasite, fiyat seviyesi, platform dışı eğilimi, hacim). Örnek: Kayseri'deki büyük üretici güvenilir ama pahalı; Ostim'deki hızlı ve ucuz ama özensiz; İkitelli'deki sorunlu (WhatsApp'a çeker, iadesi yüksek); Gebze'deki mükemmel ama yeni (az veri).
+- **Sonuç önceden seçilmez:** her sohbet bir simülasyondur. Alıcı (8 alıcı tipi, 20 şehir, 5 yazım tarzı: samimi, resmi, kısa, ASCII, sesli yazma) kendi önceliğiyle yazar, satıcı karakterine göre davranır, sipariş/teslim/iade olasılıkla belirlenir. Teknik cevaplar ürünün gerçek katalog özelliklerinden kurulur.
+- **Okumadan doğrulama** (`quality.json`, testte zorunlu):
+
+  | Kontrol | Sonuç | Hedef (araştırma) |
+  |---|---|---|
+  | Anlaşma olmayan | %66 | %55–75 |
+  | Tamamlanan | %32 | %22–42 |
+  | İade / sipariş | %6,6 | %3–10 (mobilyada ~%10, hırdavatta ~%4) |
+  | Sızıntı: tek kelimeyle sonucu tahmin | %69 (çoğunluk tahmini %66) | çoğunluğun en fazla 12 puan üstü |
+  | Yakın kopya sohbet | %0 | < %5 |
+
+  İnsan gözüyle kontrol için her sonuç türünden bir örnek: `ornekler.md` (12 sohbet, 5 dakikalık okuma).
+- **Karne gizli karakteri geri buluyor mu?** Satıcı sıralamasında karakterle Spearman uyumu: çözüm üretme 0,93 · yanıt hızı 0,81 · fiyat 0,77 · termin 0,67 · güven 0,69 · sorunsuz 0,61 · esneklik 0,55.
+
+### Değerlendirme (`GET /match/evaluation`, ekranda da görünür)
+
+104 test isteği (10 ürün ailesi × 7 öncelik profili × 500 / 10.000 adet). Doğru cevap gizli karakterden hesaplanır; motor bu karakteri görmez.
+
+| | Akıllı eşleştirme | Klasik arama | Rastgele |
+|---|---|---|---|
+| İlk öneri gerçekten en uygun | **%83** | %49 | %22 |
+| En uygun satıcı ilk 3'te | **%95** | %77 | %65 |
+| Sıralama kalitesi (NDCG@3) | **0,99** | 0,84 | 0,69 |
+| Kötü satıcıya yönlendirme (alt üçte bir) | **%0** | %9 | %25 |
+
+**Dürüstlük notu:** Veri sentetik ve karakter→davranış kurallarını biz yazdık; sonuç *yöntemin sohbetlerden satıcı davranışını geri çıkarabildiğini* gösterir, gerçek pazarda aynı başarıyı garanti etmez. Gerçek sohbetler geldikçe aynı ölçüm, sipariş/iade kayıtları doğru cevap kabul edilerek tekrarlanır. Şablon dil sınırlı (distinct-2 ≈ 0,08); kelime çeşitliliğini artırmak için sıradaki adım iskeleti modelle yeniden yazdırmak. Kaynaklar (oranların dayanağı): [Capterra B2B dönüşüm](https://www.capterra.com/resources/average-b2b-conversion-rate/), [Elogic teklif→sipariş](https://elogic.co/blog/quote-to-order-cycle-time-manufacturing-scorecard/), [Alibaba satıcı yanıt rehberi](https://seller.alibaba.com/kr/usage-guidelines/respond-to-inquiries-and-messages), [Alibaba yıldız puanı](https://seller.alibaba.com/kr/usage-guidelines/star-ratings-2026-july-update), [Ecosire Alibaba B2B](https://ecosire.com/blog/alibaba-b2b-selling), [Claimlane iade oranları](https://www.claimlane.com/resources/blog/average-ecommerce-return-rates), [Claimlane mobilya iadesi](https://www.claimlane.com/resources/blog/furniture-returns-management), [Eightx mobilya iadesi](https://eightx.co/blog/average-furniture-and-home-return-rate-benchmarks), [Firstchair mobilya iade istatistikleri](https://www.firstchair.app/blog/furniture-return-rate-statistics), [uShip mobilya hasarı](https://www.uship.com/blog/business-shipping/reducing-damage-claims-furniture-deliveries/), [Shopify B2B iadeler](https://www.shopify.com/uk/blog/b2b-returns), [Distribution Strategy](https://distributionstrategy.com/reducing-product-returns-treat-the-cause-not-the-symptom), [Shopify TR iadeler](https://www.shopify.com/tr/blog/e-ticaret-iadeleri), [ikas iade oranı](https://ikas.com/tr/blog/urun-iade-orani-nedir-nasil-azaltilir), [Ticaret Bakanlığı e-ticaret raporu](https://ticaret.gov.tr/duyurular/turkiyede-e-ticaretin-gorunumu-raporu-yayinlandi-12-05-2026), [Ekonomist](https://www.ekonomist.com.tr/haberler/e-ticaret-hacminde-istikrarli-ve-dengeli-buyume-beklentisi-70638).
 
 ## Canlıya çıkmadan önce yapılacaklar
 

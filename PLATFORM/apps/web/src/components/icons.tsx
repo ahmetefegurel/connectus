@@ -60,6 +60,7 @@ export const SECTOR_ICON: Record<string, IconName> = {
   Elektronik: "plug",
   Ambalaj: "package",
   "Yapı & Hırdavat": "tool",
+  "Mobilya Hırdavatı": "tool",
   Oyuncak: "toy",
   Mobilya: "sofa",
   Bebek: "heart",
