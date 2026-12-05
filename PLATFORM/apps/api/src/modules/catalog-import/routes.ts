@@ -6,7 +6,7 @@ import { AppError, badRequest } from "../../lib/core";
 import { AiError } from "../ai/llm";
 import { safeFetch, tryJson } from "./fetch";
 import { blockedReason, dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
-import { crawlProducts, homepageCandidates, sitemapProductUrls, titleFromUrl } from "./crawl";
+import { crawlProducts, homepageCandidates, homepageCategories, listingPrices, sitemapProductUrls, titleFromUrl } from "./crawl";
 import { saveJpeg } from "./media";
 import { layoutToProducts, readLayoutCatalog } from "./pdf-layout";
 import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, polishWithModel, publishImport, publishItem } from "./service";
@@ -93,11 +93,26 @@ export async function catalogImportRoutes(app: FastifyInstance) {
       progress({ phase: "Site haritası okunuyor" });
       const sm = await sitemapProductUrls(origin);
       if (sm.entries.length >= 3) {
-        const urls = sm.entries.map((e) => e.url);
-        progress({ phase: "Ürün sayfaları okunuyor", total: sm.entries.length, visited: 0, found: 0 });
+        // a) Kategori sayfalarından toplu fiyat (bir istekte onlarca ürün)
+        const pathOf = (u: string) => new URL(u).pathname;
+        const productPaths = new Set(sm.entries.map((e) => pathOf(e.url)));
+        const categories = sm.categories.length ? sm.categories : homepageCategories(page.body, page.url);
+        let listing = new Map<string, { price: number; category?: string }>();
+        if (categories.length) {
+          progress({ phase: `${categories.length} kategori sayfasından fiyatlar okunuyor`, total: sm.entries.length, visited: 0, found: 0 });
+          listing = await listingPrices(categories, (p) => productPaths.has(p), {
+            parallel: sm.crawlDelay ? 3 : 5,
+            budgetMs: 90_000,
+            onProgress: (pages, priced) => progress({ phase: `Kategori sayfaları: ${pages} sayfa`, found: priced }),
+          });
+        }
+        // b) Ürün sayfaları: fiyatı hâlâ bilinmeyenler önce
+        const urls = sm.entries.map((e) => e.url).sort((x, y) => Number(listing.has(pathOf(x))) - Number(listing.has(pathOf(y))));
+        progress({ phase: "Ürün sayfaları okunuyor", total: sm.entries.length, visited: 0, found: listing.size });
         const crawl = await crawlProducts(urls, {
           parallel: sm.crawlDelay ? 6 : 10,
-          budgetMs: 240_000,
+          // Fiyatların çoğu liste sayfalarından geldiyse ayrıntı (açıklama, kategori yolu) için kısa bir tur yeter
+          budgetMs: listing.size >= sm.entries.length * 0.8 ? 45_000 : 200_000,
           maxPages: 2500,
           firstOnly: true,
           onProgress: (visited, found) => progress({ visited, found }),
@@ -137,9 +152,17 @@ export async function catalogImportRoutes(app: FastifyInstance) {
           if (generic && p.sourceUrl) p.title = titleFromUrl(p.sourceUrl);
           if (!p.imageUrl && p.sourceUrl) p.imageUrl = byUrl.get(p.sourceUrl.split("?")[0]!)?.image;
         }
+        // Liste sayfasından gelen fiyat ve kategori: ürün sayfasında fiyat bulunamayanlara
+        let pricedFromList = 0;
+        for (const p of products) {
+          const l = p.sourceUrl ? listing.get(pathOf(p.sourceUrl)) : undefined;
+          if (!l) continue;
+          if (p.price == null) (p.price = l.price), pricedFromList++;
+          p.siteCategory ??= l.category;
+        }
         products = dedupe(products.filter((p) => p.title.length >= 4));
         if (products.length)
-          method = `Tüm site: ${sm.entries.length} ürün adresi (site haritası), ${crawl.done.size} sayfa ayrıntılı okundu${viaModel ? ` (${viaModel}'i ${real!.model} ile)` : ""}${fromMap ? `, ${fromMap} ürün yalnızca ad + görselle` : ""}`;
+          method = `Tüm site: ${sm.entries.length} ürün adresi (site haritası), ${listing.size} fiyat kategori sayfalarından, ${crawl.done.size} ürün sayfası ayrıntılı okundu${viaModel ? ` (${viaModel}'i ${real!.model} ile)` : ""}${fromMap ? `, ${fromMap} ürün ad + görselle${pricedFromList ? ` (${pricedFromList}'i liste fiyatıyla)` : ""}` : ""}`;
       }
     }
     // 4) Sayfadaki yapılandırılmış veri (schema.org JSON-LD / Open Graph)

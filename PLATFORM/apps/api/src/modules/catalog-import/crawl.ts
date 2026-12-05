@@ -31,6 +31,8 @@ export interface SitemapResult {
   entries: SitemapEntry[];
   /** robots.txt Crawl-delay: varsa daha az paralel istek */
   crawlDelay: number;
+  /** Kategori (liste) sayfaları: toplu fiyat okumak için */
+  categories: string[];
 }
 
 const tagVal = (block: string, tag: string) => block.match(new RegExp(`<${tag}>\\s*(?:<!\\[CDATA\\[)?\\s*([\\s\\S]*?)\\s*(?:\\]\\]>)?\\s*</${tag}>`, "i"))?.[1]?.replace(/&amp;/g, "&").trim();
@@ -54,6 +56,7 @@ export async function sitemapProductUrls(origin: string, limit = 2500): Promise<
   const productMaps: string[] = [];
   const imageMaps: string[] = [];
   const otherMaps: string[] = [];
+  const categoryMaps: string[] = [];
   const isProductMap = (u: string) => /product|urun/i.test(u);
   const isImageMap = (u: string) => /image|gorsel/i.test(u);
 
@@ -86,7 +89,8 @@ export async function sitemapProductUrls(origin: string, limit = 2500): Promise<
       for (const k of locs(xml)) {
         if (isProductMap(k)) productMaps.push(k);
         else if (isImageMap(k)) imageMaps.push(k);
-        else if (!/post|blog|page|tag|author|categor|collection|video|brand|static|marka/i.test(k)) otherMaps.push(k);
+        else if (/categor|collection|kategori/i.test(k)) categoryMaps.push(k);
+        else if (!/post|blog|page|tag|author|video|brand|static|marka/i.test(k)) otherMaps.push(k);
       }
     } else if (/<urlset/i.test(xml)) addUrls(xml, false);
   }
@@ -109,15 +113,31 @@ export async function sitemapProductUrls(origin: string, limit = 2500): Promise<
     if (e) (e.image ??= m.image), (e.title ??= m.title);
   }
 
+  // Kategori sayfaları (liste): kategori sitemap'lerinden; yoksa genel sitemap'teki /kategori/, /collections/ adresleri
+  const categories = new Set<string>();
+  for (const cm of categoryMaps.slice(0, 5)) {
+    if (Date.now() > deadline + 15_000) break;
+    const x = await text(cm);
+    for (const u of x ? locs(x) : []) {
+      try {
+        const p = new URL(u);
+        if (p.host === host && !disallow.some((d) => d(p.pathname))) categories.add(`${p.origin}${p.pathname}`);
+      } catch {
+        /* bozuk adres */
+      }
+    }
+  }
+
   const all = [...pages.values()];
   const productish = all.filter((e) => PRODUCT_PATH.test(new URL(e.url).pathname));
-  if (productMaps.length || productish.length >= 3) return { entries: (productMaps.length ? all : productish).slice(0, limit), crawlDelay };
+  const cats = [...categories].slice(0, 200);
+  if (productMaps.length || productish.length >= 3) return { entries: (productMaps.length ? all : productish).slice(0, limit), crawlDelay, categories: cats };
   // Kök adresli ürünler (AgeSoft vb.: /lorven-kose-takimi): adında mobilya kelimesi geçen ve daha uzun (model adı içeren) adresler önce
   const score = (u: string) => {
     const slug = new URL(u).pathname.split("/").filter(Boolean).pop() ?? "";
     return (keywordCategory(slug.replace(/[-_]/g, " ")) ? 2 : 0) + (slug.split("-").length >= 3 ? 1 : 0) + (/\d{4,}/.test(slug) ? 1 : 0);
   };
-  return { entries: all.sort((a, b) => score(b.url) - score(a.url)).slice(0, Math.min(limit, 300)), crawlDelay };
+  return { entries: all.sort((a, b) => score(b.url) - score(a.url)).slice(0, Math.min(limit, 300)), crawlDelay, categories: cats };
 }
 
 /** Adresten okunur ürün adı: /urun/lilya-uclu-koltuk-gri → "Lilya Uclu Koltuk Gri" (Muse varsa düzeltir) */
@@ -215,4 +235,134 @@ export async function crawlProducts(
     opts.onProgress?.(visited, found.length);
   }
   return { products: dedupe(found), textOnly, visited, done };
+}
+
+/* ───────────── Liste (kategori) sayfalarından toplu fiyat ───────────── */
+
+const PRICE_RE = /(?:₺\s*)?(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d{2,6}(?:,\d{1,2})?)\s*(?:TL|₺|TRY)|₺\s*(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d{2,6}(?:,\d{1,2})?)/gi;
+
+const toKurus = (raw: string) => {
+  const t = raw.replace(/\s/g, "");
+  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/\./g, ""));
+  return Number.isFinite(n) && n >= 10 ? Math.round(n * 100) : null;
+};
+
+/**
+ * Bir liste sayfasındaki ürün kartlarından (adres → fiyat). Her ürün bağlantısından bir sonraki farklı ürün bağlantısına
+ * kadarki HTML bir karttır; içindeki TL tutarları okunur. İki fiyat varsa (eski + indirimli) indirimli olan alınır,
+ * taksit gibi çok küçük tutarlar elenir.
+ */
+export function cardPrices(html: string, baseUrl: string, isProduct: (path: string) => boolean): Map<string, number> {
+  const base = new URL(baseUrl);
+  const links: { path: string; at: number }[] = [];
+  for (const m of html.matchAll(/<a[^>]+href=["']([^"'#]+)["']/gi)) {
+    try {
+      const u = new URL(m[1]!, base);
+      if (u.host === base.host && isProduct(u.pathname)) links.push({ path: u.pathname, at: m.index! });
+    } catch {
+      /* bozuk bağlantı */
+    }
+  }
+  const out = new Map<string, number>();
+  for (let i = 0; i < links.length; i++) {
+    const { path, at } = links[i]!;
+    if (out.has(path)) continue;
+    let j = i + 1;
+    while (j < links.length && links[j]!.path === path) j++;
+    const end = Math.min(j < links.length ? links[j]!.at : at + 4000, at + 4000);
+    const card = html.slice(at, end).replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ");
+    const prices = [...card.matchAll(PRICE_RE)].map((m) => toKurus(m[1] ?? m[2] ?? "")).filter((x): x is number => x != null);
+    if (!prices.length) continue;
+    const sorted = [...new Set(prices)].sort((a, b) => b - a);
+    const top = sorted[0]!;
+    const second = sorted[1];
+    out.set(path, second != null && second >= top * 0.4 ? second : top);
+  }
+  return out;
+}
+
+/** Sonraki sayfa: rel=next, yoksa ?page=N / ?sayfa=N / ?pg=N / ?p=N bağlantılarından bir fazlası */
+function nextPage(html: string, current: URL): string | null {
+  const rel = html.match(/<(?:a|link)[^>]+rel=["']next["'][^>]*href=["']([^"']+)["']/i)?.[1] ?? html.match(/<(?:a|link)[^>]+href=["']([^"']+)["'][^>]*rel=["']next["']/i)?.[1];
+  if (rel) {
+    try {
+      return new URL(rel.replace(/&amp;/g, "&"), current).toString();
+    } catch {
+      /* bozuk */
+    }
+  }
+  for (const key of ["page", "sayfa", "pg", "p"]) {
+    if (new RegExp(`[?&]${key}=\\d+`).test(html)) {
+      const u = new URL(current);
+      u.searchParams.set(key, String(Number(u.searchParams.get(key) ?? 1) + 1));
+      return u.toString();
+    }
+  }
+  return null;
+}
+
+/**
+ * Kategori sayfalarını sayfa sayfa gezer: ürün adresi → fiyat ve kategori adı (sayfa başlığı).
+ * Bir istekte onlarca ürünün fiyatı gelir; ürün sayfalarını tek tek açmaktan çok daha hızlı ve siteye daha hafif.
+ */
+export async function listingPrices(
+  categories: string[],
+  isProduct: (path: string) => boolean,
+  opts: { parallel?: number; budgetMs?: number; maxPagesPerCategory?: number; onProgress?: (pages: number, priced: number) => void } = {},
+): Promise<Map<string, { price: number; category?: string }>> {
+  const out = new Map<string, { price: number; category?: string }>();
+  const started = Date.now();
+  const budget = opts.budgetMs ?? 90_000;
+  let pagesRead = 0;
+  const one = async (start: string) => {
+    let url: string | null = start;
+    const seenPages = new Set<string>();
+    for (let n = 0; url && n < (opts.maxPagesPerCategory ?? 25) && Date.now() - started < budget; n++) {
+      if (seenPages.has(url)) break;
+      seenPages.add(url);
+      let r;
+      try {
+        r = await safeFetch(url);
+      } catch {
+        break;
+      }
+      if (r.status !== 200) break;
+      pagesRead++;
+      const title = r.body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      const found = cardPrices(r.body, r.url, isProduct);
+      let fresh = 0;
+      for (const [path, price] of found) {
+        if (!out.has(path)) (out.set(path, { price, category: title && title.length < 60 ? title : undefined }), fresh++);
+      }
+      opts.onProgress?.(pagesRead, out.size);
+      if (!found.size || (n > 0 && !fresh)) break; // boş ya da tekrar eden sayfa: kategori bitti
+      url = nextPage(r.body, new URL(r.url));
+    }
+  };
+  const queue = [...categories];
+  const workers = Array.from({ length: opts.parallel ?? 4 }, async () => {
+    while (queue.length && Date.now() - started < budget) await one(queue.shift()!);
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/** Ana sayfa menüsündeki kategori bağlantıları (kategori sitemap'i yoksa) */
+export function homepageCategories(html: string, baseUrl: string, limit = 80): string[] {
+  const base = new URL(baseUrl);
+  const out = new Set<string>();
+  for (const m of html.matchAll(/<a[^>]+href=["']([^"'#?]+)["']/gi)) {
+    try {
+      const u = new URL(m[1]!, base);
+      if (u.host !== base.host || u.pathname === "/") continue;
+      const slug = u.pathname.split("/").filter(Boolean).pop() ?? "";
+      const catPath = /\/(kategori|category|categories|collections|c|urunler)\/[^/]+/i.test(u.pathname);
+      const rootCat = u.pathname.split("/").filter(Boolean).length === 1 && slug.split("-").length <= 3 && keywordCategory(slug.replace(/[-_]/g, " "));
+      if (catPath || rootCat) out.add(`${u.origin}${u.pathname}`);
+    } catch {
+      /* bozuk */
+    }
+    if (out.size >= limit) break;
+  }
+  return [...out];
 }
