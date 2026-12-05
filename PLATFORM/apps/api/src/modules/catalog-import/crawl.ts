@@ -67,7 +67,7 @@ export async function sitemapProductUrls(origin: string, limit = 1500): Promise<
       } catch {
         continue;
       }
-      if (p.host !== host || SKIP_PATH.test(p.pathname) || p.pathname === "/" || disallow.some((d) => p.pathname.startsWith(d))) continue;
+      if (p.host !== host || SKIP_PATH.test(p.pathname) || p.pathname === "/" || disallow.some((d) => d(p.pathname))) continue;
       const key = `${p.origin}${p.pathname}`;
       const meta = { image: tagVal(block, "image:loc"), title: tagVal(block, "image:title") ?? tagVal(block, "image:caption") };
       if (imagesOnly) {
@@ -125,17 +125,37 @@ export function titleFromUrl(u: string): string {
   return slug.replace(/\b\p{L}/gu, (c) => c.toLocaleUpperCase("tr"));
 }
 
-/** robots.txt'de herkese (User-agent: *) kapalı yollar: taramada atlanır */
-function robotsDisallow(robots: string): string[] {
-  const out: string[] = [];
+/**
+ * robots.txt'de herkese (User-agent: *) kapalı yollar, eşleştirici olarak.
+ * Joker karakterli kurallar ("/*?sort=", "/panel/*", "/*.pdf$") desene çevrilir; eskiden "*" sonrası kesilince
+ * "/*?sort=" kuralı "/" olup TÜM siteyi kapatıyordu (Bellona'da 39 ürün gelmesinin sebebi).
+ */
+export function robotsDisallow(robots: string): ((path: string) => boolean)[] {
+  const out: ((path: string) => boolean)[] = [];
   let star = false;
-  for (const line of robots.split(/\r?\n/)) {
-    const [k, ...rest] = line.split(":");
-    const v = rest.join(":").trim();
-    if (/^user-agent$/i.test(k?.trim() ?? "")) star = v === "*";
-    else if (star && /^disallow$/i.test(k?.trim() ?? "") && v && v !== "/") out.push(v.replace(/\*.*$/, ""));
+  let lastWasAgent = false;
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, "").trim();
+    const idx = line.indexOf(":");
+    if (idx < 0) continue;
+    const k = line.slice(0, idx).trim().toLowerCase();
+    const v = line.slice(idx + 1).trim();
+    if (k === "user-agent") {
+      // Ardışık user-agent satırları aynı gruba aittir
+      star = lastWasAgent ? star || v === "*" : v === "*";
+      lastWasAgent = true;
+      continue;
+    }
+    lastWasAgent = false;
+    if (!star || k !== "disallow" || !v || v === "/") continue;
+    if (!/[*$]/.test(v)) {
+      out.push((p) => p.startsWith(v));
+      continue;
+    }
+    const re = new RegExp("^" + v.replace(/[.+?^{}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$"));
+    out.push((p) => re.test(p));
   }
-  return out.filter(Boolean);
+  return out;
 }
 
 /** Sitemap yoksa: ana sayfadaki bağlantılardan ürün olabilecekler (kök adresli ürünler dahil) */
