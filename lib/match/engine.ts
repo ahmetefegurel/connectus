@@ -17,6 +17,8 @@ export type MatchResult = {
   trustScore: number;
   identityVerified: boolean;
   certifications: string[];
+  /** Belgesi tutarlılık kurallarından geçen türler (OEKO_TEX, KAPASITE_RAPORU…) */
+  verifiedDocs: string[];
   products: string[];
   facts: string[];
   why: string;
@@ -33,6 +35,7 @@ type Row = {
   trust_score: number;
   sim: number | null;
   products: { description: string; hs6: string | null }[] | null;
+  verified_docs: string[] | null;
 };
 
 export async function loadManufacturers(rfqEmbedding: number[] | null): Promise<Manufacturer[]> {
@@ -42,7 +45,9 @@ export async function loadManufacturers(rfqEmbedding: number[] | null): Promise<
     select o.id as org_id, o.name, o.city, o.district, o.identity_status,
            mp.fields, mp.trust_score,
            ${v ? sql`case when mp.embedding is null then null else 1 - (mp.embedding <=> ${v}::vector) end` : sql`null::float8`} as sim,
-           (select json_agg(json_build_object('description', p.description, 'hs6', p.hs6)) from products p where p.org_id = o.id) as products
+           (select json_agg(json_build_object('description', p.description, 'hs6', p.hs6)) from products p where p.org_id = o.id) as products,
+           (select array_agg(distinct d.extract->>'docType') from documents d
+             where d.org_id = o.id and d.status in ('ai_kontrol', 'onayli') and d.consistency->>'verdict' = 'tutarli') as verified_docs
     from organizations o
     join manufacturer_profiles mp on mp.org_id = o.id
     where mp.published = true`;
@@ -56,6 +61,7 @@ export async function loadManufacturers(rfqEmbedding: number[] | null): Promise<
     trustScore: r.trust_score,
     identityVerified: r.identity_status === "dogrulandi",
     semanticSimilarity: r.sim == null ? null : Math.max(0, Math.min(1, Number(r.sim))),
+    verifiedDocs: r.verified_docs ?? [],
   }));
 }
 
@@ -99,6 +105,7 @@ export async function runMatching(opts: {
     trustScore: p.m.trustScore,
     identityVerified: p.m.identityVerified,
     certifications: p.m.fields.sertifikalar ?? [],
+    verifiedDocs: p.m.verifiedDocs ?? [],
     products: p.m.products.map((x) => x.description),
     facts: p.facts,
     why: sentences.get(p.m.orgId) ?? p.facts.slice(0, 3).join(" · "),

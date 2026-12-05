@@ -166,9 +166,18 @@ function Results({ res }: { res: RfqPipelineResult }) {
                     Güven {m.trustScore}
                   </span>
                   {m.identityVerified && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">Kimlik doğrulandı</span>}
-                  {m.certifications.map((c) => (
-                    <span key={c} className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{CERT[c] ?? c} (beyan)</span>
-                  ))}
+                  {m.certifications.map((c) =>
+                    m.verifiedDocs.includes(c) ? (
+                      <span key={c} className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700" title="Belge AI kontrolünden geçti, operatör onayı bekliyor">
+                        ✓ {CERT[c] ?? c} · AI kontrolünden geçti
+                      </span>
+                    ) : (
+                      <span key={c} className="rounded-full bg-neutral-100 px-2 py-0.5 text-neutral-700">{CERT[c] ?? c} (beyan)</span>
+                    ),
+                  )}
+                  {m.verifiedDocs.includes("KAPASITE_RAPORU") && (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">✓ Kapasite belgeli</span>
+                  )}
                 </div>
                 <ScoreBars c={m.components} />
               </article>

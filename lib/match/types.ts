@@ -37,6 +37,7 @@ export type Manufacturer = {
   identityVerified: boolean;
   /** RFQ ile anlatı embedding'i arasındaki kosinüs benzerliği (0-1); yoksa null */
   semanticSimilarity?: number | null;
+  verifiedDocs?: string[];
 };
 
 export const CERT_LABEL: Record<CertCode, string> = {

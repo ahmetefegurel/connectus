@@ -6,6 +6,8 @@ import type { DiscoveryEvent } from "@/lib/ai/discovery-agent";
 import type { HsPick } from "@/lib/ai/hs";
 import { FIELD_LABEL, formatFieldValue, PROFILE_FIELDS, type ProfileField } from "@/lib/discovery/fields";
 import type { ProducerProfile } from "@/lib/producer/profile";
+import type { DocStepMeta } from "@/lib/ai/doc-extract";
+import type { DocumentView } from "@/lib/producer/documents";
 import type { ProductSuggestion } from "@/lib/producer/products";
 
 const DEMO_PRODUCTS = "Penye tişört, polo yaka ve sweatshirt üretiyoruz.";
@@ -54,6 +56,7 @@ export default function ProducerPage() {
         <div className="space-y-6">
           <ProductsStep onSaved={applyProfile} saved={profile?.products ?? []} />
           <DiscoveryChat onProfile={applyProfile} />
+          <DocumentsStep onProfile={applyProfile} />
         </div>
         <aside className="lg:sticky lg:top-6 lg:self-start">{profile && <ProfileCard p={profile} flash={flash} />}</aside>
       </div>
@@ -326,5 +329,143 @@ function ProfileCard({ p, flash }: { p: ProducerProfile; flash: Set<string> }) {
       {p.missing.length > 0 && <p className="mt-2 text-xs text-neutral-500">* zorunlu, henüz boş</p>}
       {p.narrative && <p className="mt-4 border-t border-neutral-100 pt-3 text-sm text-neutral-700">{p.narrative}</p>}
     </div>
+  );
+}
+
+const SAMPLE_DOCS = [
+  { file: "1-sertifika-limonlu.png", label: "Sertifika" },
+  { file: "2-kapasite-raporu-limonlu.png", label: "Kapasite raporu" },
+  { file: "3-tutarsiz-belge.png", label: "Tutarsız belge" },
+];
+const DOC_TYPE_LABEL: Record<string, string> = {
+  OEKO_TEX: "OEKO-TEX sertifikası", GOTS: "GOTS sertifikası", ISO_9001: "ISO 9001 sertifikası",
+  KAPASITE_RAPORU: "Kapasite raporu", VERGI_LEVHASI: "Vergi levhası", DIGER: "Diğer belge",
+};
+const RULE_STYLE: Record<string, { icon: string; cls: string }> = {
+  gecti: { icon: "✓", cls: "text-emerald-700" },
+  kaldi: { icon: "✗", cls: "text-red-700" },
+  uyari: { icon: "!", cls: "text-amber-700" },
+  uygulanmaz: { icon: "–", cls: "text-neutral-500" },
+};
+
+type DocResult = { document: DocumentView; meta: DocStepMeta; trustBefore: number; trustAfter: number; storageError: string | null };
+
+function DocumentsStep({ onProfile }: { onProfile: (p: ProducerProfile) => void }) {
+  const [results, setResults] = useState<DocResult[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function upload(file: File) {
+    setBusy(file.name);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const r = await fetch("/api/uretici/belgeler", { method: "POST", body: fd });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      setResults((x) => [j, ...x]);
+      onProfile(j.profile);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function uploadSample(name: string) {
+    const blob = await fetch(`/ornek-belgeler/${name}`).then((r) => r.blob());
+    await upload(new File([blob], name, { type: "image/png" }));
+  }
+
+  return (
+    <section className="rounded-xl border border-neutral-200 bg-white p-4">
+      <h2 className="font-semibold">3 · Belgelerinle kanıtla</h2>
+      <p className="mt-1 text-sm text-neutral-600">Sertifika ya da kapasite raporu fotoğrafı yükle; bilgileri AI okur, beyanınla karşılaştırma kurallarını sistem uygular.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label className="cursor-pointer rounded-lg bg-neutral-900 px-3 py-2 text-sm font-medium text-white">
+          Dosya seç
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        </label>
+        <span className="text-sm text-neutral-500">ya da örnek:</span>
+        {SAMPLE_DOCS.map((d) => (
+          <button key={d.file} type="button" disabled={!!busy} onClick={() => uploadSample(d.file)} className="rounded-full border border-dashed border-neutral-300 px-3 py-1 text-xs text-neutral-600 hover:text-neutral-900 disabled:opacity-40">
+            {d.label}
+          </button>
+        ))}
+      </div>
+      {busy && (
+        <p className="mt-3 flex items-center gap-2 text-sm text-neutral-600">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-neutral-400" /> {busy} okunuyor ve kontrol ediliyor…
+        </p>
+      )}
+      {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+      <div className="mt-4 space-y-4">
+        {results.map((r) => (
+          <DocCard key={r.document.id} r={r} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function DocCard({ r }: { r: DocResult }) {
+  const d = r.document;
+  const e = d.extract;
+  const ok = d.consistency.verdict === "tutarli";
+  const source =
+    r.meta.source === "model"
+      ? `Okuyan: ${r.meta.model.includes("muse") ? "Muse Glimmer" : "Claude"} · ${r.meta.latencyMs} ms`
+      : r.meta.source === "kayit"
+        ? "Kayıtlı demo çıkarımı (model kullanılamadı)"
+        : "Kural yedeği";
+  const fields: [string, string | null][] = [
+    ["Tür", DOC_TYPE_LABEL[e.docType] ?? e.docType],
+    ["Unvan", e.companyName],
+    ["Belge no", e.documentNo],
+    ["Geçerlilik", e.validUntil],
+    ["Kapsam", e.scope],
+    ["Aylık kapasite", e.monthlyCapacity != null ? `${e.monthlyCapacity.toLocaleString("tr-TR")} adet` : null],
+    ["Düzenleyen", e.issuer],
+  ];
+  return (
+    <article className={`rounded-lg border p-3 ${ok ? "border-emerald-200" : d.consistency.verdict === "tutarsiz" ? "border-red-200" : "border-amber-200"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium">{d.fileName}</p>
+          <p className="text-xs text-neutral-500">{source}</p>
+        </div>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs ${ok ? "bg-emerald-50 text-emerald-700" : d.consistency.verdict === "tutarsiz" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>
+          {ok ? "AI kontrolünden geçti · operatör onayı bekliyor" : d.consistency.verdict === "tutarsiz" ? "Tutarsızlık bulundu" : "İncelenmeli"}
+        </span>
+      </div>
+      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+        <dl className="space-y-1 text-sm">
+          {fields.filter(([, v]) => v).map(([k, v]) => (
+            <div key={k} className="flex gap-2">
+              <dt className="w-24 shrink-0 text-neutral-500">{k}</dt>
+              <dd className="text-neutral-900">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul className="space-y-1 text-sm">
+          {d.consistency.rules.map((rule) => (
+            <li key={rule.key} className="flex gap-2">
+              <span className={`w-4 shrink-0 font-semibold ${RULE_STYLE[rule.status].cls}`}>{RULE_STYLE[rule.status].icon}</span>
+              <span>
+                <span className="text-neutral-900">{rule.label}</span>
+                <span className="block text-xs text-neutral-500">{rule.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-3 text-sm text-neutral-700">
+        Güven skoru: <span className="tabular-nums">{r.trustBefore}</span> →{" "}
+        <span className={`font-semibold tabular-nums ${r.trustAfter > r.trustBefore ? "text-emerald-700" : ""}`}>{r.trustAfter}</span>
+        {r.trustAfter === r.trustBefore && !ok && <span className="text-neutral-500"> (tutarsız belge skoru artırmaz)</span>}
+      </p>
+    </article>
   );
 }
