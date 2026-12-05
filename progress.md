@@ -1,6 +1,6 @@
 # ConnectUs · İlerleme
 
-_Son güncelleme: 5 Ara 13:20_
+_Son güncelleme: 5 Ara 14:35_
 
 **Ne:** Tekstil üreticilerini (İstanbul + Bursa) doğrulayıp alıcıyla eşleştiren B2B web uygulaması. Case **A3: Economy & Productivity**.
 **Demo:** Ayşe (üretici) ürünlerini yazar, sohbetle profilini doldurur, belge yükler → Kerem (alıcı) tek cümle talep yazar, Ayşe'yi uygun üreticiler arasında görür → teklif.
@@ -31,3 +31,4 @@ Kariyer modu (deck'te tek slayt) · gerçek giriş · shadcn bileşenleri (düz 
 - `npm run seed` demo verisini sıfırlar · `npm run demo:rfq` alıcı akışını terminalde dener
 - HS tablosu resmî GTİP'ten kontrol edilmeli
 - Model yokken belge okuma yalnızca 3 örnek belgede çalışır (kayıtlı çıkarım)
+- Kredi/yetki hatası alınca model 5 dk denenmez, ekranlar doğrudan yedekle hızlı çalışır

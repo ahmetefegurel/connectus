@@ -7,7 +7,7 @@ import { parseAnswer } from "@/lib/discovery/answer-parser";
 import { FIELD_LABEL, formatFieldValue, missingRequired, nextQuestion, PROFILE_FIELDS, type ProfileField } from "@/lib/discovery/fields";
 import { addProduct, loadProfile, normalizeFieldValue, setField, type ProducerProfile } from "@/lib/producer/profile";
 import { publishProfile } from "@/lib/producer/publish";
-import { chatModel, modelIdFor } from "./client";
+import { chatModel, modelBlocked, modelIdFor, noteModelError } from "./client";
 import { costUsd, priceFor } from "./cost";
 import { suggestHs } from "./hs";
 import { logLlmCall } from "./log";
@@ -92,12 +92,15 @@ export function discoveryTurn(orgId: string, userText: string): ReadableStream<U
         const modelId = modelIdFor("discovery");
 
         try {
+          const blocked = modelBlocked();
+          if (blocked) throw new Error(blocked);
           const result = streamText({
             model: chatModel(modelId),
             instructions: DISCOVERY_PROMPT.text,
             temperature: 0.5,
             stopWhen: stepCountIs(6),
             abortSignal: AbortSignal.timeout(30_000),
+            onError: () => {}, // hata aşağıda stream'den yakalanıyor; terminale yığın basma
             messages: messages.slice(-MAX_HISTORY).map((m) =>
               m.role === "user" ? { role: "user" as const, content: `<uretici>${m.content}</uretici>` } : { role: "assistant" as const, content: m.content },
             ),
@@ -203,6 +206,7 @@ export function discoveryTurn(orgId: string, userText: string): ReadableStream<U
           emit({ t: "profile", profile: await loadProfile(orgId) });
           emit({ t: "done", mode: "model", model: modelId, latencyMs, finished });
         } catch (err) {
+          noteModelError(err);
           const error = String((err as Error).message ?? err).slice(0, 300);
           await logLlmCall({
             task: "discovery", model: modelId, promptVersion: DISCOVERY_PROMPT.version, ok: false, error,

@@ -3,7 +3,7 @@
 // yedek yoksa aynı modelle bir kez daha denenir. İkisi de düşerse çağıran tarafa anlaşılır bir hata gider.
 import { generateText, Output, type ModelMessage } from "ai";
 import type { z } from "zod";
-import { chatModel, fallbackModelId, modelIdFor, type Task } from "./client";
+import { chatModel, fallbackModelId, modelBlocked, modelIdFor, noteModelError, type Task } from "./client";
 import { costUsd, priceFor } from "./cost";
 import { logLlmCall } from "./log";
 
@@ -31,6 +31,8 @@ type StructuredOpts<S extends z.ZodType> = {
 export async function runStructured<S extends z.ZodType>(
   opts: StructuredOpts<S>,
 ): Promise<{ output: z.infer<S>; meta: CallMeta }> {
+  const blocked = modelBlocked();
+  if (blocked) throw new Error(blocked);
   const primary = modelIdFor(opts.task);
   const attempts = [primary, fallbackModelId(opts.task) ?? primary];
   let lastError: unknown;
@@ -92,7 +94,9 @@ export async function runStructured<S extends z.ZodType>(
         input: opts.logInput ?? opts.prompt ?? null,
         refId: opts.refId,
       });
-      console.warn(`[ai:${opts.task}] ${modelId} başarısız:`, (err as Error).message);
+      console.warn(`[ai:${opts.task}] ${modelId} başarısız:`, (err as Error).message.slice(0, 160));
+      // Erişim hatası tüm modelleri etkiler: yedek modeli denemeden çık
+      if (noteModelError(err)) break;
     }
   }
   throw new Error(`Model yanıt veremedi (${opts.task}): ${(lastError as Error)?.message ?? lastError}`);

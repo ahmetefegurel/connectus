@@ -87,3 +87,30 @@ export function embedModel(modelId = embedModelId()): EmbeddingModel {
 export function embedDim(): number {
   return Number(process.env.EMBED_DIM || 1536);
 }
+
+// --- Erişim kesici ---
+// Kredi / yetki hatası (ör. AI Gateway "customer_verification_required", 401, 403) tüm modelleri etkiler.
+// İlk böyle hatadan sonra 5 dakika boyunca model denenmez; çağıranlar doğrudan yedeğe geçer (demo hızlı kalır).
+const BLOCK_MS = 5 * 60_000;
+let blockedUntil = 0;
+let blockReason = "";
+
+export function modelBlocked(): string | null {
+  return Date.now() < blockedUntil ? blockReason : null;
+}
+
+export function noteModelError(err: unknown): boolean {
+  const e = err as { statusCode?: number; message?: string; cause?: { statusCode?: number } };
+  const status = e?.statusCode ?? e?.cause?.statusCode;
+  const msg = String(e?.message ?? err);
+  const access =
+    status === 401 || status === 402 || status === 403 ||
+    /customer_verification_required|credit card|ortam değişkeni eksik|invalid api key|unauthorized|insufficient/i.test(msg);
+  if (access) {
+    blockedUntil = Date.now() + BLOCK_MS;
+    blockReason = /credit card|customer_verification/i.test(msg)
+      ? "Model erişimi yok: AI Gateway kredisi için kart gerekli"
+      : `Model erişimi yok: ${msg.slice(0, 120)}`;
+  }
+  return access;
+}

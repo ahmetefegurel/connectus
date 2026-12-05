@@ -21,3 +21,14 @@ describe("görev → model yönlendirmesi", () => {
     expect(modelIdFor("doc")).toBe("meta/muse-glimmer-30b");
   });
 });
+
+describe("erişim kesici", () => {
+  it("kredi/yetki hatasında modeli 5 dk kapatır, diğer hatalarda kapatmaz", async () => {
+    const { modelBlocked, noteModelError } = await import("./client");
+    expect(noteModelError(new Error("timeout"))).toBe(false);
+    expect(modelBlocked()).toBeNull();
+    const gatewayErr = Object.assign(new Error("To use free AI Gateway credit, add a credit card"), { statusCode: 403 });
+    expect(noteModelError(gatewayErr)).toBe(true);
+    expect(modelBlocked()).toMatch(/kart gerekli/);
+  });
+});
