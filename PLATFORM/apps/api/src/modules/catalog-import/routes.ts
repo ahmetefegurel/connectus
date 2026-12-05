@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
@@ -11,6 +12,25 @@ import { layoutToProducts, readLayoutCatalog } from "./pdf-layout";
 import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, polishWithModel, publishImport, publishItem } from "./service";
 
 /** Base64 dahil; basılı kataloglar (InDesign PDF) 60-70 MB olabiliyor */
+interface Progress {
+  phase?: string;
+  /** Site haritasındaki ürün adresi sayısı */
+  total?: number;
+  visited?: number;
+  found?: number;
+}
+interface Job {
+  id: string;
+  orgId: string;
+  status: "running" | "done" | "error";
+  progress: Progress;
+  started: number;
+  result?: unknown;
+  error?: string;
+}
+/** Süreç içi iş listesi (demo ölçeği; çok sunuculu kurulumda kuyruk/Redis) */
+const jobs = new Map<string, Job>();
+
 const FILE_LIMIT = 100 * 1024 * 1024;
 
 /**
@@ -29,9 +49,9 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     }
   };
 
-  app.post("/seller/catalog-import/url", seller, async (req) => {
-    const { url } = z.object({ url: z.string().min(4).max(500) }).parse(req.body);
-    const orgId = req.user.orgId;
+  /** Web sitesinden aktarma. Uzun sürebildiği için arka plan işi olarak da çalışır; `progress` canlı durum yazar. */
+  const importFromUrl = async (url: string, orgId: string, progress: (p: Progress) => void = () => undefined) => {
+    progress({ phase: "Site açılıyor" });
     const page = await safeFetch(url);
     const blocked = blockedReason(page.status, page.body);
     if (blocked && /bot korumalı/.test(blocked)) throw badRequest("SITE_BLOCKED", blocked);
@@ -54,6 +74,7 @@ export async function catalogImportRoutes(app: FastifyInstance) {
         products.push(...got);
         if (got.length < 250) break;
       }
+      progress({ found: products.length });
       if (products.length) method = `Shopify ürün akışı${coll ? ` (${coll.split("/")[2]})` : ", tüm mağaza"}`;
     }
     if (!products.length && /woocommerce|wp-content/i.test(page.body)) {
@@ -69,10 +90,19 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     // 3) Tüm site: site haritasındaki TÜM ürünler. Sayfalar süre elverdiğince açılıp fiyat/açıklama okunur;
     //    açılamayanlar site haritasındaki ad + görselle listeye girer (fiyatı satıcı tamamlar)
     if (!products.length) {
+      progress({ phase: "Site haritası okunuyor" });
       const sm = await sitemapProductUrls(origin);
       if (sm.entries.length >= 3) {
         const urls = sm.entries.map((e) => e.url);
-        const crawl = await crawlProducts(urls, { parallel: sm.crawlDelay ? 4 : 8, budgetMs: 100_000, maxPages: 800, firstOnly: true });
+        progress({ phase: "Ürün sayfaları okunuyor", total: sm.entries.length, visited: 0, found: 0 });
+        const crawl = await crawlProducts(urls, {
+          parallel: sm.crawlDelay ? 4 : 8,
+          budgetMs: 100_000,
+          maxPages: 800,
+          firstOnly: true,
+          onProgress: (visited, found) => progress({ visited, found }),
+        });
+        if (real && crawl.textOnly.length) progress({ phase: `Veri içermeyen ${Math.min(40, crawl.textOnly.length)} sayfayı ${real.model} okuyor` });
         products = crawl.products;
         let viaModel = 0;
         // Gömülü ürün verisi olmayan sayfaları model okur (en fazla 40 sayfa, 6'şar paralel)
@@ -129,6 +159,7 @@ export async function catalogImportRoutes(app: FastifyInstance) {
         method = "Sayfa metninden fiyat listesi";
       }
     }
+    if (real && products.length) progress({ phase: `${real.model} ilan başlıklarını yazıyor`, found: products.length });
     // Muse ilan dilini düzenler (başlık, açıklama, ürün olmayanı eleme); fiyat ve ölçüye dokunmaz
     if (real && products.length) {
       // İlk 200 ürün (süre): kalanlar kaynak başlığıyla
@@ -138,8 +169,33 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     }
     if (!products.length)
       throw badRequest("NO_PRODUCTS", blocked ?? (real ? "Bu sitede ürün bulunamadı. Bir kategori sayfasının adresini deneyin." : "Bu sitede gömülü ürün verisi bulunamadı. Muse bağlıyken sayfa metinleri de okunur; ya da bir kategori sayfasının adresini deneyin."));
+    progress({ phase: "Kategoriler ve fiyatlar eşleştiriliyor", found: products.length });
     const items = await enrich(db, orgId, products, { vatIncluded: true, llm: app.ctx.llm });
     return { source: page.url, method, total: products.length, items };
+  };
+
+  // Eski tek istekli uç (site testi betiği): sonuna kadar bekler
+  app.post("/seller/catalog-import/url", seller, async (req) => {
+    const { url } = z.object({ url: z.string().min(4).max(500) }).parse(req.body);
+    return importFromUrl(url, req.user.orgId);
+  });
+
+  // Arka plan işi: başlat → durum sorgula (arayüz 1,5 sn'de bir sorar; büyük sitelerde zaman aşımı olmaz)
+  app.post("/seller/catalog-import/url/start", seller, async (req) => {
+    const { url } = z.object({ url: z.string().min(4).max(500) }).parse(req.body);
+    const id = randomUUID();
+    const job: Job = { id, orgId: req.user.orgId, status: "running", progress: { phase: "Başlıyor" }, started: Date.now() };
+    jobs.set(id, job);
+    for (const [k, j] of jobs) if (Date.now() - j.started > 30 * 60_000) jobs.delete(k);
+    importFromUrl(url, job.orgId, (p) => (job.progress = { ...job.progress, ...p }))
+      .then((r) => ((job.status = "done"), (job.result = r)))
+      .catch((e: unknown) => ((job.status = "error"), (job.error = e instanceof Error ? e.message : String(e))));
+    return { jobId: id };
+  });
+  app.get("/seller/catalog-import/jobs/:id", seller, async (req) => {
+    const job = jobs.get((req.params as { id: string }).id);
+    if (!job || job.orgId !== req.user.orgId) throw badRequest("NO_JOB", "İş bulunamadı (sunucu yeniden başlamış olabilir). Tekrar deneyin.");
+    return { status: job.status, progress: job.progress, seconds: Math.round((Date.now() - job.started) / 1000), result: job.result, error: job.error };
   });
 
   app.post("/seller/catalog-import/file", { ...seller, bodyLimit: FILE_LIMIT + 8192 }, async (req) => {

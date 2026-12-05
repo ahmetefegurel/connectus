@@ -142,6 +142,7 @@ export default function CatalogImportPage() {
   const [autoTiers, setAutoTiers] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [done, setDone] = useState<PublishResult | null>(null);
+  const [live, setLive] = useState<{ phase?: string; total?: number; visited?: number; found?: number; seconds: number } | null>(null);
   const { data: cats } = useLoad<Category[]>("/categories");
   const { data: membership, reload: reloadMembership } = useLoad<{
     usage: { activeProducts: number; maxActiveProducts: number | null };
@@ -182,13 +183,26 @@ export default function CatalogImportPage() {
     }
   };
 
+  /** Web aktarma arka planda çalışır: başlat, 1,5 sn'de bir durumu sor (büyük sitelerde dakikalar sürebilir) */
   const fromUrl = (u = url) =>
     u.trim() &&
-    run(() =>
-      api<ImportResult>("/seller/catalog-import/url", {
-        body: { url: u.trim() },
-      }),
-    );
+    run(async () => {
+      setLive({ phase: "Başlıyor", seconds: 0 });
+      try {
+        const { jobId } = await api<{ jobId: string }>("/seller/catalog-import/url/start", { body: { url: u.trim() } });
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const j = await api<{ status: string; progress: { phase?: string; total?: number; visited?: number; found?: number }; seconds: number; result?: ImportResult; error?: string }>(
+            `/seller/catalog-import/jobs/${jobId}`,
+          );
+          setLive({ ...j.progress, seconds: j.seconds });
+          if (j.status === "done" && j.result) return j.result;
+          if (j.status === "error") throw new Error(j.error ?? "Aktarma başarısız");
+        }
+      } finally {
+        setLive(null);
+      }
+    });
   const fromFile = async (f: File) => {
     if (/\.(xlsx|csv|tsv|txt)$/i.test(f.name) && !/\.txt$/i.test(f.name)) return fromSheet(f);
     await run(async () => {
@@ -350,7 +364,7 @@ export default function CatalogImportPage() {
             </div>
             <span className="subtle">
               Ana sayfa adresi yeter: Shopify ve WooCommerce mağazalarının tüm ürünleri, diğer sitelerde site haritasındaki tüm ürün sayfaları
-              taranır. Ürün verisi olmayan sayfaları {ai?.enabled && !ai.mock ? (ai.provider ?? "model") : "model"} okur. Büyük sitelerde 1 dakikaya kadar sürebilir.{" "}
+              taranır. Ürün verisi olmayan sayfaları {ai?.enabled && !ai.mock ? (ai.provider ?? "model") : "model"} okur. Büyük sitelerde 2-3 dakika sürebilir; ilerlemeyi burada canlı görürsün.{" "}
               <button
                 type="button"
                 className="link-btn"
@@ -414,7 +428,24 @@ export default function CatalogImportPage() {
             </span>
           </>
         )}
-        {busy && (
+        {busy && live && (
+          <div className="import-live" aria-live="polite">
+            <div className="row-between">
+              <strong>{live.phase ?? "Çalışıyor"}…</strong>
+              <span className="subtle num">{live.seconds} sn</span>
+            </div>
+            {live.total ? (
+              <div className="bar-track" style={{ height: 8 }}>
+                <div className="bar-fill" style={{ width: `${Math.min(100, Math.round(((live.visited ?? 0) / Math.min(live.total, 800)) * 100))}%` }} />
+              </div>
+            ) : null}
+            <span className="subtle num">
+              {live.total ? `Site haritasında ${live.total} ürün adresi · ${live.visited ?? 0} sayfa okundu · ` : ""}
+              {live.found ?? 0} ürün bulundu
+            </span>
+          </div>
+        )}
+        {busy && !live && (
           <ol className="import-progress" aria-live="polite">
             {STEPS[source].map((s, i) => (
               <li key={s} className={i < step ? "done" : i === step ? "now" : ""}>

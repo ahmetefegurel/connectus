@@ -646,3 +646,5 @@ td.r, th.r { text-align: right; }
   .mt-img { display: none; }
   .mt-form { flex-direction: column; }
 }
+.import-live { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 16px; background: var(--copper-tint); color: var(--copper-deep); }
+.import-live .bar-track { background: rgba(255,255,255,.6); }

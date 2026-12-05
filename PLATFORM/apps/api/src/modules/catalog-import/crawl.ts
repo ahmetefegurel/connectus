@@ -91,9 +91,10 @@ export async function sitemapProductUrls(origin: string, limit = 1500): Promise<
     } else if (/<urlset/i.test(xml)) addUrls(xml, false);
   }
   // 2) Ürün sitemap'lerinin hepsi (4'er paralel); yoksa genel sitemap'ler
+  const deadline = Date.now() + 30_000; // site haritası aşaması en fazla 30 sn
   const read = async (list: string[], imagesOnly: boolean, max: number) => {
     const todo = list.filter((u) => !seen.has(u)).slice(0, max);
-    for (let i = 0; i < todo.length && pages.size < limit; i += 4) {
+    for (let i = 0; i < todo.length && pages.size < limit && Date.now() < deadline; i += 4) {
       const xmls = await Promise.all(todo.slice(i, i + 4).map((u) => (seen.add(u), text(u))));
       for (const x of xmls) if (x && /<urlset/i.test(x)) addUrls(x, imagesOnly);
     }
@@ -102,7 +103,7 @@ export async function sitemapProductUrls(origin: string, limit = 1500): Promise<
   if (!productMaps.length) await read(otherMaps, false, 10);
   // 3) Ürün sayfası adı/görseli eksikse görsel sitemap'lerinden tamamla (sayfa açmadan liste için)
   const needMeta = [...pages.values()].filter((e) => !e.image).length;
-  if (imageMaps.length && needMeta > 20) await read(imageMaps, true, 40);
+  if (imageMaps.length && needMeta > 20) await read(imageMaps, true, 12);
   for (const [k, m] of imageMeta) {
     const e = pages.get(k);
     if (e) (e.image ??= m.image), (e.title ??= m.title);
@@ -182,7 +183,7 @@ export function homepageCandidates(html: string, baseUrl: string, limit = 60): s
  */
 export async function crawlProducts(
   urls: string[],
-  opts: { parallel?: number; budgetMs?: number; maxPages?: number; firstOnly?: boolean } = {},
+  opts: { parallel?: number; budgetMs?: number; maxPages?: number; firstOnly?: boolean; onProgress?: (visited: number, found: number) => void } = {},
 ): Promise<{ products: RawProduct[]; textOnly: { url: string; text: string }[]; visited: number; done: Set<string> }> {
   const parallel = opts.parallel ?? 8;
   const budget = opts.budgetMs ?? 75_000;
@@ -211,6 +212,7 @@ export async function crawlProducts(
         found.push(...got.map((p) => ({ ...p, sourceUrl: p.sourceUrl ?? u })));
       } else if (ex.text.length > 80) textOnly.push({ url: u, text: ex.text.slice(0, 4000) });
     }
+    opts.onProgress?.(visited, found.length);
   }
   return { products: dedupe(found), textOnly, visited, done };
 }
