@@ -1,5 +1,6 @@
 /** Satıcı karnesi: veritabanından teklif ve karne yükleme, klasik arama (karşılaştırma tabanı), önbellek */
 import { planFor } from "@tedarikhub/shared";
+import { orgsWithConsent } from "../consent/service";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { categories, organizations, priceTiers, products, productVariants, tradeConversations } from "../../db/schema";
 import type { DbOrTx } from "../../lib/core";
@@ -108,7 +109,7 @@ export async function loadCatalog(db: DbOrTx): Promise<Catalog> {
 export async function loadKnowledge(db: DbOrTx): Promise<Knowledge> {
   const s = slot(db);
   if (s.knowledge) return s.knowledge;
-  const rows = await db
+  const all = await db
     .select({
       sellerOrgId: tradeConversations.sellerOrgId,
       family: tradeConversations.family,
@@ -122,6 +123,11 @@ export async function loadKnowledge(db: DbOrTx): Promise<Knowledge> {
       synthetic: tradeConversations.synthetic,
     })
     .from(tradeConversations);
+  // Gerçek yazışmalar yalnızca satıcı firması "sohbet_analizi" rızası verdiyse karneye girer (sentetik demo kayıtları hariç).
+  // Gerçek kayıtları üretecek gece işi de alıcı tarafın rızasını aramalıdır.
+  const realSellers = [...new Set(all.filter((r) => !r.synthetic).map((r) => r.sellerOrgId))];
+  const allowed = await orgsWithConsent(db, "sohbet_analizi", realSellers);
+  const rows = all.filter((r) => r.synthetic || allowed.has(r.sellerOrgId));
   const cards = buildCards(rows as ConvRow[]);
   return (s.knowledge = { cards, stats: platformStats(rows, cards), rows: rows.length, synthetic: rows.filter((r) => r.synthetic).length });
 }

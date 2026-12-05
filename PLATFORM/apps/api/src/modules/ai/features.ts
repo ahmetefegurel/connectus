@@ -1,4 +1,6 @@
 import { formatTL, orderedAssortment, packLabel, priceLine, PricingError } from "@tedarikhub/shared";
+import { AppError } from "../../lib/core";
+import { orgsWithConsent } from "../consent/service";
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { categories, conversations, messages, organizations } from "../../db/schema";
@@ -507,6 +509,10 @@ export async function suggestReply(db: DbOrTx, llm: Llm, orgId: string, conversa
     const conv = await db.query.conversations.findFirst({ where: eq(conversations.id, conversationId) });
     if (!conv) throw new Error("Sohbet bulunamadı");
     const asSeller = conv.sellerOrgId === orgId;
+    // Sohbet geçmişi karşı tarafın mesajlarını da içerir: onların da yurt dışına aktarım rızası gerekir
+    const otherOrg = asSeller ? conv.buyerOrgId : conv.sellerOrgId;
+    if (!(await orgsWithConsent(db, "ai_yurtdisi", [otherOrg])).has(otherOrg))
+      throw new AppError(409, "OTHER_PARTY_NO_AI_CONSENT", "Karşı taraf yapay zekâ ile işleme izni vermediği için mesajları modele gönderilemiyor; bu sohbette cevap önerisi kullanılamaz.");
     const [msgs, seller] = await Promise.all([
       db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(desc(messages.createdAt)).limit(12),
       db.query.organizations.findFirst({ where: eq(organizations.id, conv.sellerOrgId) }),

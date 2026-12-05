@@ -1,4 +1,6 @@
 import { membershipRoutes } from "./modules/membership/routes";
+import { requestScope } from "./modules/consent/gate";
+import { consentRoutes } from "./modules/consent/routes";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import { DEFAULT_FEE_CONFIG, type FeeConfig } from "@tedarikhub/shared";
@@ -74,7 +76,8 @@ export async function buildApp(opts: {
     llm: opts.llm ?? null,
   } satisfies AppContext);
 
-  await app.register(cors, { origin: true });
+  // @fastify/cors varsayılanı yalnızca GET/HEAD/POST; PUT/PATCH/DELETE de tarayıcıdan çağrılıyor
+  await app.register(cors, { origin: true, methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] });
   await app.register(jwt, { secret: opts.jwtSecret, sign: { expiresIn: "7d" } });
 
   app.setErrorHandler((err, _req, reply) => {
@@ -95,6 +98,9 @@ export async function buildApp(opts: {
     return reply.status(500).send({ code: "INTERNAL", message: "Beklenmeyen bir hata oluştu" });
   });
 
+  // Her istek kendi kapsamında: yapay zekâ çağrıları kimin adına yapıldığını buradan okur (açık rıza kontrolü)
+  app.addHook("onRequest", (req, _reply, done) => requestScope.run({ req, db: opts.db }, done));
+
   app.get("/health", async () => ({ ok: true }));
 
   await app.register(identityRoutes);
@@ -112,6 +118,7 @@ export async function buildApp(opts: {
   await app.register(rfqRoutes);
   await app.register(membershipRoutes);
   await app.register(connectusRoutes);
+  await app.register(consentRoutes);
   if (opts.enableDevRoutes) await app.register(devRoutes);
 
   return app;

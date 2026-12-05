@@ -305,6 +305,20 @@ Sınır: sentetik satıcıların davranışı zamanla değişmiyor; gerçek paza
 
 **Dürüstlük notu:** Veri sentetik ve karakter→davranış kurallarını biz yazdık; sonuç *yöntemin sohbetlerden satıcı davranışını geri çıkarabildiğini* gösterir, gerçek pazarda aynı başarıyı garanti etmez. Gerçek sohbetler geldikçe aynı ölçüm, sipariş/iade kayıtları doğru cevap kabul edilerek tekrarlanır. Şablon dil sınırlı (distinct-2 ≈ 0,08); kelime çeşitliliğini artırmak için sıradaki adım iskeleti modelle yeniden yazdırmak. Kaynaklar (oranların dayanağı): [Capterra B2B dönüşüm](https://www.capterra.com/resources/average-b2b-conversion-rate/), [Elogic teklif→sipariş](https://elogic.co/blog/quote-to-order-cycle-time-manufacturing-scorecard/), [Alibaba satıcı yanıt rehberi](https://seller.alibaba.com/kr/usage-guidelines/respond-to-inquiries-and-messages), [Alibaba yıldız puanı](https://seller.alibaba.com/kr/usage-guidelines/star-ratings-2026-july-update), [Ecosire Alibaba B2B](https://ecosire.com/blog/alibaba-b2b-selling), [Claimlane iade oranları](https://www.claimlane.com/resources/blog/average-ecommerce-return-rates), [Claimlane mobilya iadesi](https://www.claimlane.com/resources/blog/furniture-returns-management), [Eightx mobilya iadesi](https://eightx.co/blog/average-furniture-and-home-return-rate-benchmarks), [Firstchair mobilya iade istatistikleri](https://www.firstchair.app/blog/furniture-return-rate-statistics), [uShip mobilya hasarı](https://www.uship.com/blog/business-shipping/reducing-damage-claims-furniture-deliveries/), [Shopify B2B iadeler](https://www.shopify.com/uk/blog/b2b-returns), [Distribution Strategy](https://distributionstrategy.com/reducing-product-returns-treat-the-cause-not-the-symptom), [Shopify TR iadeler](https://www.shopify.com/tr/blog/e-ticaret-iadeleri), [ikas iade oranı](https://ikas.com/tr/blog/urun-iade-orani-nedir-nasil-azaltilir), [Ticaret Bakanlığı e-ticaret raporu](https://ticaret.gov.tr/duyurular/turkiyede-e-ticaretin-gorunumu-raporu-yayinlandi-12-05-2026), [Ekonomist](https://www.ekonomist.com.tr/haberler/e-ticaret-hacminde-istikrarli-ve-dengeli-buyume-beklentisi-70638).
 
+## KVKK ve izinler
+
+Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:
+
+- **Metinler:** `/yasal` altında Aydınlatma, Açık Rıza, Üyelik ve Kullanım Koşulları, Çerez, Ticari İleti (içerik `apps/web/src/lib/legal-docs.ts`; onay türleri ve veri sorumlusu bilgileri `packages/shared/src/legal.ts`). Her sayfanın altında bağlantılar var.
+- **Kayıt:** Aydınlatma metni okundu ve üyelik koşulları zorunlu. Açık rızalar (yapay zekâ ile işleme ve yurt dışına aktarım, ticari yazışmaların analizi, ticari ileti) ayrı, isteğe bağlı ve **varsayılan kapalı**; vermeyen de üye olur.
+- **Kayıt tutma:** `consents` tablosuna yalnızca ekleme yapılır (tür, verildi/geri alındı, metin sürümü, kanal, IP, zaman). Güncel durum, her tür için son kayıttır.
+- **Gizlilik ve izinler** (`/izinlerim`): isteğe bağlı izinler tek dokunuşla açılıp kapanır; değişiklik geçmişi görünür.
+- **Yapay zekâ kapısı:** model adaptörü her çağrıdan önce isteği yapanın rızasına bakar; yoksa ağa hiç çıkmadan `403 AI_CONSENT_REQUIRED` döner. Ajan ekranı bunu tek tıklık rıza kartıyla karşılar ve isteği tekrarlar. Kurallı yedeği olan özellikler (satıcı eşleştirme, kaçak mesaj tespiti) rızasız da yapay zekâsız çalışır. Satıcının "AI cevap öner" özelliği karşı tarafın da yapay zekâ rızasını ister.
+- **Sohbet analizi:** sohbet ekranındaki risk/öneri kutusu iki tarafın da rızasını ister; satıcı karnesi yalnızca rıza vermiş satıcıların gerçek yazışmalarını kullanır (sentetik demo verisi hariç).
+- **Çerez:** yalnızca zorunlu tarayıcı depolaması (oturum, sepet) kullanılıyor; onay değil bilgilendirme gösterilir.
+
+Yayından önce: köşeli parantezli şirket bilgileri doldurulmalı, metinler hukuk danışmanına onaylatılmalı, saklama sürelerini uygulayan silme işi ve İYS kaydı eklenmeli.
+
 ## Canlıya çıkmadan önce yapılacaklar
 
 - [ ] **PSP seçimi ve gerçek adaptör** (`PspAdapter`): alt üye işyeri, sanal IBAN, kısmi iade, webhook imzası. PSP çağrıları şu an DB transaction'ı içinde: gerçek entegrasyonda idempotency key + outbox deseni gerekir
@@ -312,7 +326,8 @@ Sınır: sentetik satıcıların davranışı zamanla değişmiyor; gerçek paza
 - [ ] **GİB mükellef sorgusu** (`TaxpayerVerifier`) ve e-Fatura entegratör bağlantısı (Paraşüt / BizimHesap / QNB eFinans)
 - [ ] **Dosya yükleme**: ürün fotoğrafı, ambar fişi, açılış videosu (nesne depolama + imzalı URL)
 - [ ] Mali müşavir onayı: stopaj matrahı ve oranı, komisyon matrahı (`FeeConfig`, `packages/shared/src/settlement.ts`)
-- [ ] Hukuk: KVKK aydınlatma metni, üyelik ve satıcı sözleşmeleri, ETBİS kaydı
+- [ ] Hukuk: KVKK metinleri hazır (taslak), şirket bilgileri + avukat onayı; satıcı sözleşmesi, ETBİS kaydı, VERBİS kaydı, İYS kaydı
+- [ ] Saklama sürelerini uygulayan silme/anonimleştirme işi; ileride gerçek yazışmalar gece işiyle analiz edilecekse iki tarafın rızası kontrol edilmeli
 - [ ] Operasyon paneli (web arayüzü). Admin uçları hazır: satıcı onayı, itiraz kararı, kaçak sinyalleri
 - [ ] Arama: katalog büyüyünce aynı analiz zinciriyle Meilisearch/Typesense/OpenSearch'e taşıma (şu an bellek içi BM25, ~2000 ürüne kadar)
 - [ ] Üyelik: PSP abonelik API'si, otomatik yenileme ve fatura

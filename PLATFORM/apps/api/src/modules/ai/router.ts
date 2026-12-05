@@ -1,4 +1,5 @@
 import { noteFallback } from "./context";
+import { AiConsentRequiredError } from "../consent/gate";
 import type { ChatRequest, ChatResponse, Llm } from "./llm";
 
 /**
@@ -50,6 +51,7 @@ export class FallbackLlm implements Llm {
       try {
         return await this.primary.chat(req);
       } catch (e) {
+        if (e instanceof AiConsentRequiredError) throw e; // rıza yoksa yedek modele de gidilmez
         this.noteError(e);
       }
     }

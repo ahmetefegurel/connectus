@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertAiConsent } from "../consent/gate";
 import { noteCall } from "./context";
 import { MockLlm } from "./mock-llm";
 import { FallbackLlm } from "./router";
@@ -108,6 +109,7 @@ export class OpenAiCompatibleLlm implements Llm {
   }
 
   async chat(req: ChatRequest): Promise<ChatResponse> {
+    await assertAiConsent();
     const body: Record<string, unknown> = {
       model: req.vision ? this.visionModel : this.model,
       messages: req.messages,
@@ -146,6 +148,7 @@ export class OpenAiCompatibleLlm implements Llm {
 
   async embed(texts: string[]): Promise<number[][] | null> {
     if (!this.embeddingModel || texts.length === 0) return null;
+    await assertAiConsent();
     const data = await this.post("/embeddings", { model: this.embeddingModel, input: texts });
     return (data.data as { embedding: number[]; index: number }[])
       .sort((a, b) => a.index - b.index)

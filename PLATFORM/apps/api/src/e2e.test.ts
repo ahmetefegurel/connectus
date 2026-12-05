@@ -89,6 +89,7 @@ describe("kimlik ve satıcı doğrulama (Karar 7, 15)", () => {
       password: "Sifre12345",
       fullName: "Ali Veli",
       kvkkConsent: true,
+      termsAccepted: true,
     };
     expect((await call("POST", "/auth/register", undefined, { ...base, taxId: "1234567891" })).body.code).toBe("INVALID_TAX_ID");
     expect((await call("POST", "/auth/register", undefined, { ...base, taxId: "4765432103", kvkkConsent: false })).status).toBe(400);
@@ -106,6 +107,7 @@ describe("kimlik ve satıcı doğrulama (Karar 7, 15)", () => {
       password: "Sifre12345",
       fullName: "Zeynep Ak",
       kvkkConsent: true,
+      termsAccepted: true,
     });
     expect(r.status).toBe(201);
     expect(r.body.verificationStatus).toBe("PENDING");

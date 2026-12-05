@@ -19,6 +19,8 @@ _Son güncelleme: 5 Ara 19:50_
 - Okunurluk: küçük başlıklar (eyebrow) ve tablo başlıkları koyu, kalın, sans; KPI kartları ikonlu, büyük değerli, trend rozetli; alıcı ve satıcı genel bakışında "Kontrol paneli" kutusu (canlı saat)
 - **Katalog aktarma canlı:** PDF ölçü tablolu kataloglar (Muzaffer 63 MB, 25 sayfa → 68 koleksiyon grubu, 265 ürün, 20 sn): ad + G/D/Y ölçü + koleksiyon fotoğrafı konumdan okunur, fotoğraflar `/media` altında; Muse (gerçek model varsa) başlık/açıklama yazar, ürün olmayanı eler; fiyat uydurulmaz ("Boş fiyatlara öneri yaz" piyasa/kategori ortası). WooCommerce siteleri (okankoltuk.com) mağaza API'siyle tüm sayfalar + 6 görsel. Mobilya anahtar kelimeleriyle kategori, "3'lü koltuk" koli sayılmaz. Sınır 70 MB, 400 ürün
 - Gereksizler silindi: eski katalog fotoğrafları (398 dosya, ~42 MB), tekstil/gıda tohum dosyaları, eski kök uygulama
+- **KVKK:** yasal metinler (`/yasal`: Aydınlatma, Açık Rıza, Üyelik, Çerez, Ticari İleti), kayıtta zorunlu onaylar + isteğe bağlı açık rızalar (varsayılan kapalı), "Gizlilik ve izinler" ekranı (aç/kapat + geçmiş), onay kayıtları silinmeyen tabloda. Yapay zekâ rızası yoksa modele hiç gidilmez (ajan ekranında tek tık rıza kartı); sohbet analizi iki tarafın da rızasıyla. Çerez bilgilendirmesi, sayfa altı yasal bağlantılar. Şirket bilgileri `packages/shared/src/legal.ts` içinde köşeli parantezle bekliyor; metinler avukata onaylatılmalı
+- CORS düzeltmesi: tarayıcıdan PUT/PATCH engelleniyordu (satıcı IBAN ve stok güncelleme dahil)
 
 ## Sırada
 - [ ] Model anahtarı (`.env`: `AI_*` Muse, `AI_FALLBACK_*` Claude) → gerçek modelle bir tur dene

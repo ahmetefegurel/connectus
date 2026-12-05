@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AiModeTabs, type AiMod } from "./modes";
 import { Icon } from "@/components/icons";
+import { AiConsentPrompt } from "@/components/consents";
 import { Markdown } from "@/components/markdown";
 import { aiErrorText, downscaleImage, RequireBuyer, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -161,6 +162,8 @@ function Agent() {
 
   const proposal = [...turns].reverse().find((t) => t.result?.cart)?.result?.cart ?? null;
 
+  // Yapay zekâ rızası yoksa sunucu modele hiç gitmez; isteği saklayıp rıza kartını gösteririz, onaylanınca aynı istek tekrar gider
+  const [pendingConsent, setPendingConsent] = useState<{ content: string; img: string | null } | null>(null);
   const send = async (content: string, img: string | null) => {
     const next: Turn[] = [...turns, { role: "user", content, image: img ?? undefined }];
     setTurns(next);
@@ -175,7 +178,10 @@ function Agent() {
       });
       setTurns([...next, { role: "assistant", content: r.reply, result: r }]);
     } catch (e) {
-      setError(aiErrorText(e));
+      if ((e as { code?: string }).code === "AI_CONSENT_REQUIRED") {
+        setTurns(turns);
+        setPendingConsent({ content, img });
+      } else setError(aiErrorText(e));
     } finally {
       setBusy(false);
     }
@@ -251,6 +257,15 @@ function Agent() {
                 <i /> Katalog taranıyor, fiyatlar hesaplanıyor
               </span>
             </div>
+          )}
+          {pendingConsent && (
+            <AiConsentPrompt
+              onGranted={() => {
+                const p = pendingConsent;
+                setPendingConsent(null);
+                void send(p.content, p.img);
+              }}
+            />
           )}
           {error && <div className="alert alert-error">{error}</div>}
           <div ref={endRef} />

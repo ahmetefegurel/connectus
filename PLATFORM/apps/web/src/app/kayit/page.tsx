@@ -1,6 +1,7 @@
 "use client";
 
-import { detectTaxId } from "@tedarikhub/shared";
+import { CONSENTS, detectTaxId, OPTIONAL_CONSENTS } from "@tedarikhub/shared";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
@@ -22,7 +23,10 @@ export default function RegisterPage() {
     email: "",
     password: "",
     kvkkConsent: false,
+    termsAccepted: false,
   });
+  // İsteğe bağlı açık rızalar: varsayılan kapalı (önceden işaretli kutu geçerli rıza sayılmaz)
+  const [opt, setOpt] = useState<Record<string, boolean>>(Object.fromEntries(OPTIONAL_CONSENTS.map((k) => [k, false])));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -42,7 +46,7 @@ export default function RegisterPage() {
           setBusy(true);
           setError(null);
           try {
-            const r = await api("/auth/register", { body: { ...f, orgType: "BUYER" } });
+            const r = await api("/auth/register", { body: { ...f, orgType: "BUYER", consents: opt } });
             await setToken(r.token);
             router.push("/");
           } catch (err) {
@@ -99,15 +103,38 @@ export default function RegisterPage() {
             <input required type="password" minLength={8} value={f.password} onChange={set("password")} />
           </div>
         </div>
-        <label className="row" style={{ alignItems: "flex-start", cursor: "pointer" }}>
-          <input type="checkbox" style={{ width: "auto", marginTop: 4 }} checked={f.kvkkConsent} onChange={set("kvkkConsent")} />
-          <span>
-            KVKK Aydınlatma Metni’ni okudum. Kişisel verilerimin üyelik ve sipariş süreçleri için işlenmesini kabul ediyorum.
-            {/* TODO(hukuk): Aydınlatma metni ve üyelik sözleşmesi linkleri */}
-          </span>
-        </label>
+        <div className="consent-block">
+          <label className="consent-row">
+            <input type="checkbox" checked={f.kvkkConsent} onChange={set("kvkkConsent")} />
+            <span>
+              <Link href="/yasal/aydinlatma" target="_blank">KVKK Aydınlatma Metni</Link>’ni okudum.
+            </span>
+          </label>
+          <label className="consent-row">
+            <input type="checkbox" checked={f.termsAccepted} onChange={set("termsAccepted")} />
+            <span>
+              <Link href="/yasal/uyelik-sozlesmesi" target="_blank">Üyelik ve Kullanım Koşulları</Link>’nı kabul ediyorum.
+            </span>
+          </label>
+        </div>
+        <div className="consent-block">
+          <div className="consent-head">
+            İsteğe bağlı izinler <span className="subtle">· vermeseniz de üye olursunuz, sonra Gizlilik ve izinler’den değiştirebilirsiniz</span>
+          </div>
+          {OPTIONAL_CONSENTS.map((k) => (
+            <label key={k} className="consent-row">
+              <input type="checkbox" checked={opt[k]} onChange={(e) => setOpt({ ...opt, [k]: e.target.checked })} />
+              <span>
+                {CONSENTS[k].label}{" "}
+                <Link href={`/yasal/${CONSENTS[k].doc}`} target="_blank" className="subtle">
+                  Ayrıntı
+                </Link>
+              </span>
+            </label>
+          ))}
+        </div>
         <ErrorBox error={error} />
-        <button className="btn btn-primary btn-block" disabled={busy || !f.kvkkConsent || !taxType} style={{ marginTop: 16 }}>
+        <button className="btn btn-primary btn-block" disabled={busy || !f.kvkkConsent || !f.termsAccepted || !taxType} style={{ marginTop: 16 }}>
           {busy ? "Hesap açılıyor…" : "Hesabımı aç"}
         </button>
         <p className="subtle" style={{ marginTop: 10 }}>

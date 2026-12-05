@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { hasConsent, orgsWithConsent } from "../consent/service";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../../app";
@@ -96,6 +97,9 @@ export async function karneRoutes(app: FastifyInstance) {
     if (!conv) throw notFound("Sohbet");
     if (conv.buyerOrgId !== req.user.orgId && conv.sellerOrgId !== req.user.orgId) throw forbidden();
     if (conv.buyerOrgId !== req.user.orgId) return { available: false };
+    // Yazışma analizi açık rızaya bağlı ve her iki tarafın rızası aranır (Açık Rıza Metni md. 2)
+    const [mine, sellerOk] = await Promise.all([hasConsent(db, req.user.userId, "sohbet_analizi"), orgsWithConsent(db, "sohbet_analizi", [conv.sellerOrgId])]);
+    if (!mine || !sellerOk.has(conv.sellerOrgId)) return { available: false, consent: { mine, other: sellerOk.has(conv.sellerOrgId) } };
 
     const know = await loadKnowledge(db);
     const card = know.cards.get(conv.sellerOrgId);

@@ -61,6 +61,7 @@ function SellerShell({ children }: { children: ReactNode }) {
       items: [
         { href: "/satici/profil-ai", label: "Profil ve belgeler" },
         { href: "/satici/ayarlar", label: "Mağaza ayarları" },
+        { href: "/satici/izinler", label: "Gizlilik ve izinler" },
         { href: "/satici/analiz", label: "Analiz" },
         ...(me ? [{ href: `/magaza/${me.org.id}`, label: "Mağaza sayfam", external: true }] : []),
       ],

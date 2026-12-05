@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import { CookieNotice } from "@/components/cookie-notice";
+import { LegalFooter } from "@/components/legal";
 import { Onboarding } from "@/components/onboarding";
 import { SideRail } from "@/components/side-rail";
 import { Header } from "@/components/ui";
@@ -25,7 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Header />
           <SideRail />
           <main className="container">{children}</main>
+          <LegalFooter />
           <Onboarding />
+          <CookieNotice />
         </Providers>
       </body>
     </html>

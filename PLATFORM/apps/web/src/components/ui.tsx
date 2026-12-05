@@ -220,6 +220,8 @@ export function ErrorBox({ error }: { error: string | null }) {
 /** AI kapalıysa (503 AI_DISABLED) açıklayıcı mesaj. */
 export function aiErrorText(e: unknown) {
   const err = e as { code?: string; message?: string };
+  // Rıza hataları sunucudan okunur bir mesajla gelir; izin ekranına yönlendiren metni olduğu gibi göster
+  if (err?.code === "AI_CONSENT_REQUIRED" || err?.code === "OTHER_PARTY_NO_AI_CONSENT") return err.message ?? "Bu özellik için izin gerekiyor.";
   if (err?.code === "AI_DISABLED") return "AI modeli bu sunucuda yapılandırılmamış. API'yi AI_BASE_URL, AI_API_KEY ve AI_MODEL ile başlatın.";
   return err?.message ?? "Bir hata oluştu";
 }

@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import type { Db } from "./db/client";
-import { isValidVkn, planFor } from "@tedarikhub/shared";
-import { categories, organizations, orgAiDocuments, priceTiers, products, productVariants, reviews, rfqQuotes, rfqs, tradeConversations, users } from "./db/schema";
+import { isValidVkn, LEGAL_VERSION, planFor } from "@tedarikhub/shared";
+import { categories, consents, organizations, orgAiDocuments, priceTiers, products, productVariants, reviews, rfqQuotes, rfqs, tradeConversations, users } from "./db/schema";
 import { generateDataset, type SynthConversation } from "./synthetic/generate";
 import photos from "./seed-photos.json";
 import { hashPassword } from "./lib/core";
@@ -351,6 +351,14 @@ export async function seed(db: Db) {
 
   // ── Satıcı karnesinin öğrendiği geçmiş pazarlık sohbetleri (sentetik, mobilya hırdavatı) ──
   await seedTradeConversations(db, sid, now);
+
+  // ── Demo hesapların onayları (kurgusal firmalar; kanal "tohum"). Gerçek kullanıcılar kayıtta kendisi seçer. ──
+  const allUsers = await db.select({ id: users.id, orgId: users.orgId }).from(users);
+  await db.insert(consents).values(
+    allUsers.flatMap((u) =>
+      (["aydinlatma", "uyelik", "ai_yurtdisi", "sohbet_analizi"] as const).map((kind) => ({ userId: u.id, orgId: u.orgId, kind, granted: true, version: LEGAL_VERSION, channel: "tohum", createdAt: now })),
+    ),
+  );
   return { seeded: true };
 }
 

@@ -2,6 +2,8 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { setConsent } from "@/components/consents";
 import { aiErrorText, ErrorBox, RequireRole } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/lib/store";
@@ -20,14 +22,48 @@ interface Insights {
   summary?: { conversations: number; newSeller: boolean; top: string[] } | null;
   risks?: { level: "yuksek" | "orta" | "bilgi"; text: string }[];
   next?: string[];
+  consent?: { mine: boolean; other: boolean };
 }
 
 /** Alıcıya: satıcının geçmişinden risk uyarısı ve sıradaki adım önerisi (mesaj sayısı değiştikçe yenilenir) */
 function InsightsPanel({ id, count }: { id: string; count: number }) {
   const [d, setD] = useState<Insights | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api<Insights>(`/conversations/${id}/karne`).then(setD).catch(() => setD(null)), [id]);
   useEffect(() => {
-    api<Insights>(`/conversations/${id}/karne`).then(setD).catch(() => setD(null));
-  }, [id, count]);
+    void load();
+  }, [load, count]);
+  if (d && !d.available && d.consent) {
+    // Yazışma analizi açık rıza ister: rıza yoksa kutu yerine kısa bir davet, karşı taraf vermediyse sessiz not
+    if (!d.consent.mine)
+      return (
+        <div className="card card-flat mt-insights consent-invite">
+          <div>
+            <strong>Satıcı hakkında öneri kutusu kapalı</strong>
+            <div className="subtle">
+              Yazışmalarınızın analizine izin verirseniz burada satıcının geçmişinden risk uyarısı ve sıradaki adım önerisi görünür.{" "}
+              <Link href="/yasal/acik-riza">Açık Rıza Metni</Link>
+            </div>
+          </div>
+          <button
+            className="btn btn-sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await setConsent("sohbet_analizi", true);
+                await load();
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "Kaydediliyor…" : "İzin ver"}
+          </button>
+        </div>
+      );
+    return <div className="subtle consent-note">Bu satıcı yazışma analizine izin vermediği için öneri kutusu gösterilmiyor.</div>;
+  }
   if (!d?.available) return null;
   return (
     <div className="card card-flat mt-insights" style={{ padding: 16 }}>

@@ -1,4 +1,6 @@
 import { detectTaxId } from "@tedarikhub/shared";
+import { OPTIONAL_CONSENTS, type ConsentKind } from "@tedarikhub/shared";
+import { recordConsent } from "../consent/service";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -20,7 +22,11 @@ const registerSchema = z.object({
   password: z.string().min(8, "Şifre en az 8 karakter olmalı"),
   fullName: z.string().min(2),
   phone: z.string().optional(),
-  kvkkConsent: z.literal(true, { message: "KVKK aydınlatma metni onayı zorunlu" }),
+  /** Aydınlatma Metni okundu (bilgilendirme kaydı; rıza değildir) */
+  kvkkConsent: z.literal(true, { message: "KVKK Aydınlatma Metni’ni okuduğunuzu işaretleyin" }),
+  termsAccepted: z.literal(true, { message: "Üyelik ve Kullanım Koşulları’nı kabul etmeniz gerekiyor" }),
+  /** İsteğe bağlı açık rızalar: verilmemesi kaydı engellemez */
+  consents: z.object({ ai_yurtdisi: z.boolean(), sohbet_analizi: z.boolean(), ticari_ileti: z.boolean() }).partial().optional(),
 });
 
 const loginSchema = z.object({ email: z.string().min(1), password: z.string() });
@@ -101,6 +107,10 @@ export async function identityRoutes(app: FastifyInstance) {
         })
         .returning();
       await audit(tx, user!.id, "REGISTER", "organization", org.id, { orgType: body.orgType });
+      const rec = (kind: ConsentKind, granted: boolean) => recordConsent(tx, { userId: user!.id, orgId: org.id, kind, granted, channel: "kayit", ip: req.ip });
+      await rec("aydinlatma", true);
+      await rec("uyelik", true);
+      for (const k of OPTIONAL_CONSENTS) await rec(k, body.consents?.[k as keyof NonNullable<typeof body.consents>] === true);
       return { org, user: user! };
     });
 

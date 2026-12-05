@@ -613,3 +613,24 @@ export const tradeConversations = pgTable(
   },
   (t) => [index("trade_conv_seller_idx").on(t.sellerOrgId)],
 );
+
+/**
+ * KVKK / 6563 onay kayıtları. Yalnızca ekleme yapılır (silinmez, güncellenmez): her verme ve geri alma ayrı satırdır,
+ * güncel durum kullanıcı + tür için en son satırdır. Böylece "ne zaman, hangi metin sürümüne, hangi kanaldan" ispatı korunur.
+ */
+export const consents = pgTable(
+  "consents",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    orgId: uuid("org_id").notNull().references(() => organizations.id),
+    kind: text("kind").notNull(), // aydinlatma | uyelik | ai_yurtdisi | sohbet_analizi | ticari_ileti
+    granted: boolean("granted").notNull(),
+    version: text("version").notNull(),
+    /** kayit | ayarlar | ai_istemi | tohum */
+    channel: text("channel").notNull(),
+    ip: text("ip"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("consents_user_kind_idx").on(t.userId, t.kind, t.createdAt), index("consents_org_kind_idx").on(t.orgId, t.kind)],
+);

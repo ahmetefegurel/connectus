@@ -7,3 +7,4 @@ export * from "./masking";
 export * from "./carriers";
 export * from "./membership";
 export * from "./tax";
+export * from "./legal";
