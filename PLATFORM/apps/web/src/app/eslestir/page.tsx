@@ -42,6 +42,21 @@ interface Evaluation {
   random: Score;
   note: string;
 }
+interface Validation {
+  holdout: {
+    trainConversations: number;
+    testConversations: number;
+    targets: { key: string; label: string; cases: number; eventRate: number; brierKarne: number; brierBaseline: number; skill: number; auc: number; spearman: number | null; sellersCompared: number }[];
+  };
+  prior: { strength: number; skillAvg: number; skillByTarget: Record<string, number>; hit1: number; ndcg3: number; top1Agreement: number }[];
+  perturb: {
+    trials: number;
+    truthShift: { hit1Min: number; hit1Avg: number; ndcg3Min: number; ndcg3Avg: number; baselineHit1Avg: number; beatsBaseline: number };
+    routerShift: { top1AgreementMin: number; top1AgreementAvg: number; hit1Min: number; hit1Avg: number };
+  };
+  note: string;
+}
+
 interface SellerEvidence {
   outcomes: Record<string, number>;
   labels: Record<Metric, { title: string; explain: string }>;
@@ -244,7 +259,7 @@ function EvaluationPanel() {
   ];
   return (
     <div className="card card-flat mt-eval">
-      <div className="eyebrow">Doğrulama · {e.queries} test isteği, istek başına ~{e.sellersPerQuery} aday</div>
+      <div className="eyebrow">İç tutarlılık · {e.queries} test isteği, istek başına ~{e.sellersPerQuery} aday</div>
       <table className="mt-eval-table">
         <thead>
           <tr>
@@ -267,6 +282,75 @@ function EvaluationPanel() {
       </table>
       <p className="subtle" style={{ marginTop: 8 }}>
         {e.note}
+      </p>
+    </div>
+  );
+}
+
+const signed = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}%${Math.abs(Math.round(x * 100))}`;
+const range = (xs: number[]) => {
+  const lo = pct(Math.min(...xs));
+  const hi = pct(Math.max(...xs));
+  return lo === hi ? lo : `${lo}–${hi}`;
+};
+
+function ValidationPanel() {
+  const [v, setV] = useState<Validation | null>(null);
+  useEffect(() => {
+    api<Validation>("/karne/dogrulama").then(setV).catch(() => null);
+  }, []);
+  if (!v) return null;
+  const { truthShift: t, routerShift: r } = v.perturb;
+  const weak = v.holdout.targets.filter((x) => x.skill <= 0);
+  const fixFor = (key: string) => [...v.prior].sort((a, b) => (b.skillByTarget[key] ?? 0) - (a.skillByTarget[key] ?? 0))[0]!;
+  return (
+    <div className="card card-flat mt-eval">
+      <div className="eyebrow">Geleceği tahmin · eski sohbetlerden kurulan karne, yeni {v.holdout.testConversations.toLocaleString("tr-TR")} sohbette</div>
+      <table className="mt-eval-table">
+        <thead>
+          <tr>
+            <th />
+            <th title="Rastgele bir 'oldu' vakasına 'olmadı' vakasından yüksek olasılık verme şansı; %50 = yazı tura">Ayırt etme</th>
+            <th title="Herkese platform ortalamasını söylemeye göre tahmin hatasındaki düşüş (Brier)">Ortalamaya göre</th>
+          </tr>
+        </thead>
+        <tbody>
+          {v.holdout.targets.map((x) => (
+            <tr key={x.key}>
+              <td>
+                {x.label} <span className="subtle">({x.cases} vaka, %{Math.round(x.eventRate * 100)})</span>
+              </td>
+              <td className={`num ${x.auc > 0.55 ? "win" : ""}`}>{pct(x.auc)}</td>
+              <td className={`num ${x.skill > 0 ? "win" : ""}`}>{signed(x.skill)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="subtle" style={{ marginTop: 8 }}>
+        Karne gizli karakteri görmeden, yalnızca satıcının eski pazarlıklarından kuruldu; tahminler yeni dönemde gerçekte ne olduğuyla karşılaştırıldı.
+        {weak.map((x) => {
+          const f = fixFor(x.key);
+          const fixed = (f.skillByTarget[x.key] ?? 0) > 0;
+          return ` "${x.label}" sorusunda karne ortalamadan iyi değil; bu olayda veri az (${x.cases} vaka).${fixed ? ` Az verili satıcıyı ortalamaya daha güçlü çekince (${f.strength} gözlem) ${signed(f.skillByTarget[x.key]!)} oluyor.` : ""}`;
+        })}
+      </p>
+      <div className="eyebrow" style={{ marginTop: 14 }}>
+        Duyarlılık · elle seçilen sayılar değişirse
+      </div>
+      <ul className="mt-tips">
+        <li>
+          Alıcının gerçek öncelikleri bizim anladığımızdan ±%50 farklıysa ({v.perturb.trials} deneme): ilk öneri isabeti ortalama {pct(t.hit1Avg)}, en kötü {pct(t.hit1Min)}. Klasik arama{" "}
+          {pct(t.baselineHit1Avg)}. {t.beatsBaseline}/{v.perturb.trials} denemede eşleştirme daha iyi.
+        </li>
+        <li>
+          Motorun ağırlıkları ±%50 farklı seçilseydi ilk önerilen satıcı ortalama {pct(r.top1AgreementAvg)} aynı kalırdı (en kötü {pct(r.top1AgreementMin)}).
+        </li>
+        <li>
+          Az verili satıcıyı ortalamaya çekme gücü {v.prior.map((p) => p.strength).join(" / ")} gözlem: isabet {range(v.prior.map((p) => p.hit1))}, sıralama kalitesi {range(v.prior.map((p) => p.ndcg3))}.
+        </li>
+      </ul>
+      <p className="subtle" style={{ marginTop: 8 }}>
+        {v.note}
       </p>
     </div>
   );
@@ -366,6 +450,7 @@ function Match() {
               </ol>
               <p className="subtle">Anahtar kelime araması ürün metnine bakar; satıcının pazarlıkta ve teslimde nasıl davrandığını bilmez.</p>
             </div>
+            <ValidationPanel />
             <EvaluationPanel />
             <p className="subtle">
               Veri: {res.data.conversations.toLocaleString("tr-TR")} geçmiş sohbet, {res.data.sellers} satıcı

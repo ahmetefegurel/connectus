@@ -10,6 +10,7 @@ import { evaluate } from "./evaluate";
 import { parseIntent, PRIORITIES } from "./intent";
 import { METRIC_LABEL, METRICS, signals } from "./score";
 import { candidates, loadCatalog, loadKnowledge } from "./service";
+import { validate } from "./validate";
 import { FAMILY_LABEL, familyOf } from "./vocab";
 
 /**
@@ -47,6 +48,9 @@ export async function karneRoutes(app: FastifyInstance) {
   });
 
   app.get("/karne/degerlendirme", { preHandler: requireAuth }, async () => evaluate(db));
+
+  /** Bağımsız doğrulama: zaman bölmeli tahmin testi + duyarlılık analizi */
+  app.get("/karne/dogrulama", { preHandler: requireAuth }, async () => validate(db));
 
   app.get("/karne/metrikler", async () => ({
     metrics: METRICS.map((m) => ({ metric: m, ...METRIC_LABEL[m] })),

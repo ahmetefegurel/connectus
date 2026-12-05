@@ -6,6 +6,7 @@ import { mockIntegrations } from "./integrations";
 import { MockLlm } from "./modules/ai/mock-llm";
 import { parseIntentRules, parseQuantity } from "./modules/karne/intent";
 import { buildCards } from "./modules/karne/score";
+import { auc, holdout, spearman, timeSplit } from "./modules/karne/validate";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, seed } from "./seed-data";
 import { generateDataset } from "./synthetic/generate";
 import { qualityReport } from "./synthetic/quality";
@@ -40,6 +41,34 @@ describe("sentetik veri", () => {
     expect(get("mh-masko").cesitlilik.value).toBeGreaterThan(get("mh-bursa-ray").cesitlilik.value);
     // Az verili satıcı "yeni" işaretli
     expect(cards.get("mh-gebze-teker")!.newSeller).toBe(true);
+  });
+});
+
+describe("bağımsız doğrulama (gizli karakter kullanılmadan)", () => {
+  const now = Date.UTC(2026, 11, 5);
+  const rows = generateDataset().map((c) => ({ ...c, sellerOrgId: c.sellerKey, startedAt: new Date(now - c.daysAgo * 86_400_000) }));
+
+  it("yardımcı ölçüler", () => {
+    expect(auc([0.1, 0.2, 0.8, 0.9], [false, false, true, true])).toBe(1);
+    expect(auc([0.5, 0.5], [true, false])).toBe(0.5);
+    expect(spearman([1, 2, 3, 4], [10, 20, 30, 40])).toBeCloseTo(1);
+    expect(spearman([1, 2, 3, 4], [4, 3, 2, 1])).toBeCloseTo(-1);
+    const { train, test } = timeSplit(rows);
+    expect(train.length + test.length).toBe(rows.length);
+    // Her satıcıda eğitim sohbetleri test sohbetlerinden eski
+    for (const s of MH_SELLERS) {
+      const tr = train.filter((r) => r.sellerKey === s.key).map((r) => r.startedAt.getTime());
+      const te = test.filter((r) => r.sellerKey === s.key).map((r) => r.startedAt.getTime());
+      if (tr.length && te.length) expect(Math.max(...tr)).toBeLessThanOrEqual(Math.min(...te));
+    }
+  });
+
+  it("eski sohbetlerden kurulan karne yeni dönemin sonuçlarını ortalamadan iyi ayırt ediyor", () => {
+    const h = holdout(rows);
+    expect(h.targets).toHaveLength(4);
+    for (const t of h.targets) expect(t.auc).toBeGreaterThan(0.55);
+    expect(h.targets.filter((t) => t.skill > 0).length).toBeGreaterThanOrEqual(3);
+    expect(h.targets.reduce((s, t) => s + t.skill, 0)).toBeGreaterThan(0);
   });
 });
 
@@ -104,6 +133,18 @@ describe("eşleştirme uçları", () => {
     expect(r.body.router.ndcg3).toBeGreaterThan(r.body.baseline.ndcg3);
     expect(r.body.router.ndcg3).toBeGreaterThan(r.body.random.ndcg3);
     expect(r.body.router.badPick).toBeLessThan(r.body.baseline.badPick);
+  });
+
+  it("doğrulama ucu: duyarlılık analizinde de klasik aramadan iyi ve kararlı", async () => {
+    const r = await call("/karne/dogrulama");
+    expect(r.status).toBe(200);
+    expect(r.body.holdout.targets).toHaveLength(4);
+    expect(r.body.prior.map((p: any) => p.strength)).toEqual([2, 6, 12, 25]);
+    for (const p of r.body.prior) expect(p.ndcg3).toBeGreaterThan(0.9);
+    const { truthShift, routerShift } = r.body.perturb;
+    expect(truthShift.beatsBaseline).toBe(r.body.perturb.trials);
+    expect(truthShift.hit1Min).toBeGreaterThan(truthShift.baselineHit1Avg);
+    expect(routerShift.top1AgreementAvg).toBeGreaterThan(0.8);
   });
 
   it("satıcı kanıt paneli", async () => {

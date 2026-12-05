@@ -108,15 +108,17 @@ export interface SellerCard {
   notes: { offPlatform: number; returns: number; late: number; ghosted: number; alternatives: number; capacityNo: number; medianResponseMin: number | null; delivered: number };
 }
 
-const PRIOR_STRENGTH = 6;
-const beta = (k: number, n: number, prior: number) => (k + PRIOR_STRENGTH * prior) / (n + PRIOR_STRENGTH);
+/** Beta öncülünün gücü: "platform ortalamasını kaç gözlem değerinde say". Duyarlılık analizi bunu 2–25 arasında dener. */
+export const PRIOR_STRENGTH = 6;
 const median = (xs: number[]) => {
   if (!xs.length) return null;
   const s = [...xs].sort((a, b) => a - b);
   return s[Math.floor(s.length / 2)]!;
 };
 
-export function buildCards(rows: ConvRow[]): Map<string, SellerCard> {
+export function buildCards(rows: ConvRow[], opts: { priorStrength?: number } = {}): Map<string, SellerCard> {
+  const a = opts.priorStrength ?? PRIOR_STRENGTH;
+  const beta = (k: number, n: number, prior: number) => (k + a * prior) / (n + a);
   const sig = rows.map((r) => ({ r, s: signals(r) }));
   // Platform geneli öncüller
   const rate = (f: (x: (typeof sig)[number]) => boolean | null, base: (x: (typeof sig)[number]) => boolean) => {

@@ -14,8 +14,8 @@ import { MH_SELLERS, type Traits } from "../../synthetic/sellers";
 import type { DbOrTx } from "../../lib/core";
 import { capacityFit, rankSellers, scoreOf } from "./engine";
 import { parseIntentRules, type MatchIntent } from "./intent";
-import { METRICS, type Metric, type SellerCard } from "./score";
-import { candidates, loadCatalog, loadKnowledge } from "./service";
+import { METRICS, type Metric, type PlatformStats, type SellerCard } from "./score";
+import { candidates, loadCatalog, loadKnowledge, type Catalog } from "./service";
 import { FAMILIES, FAMILY_LABEL, type Family } from "./vocab";
 
 const PROFILES: [string, string][] = [
@@ -65,7 +65,7 @@ export interface EvalSummary {
   examples: { text: string; truth: string[]; router: string[]; baseline: string[] }[];
   note: string;
 }
-interface Score {
+export interface Score {
   hit1: number;
   hit3: number;
   ndcg3: number;
@@ -74,11 +74,28 @@ interface Score {
 
 const evalCache = new WeakMap<object, EvalSummary>();
 
-export async function evaluate(db: DbOrTx): Promise<EvalSummary> {
-  const hit = evalCache.get(db);
-  if (hit) return hit;
-  const cat = await loadCatalog(db);
-  const { cards, stats } = await loadKnowledge(db);
+export interface EvalOptions {
+  /** Alıcının GERÇEK tercihleri tahmin ettiğimizden farklıysa (duyarlılık): gerçek uygunlukta kullanılan ağırlıklar */
+  truthWeights?: (w: Record<Metric, number>) => Record<Metric, number>;
+  /** Motorun kullandığı ağırlıklar farklı seçilseydi (duyarlılık) */
+  routerWeights?: (w: Record<Metric, number>) => Record<Metric, number>;
+}
+
+/** Arama adımı ağırlıktan bağımsız: duyarlılık analizinin onlarca turu için istek başına bir kez hesaplanır */
+const queryCache = new WeakMap<Catalog, Map<string, { intent: MatchIntent } & ReturnType<typeof candidates>>>();
+function queryOf(cat: Catalog, text: string) {
+  let m = queryCache.get(cat);
+  if (!m) queryCache.set(cat, (m = new Map()));
+  let q = m.get(text);
+  if (!q) {
+    const intent = parseIntentRules(text);
+    m.set(text, (q = { intent, ...candidates(cat, intent) }));
+  }
+  return q;
+}
+
+/** Tek bir değerlendirme turu: verilen karnelerle 104 test isteği; ilk sıradaki satıcılar da döner (kararlılık için) */
+export function evalCore(cat: Catalog, cards: Map<string, SellerCard>, stats: PlatformStats, opts: EvalOptions = {}) {
   const traitsByName = new Map(MH_SELLERS.map((s) => [s.legalName, s]));
   const nameOf = new Map(cat.offers.map((o) => [o.sellerOrgId, o.sellerName]));
   const maxCap = Math.max(...MH_SELLERS.map((s) => s.traits.capacity));
@@ -86,26 +103,29 @@ export async function evaluate(db: DbOrTx): Promise<EvalSummary> {
   const acc = { router: [] as Score[], baseline: [] as Score[], random: [] as Score[] };
   const byProfile = new Map<string, { r: number[]; b: number[] }>();
   const examples: EvalSummary["examples"] = [];
+  const top1: string[] = [];
   let sizes = 0;
 
   for (const fam of FAMILIES as readonly Family[]) {
     for (const [profile, phrase] of PROFILES) {
       for (const qty of QUANTITIES) {
         const text = `${qty.toLocaleString("tr-TR")} adet ${FAMILY_LABEL[fam].toLocaleLowerCase("tr")} istiyorum ${phrase}`.trim();
-        const intent = parseIntentRules(text);
-        const { offers, baseline } = candidates(cat, intent);
-        const ranked = rankSellers(intent, offers, cards, stats).map((r) => r.offer.sellerOrgId);
+        const { intent, offers, baseline } = queryOf(cat, text);
+        const routerIntent = opts.routerWeights ? { ...intent, weights: opts.routerWeights(intent.weights) } : intent;
+        const truthIntent = opts.truthWeights ? { ...intent, weights: opts.truthWeights(intent.weights) } : intent;
+        const ranked = rankSellers(routerIntent, offers, cards, stats).map((r) => r.offer.sellerOrgId);
         if (ranked.length < 3) continue;
         // Gerçek uygunluk
         const util = new Map<string, number>();
         for (const id of ranked) {
           const s = traitsByName.get(nameOf.get(id) ?? "");
           if (!s) continue;
-          util.set(id, trueUtility(intent, s.traits, new Set(s.products.map((p) => p[0])).size, maxCap));
+          util.set(id, trueUtility(truthIntent, s.traits, new Set(s.products.map((p) => p[0])).size, maxCap));
         }
         const ids = ranked.filter((id) => util.has(id));
         if (ids.length < 3) continue;
         sizes += ids.length;
+        top1.push(ids[0]!);
         const truth = [...ids].sort((a, b) => util.get(b)! - util.get(a)!);
         const lo = Math.min(...util.values());
         const hi = Math.max(...util.values());
@@ -146,7 +166,7 @@ export async function evaluate(db: DbOrTx): Promise<EvalSummary> {
     return { hit1: r("hit1"), hit3: r("hit3"), ndcg3: r("ndcg3"), badPick: r("badPick") };
   };
   const avg = (xs: number[]) => Math.round((xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length)) * 1000) / 1000;
-  const summary: EvalSummary = {
+  return {
     queries: acc.router.length,
     sellersPerQuery: Math.round((sizes / Math.max(1, acc.router.length)) * 10) / 10,
     router: mean(acc.router),
@@ -154,7 +174,19 @@ export async function evaluate(db: DbOrTx): Promise<EvalSummary> {
     random: mean(acc.random),
     byProfile: [...byProfile].map(([profile, v]) => ({ profile, router: avg(v.r), baseline: avg(v.b) })),
     examples,
-    note: "Gerçek uygunluk, sohbetleri üreten gizli satıcı karakterinden hesaplanır; eşleştirme motoru bu karakteri görmez, yalnızca sohbetleri ve sipariş olgularını görür. Veri sentetiktir: sonuç yöntemin çalıştığını gösterir, gerçek pazar başarısını değil.",
+    top1,
+  };
+}
+
+export async function evaluate(db: DbOrTx): Promise<EvalSummary> {
+  const hit = evalCache.get(db);
+  if (hit) return hit;
+  const cat = await loadCatalog(db);
+  const { cards, stats } = await loadKnowledge(db);
+  const { top1: _t, ...core } = evalCore(cat, cards, stats);
+  const summary: EvalSummary = {
+    ...core,
+    note: "Gerçek uygunluk, sohbetleri üreten gizli satıcı karakterinden hesaplanır; eşleştirme motoru bu karakteri görmez, yalnızca sohbetleri ve sipariş olgularını görür. Ancak gizli karakteri ve uygunluk formülünü de biz yazdık; bu yüzden bu tablo yöntemin iç tutarlılığını gösterir. Bağımsız kontrol için aşağıdaki zaman bölmeli tahmin testine bakın.",
   };
   evalCache.set(db, summary);
   return summary;

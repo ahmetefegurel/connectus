@@ -280,6 +280,29 @@ Gerçek pazarlık verisi henüz yok; yöntemi kanıtlamak için **1.600 sohbet**
 | Sıralama kalitesi (NDCG@3) | **0,99** | 0,85 | 0,69 |
 | Kötü satıcıya yönlendirme (alt üçte bir) | **%0** | %1 | %25 |
 
+Bu tablo bir **iç tutarlılık** testidir: gizli karakteri ve uygunluk formülünü de biz yazdığımız için motorla aynı ağırlıkları paylaşır ve sonucu iyimser gösterir. Bu yüzden aşağıdaki iki bağımsız kontrol eklendi.
+
+### Bağımsız doğrulama (`GET /karne/dogrulama`, ekranda "Geleceği tahmin" ve "Duyarlılık")
+
+**1. Zaman bölmeli tahmin testi.** Gizli karakter kullanılmaz. Her satıcının sohbetleri tarihe göre sıralanır; eski %70'inden (1.118 sohbet) karne kurulur, yeni %30'unda (482 sohbet) gerçekte ne olduğu tahmin edilir. Karşılaştırma tabanı: herkese platform ortalamasını söylemek.
+
+| Olay | Vaka | Gerçekleşme | Ayırt etme (AUC) | Ortalamaya göre hata düşüşü (Brier becerisi) |
+|---|---|---|---|---|
+| Anlaşma olur mu | 448 | %36 | 0,58 | +%1 |
+| İade/itiraz açılır mı | 159 | %9 | 0,71 | +%6 |
+| Teslim gecikir mi | 159 | %14 | 0,63 | −%1 |
+| Platform dışına çeker mi | 448 | %7 | 0,76 | +%12 |
+
+Okuma: karne dört olayda da satıcıları yazı turadan (0,5) iyi ayırt ediyor; olasılık tahmini olarak üç olayda ortalamadan iyi. Gecikmede 159 teslim az: öncül 6 ile karne gürültüye fazla güveniyor, öncül 25 ile beceri +%3'e çıkıyor. Anlaşma olasılığı satıcıdan çok alıcıya ve fiyata bağlı, bu yüzden kazanç küçük.
+
+**2. Duyarlılık analizi.** Elle seçilen sayılar değişirse sonuç bozuluyor mu?
+
+- Öncül gücü 2 / 6 / 12 / 25: ilk öneri isabeti %81–84, NDCG@3 0,98–0,99; ilk önerilen satıcı %93–96 aynı.
+- Alıcının gerçek öncelikleri bizim çıkardığımızdan ±%50 farklıysa (her ağırlık ×0,5–1,5, 20 tohumlu deneme): isabet ortalama %81, en kötü %74; klasik arama %56. 20/20 denemede eşleştirme klasik aramadan iyi.
+- Motorun ağırlıkları ±%50 farklı seçilseydi ilk önerilen satıcı ortalama %92 aynı kalırdı (en kötü %84).
+
+Sınır: sentetik satıcıların davranışı zamanla değişmiyor; gerçek pazarda tahmin skorları daha düşük çıkar. Sıradaki adımlar: (a) karakter→davranış kuralları bilerek farklı olan ikinci bir üreteçle "yanlış dünya" testi, (b) gerçek sohbet ve sipariş kayıtları geldikçe aynı zaman bölmeli testi gerçek veriyle tekrarlamak.
+
 **Dürüstlük notu:** Veri sentetik ve karakter→davranış kurallarını biz yazdık; sonuç *yöntemin sohbetlerden satıcı davranışını geri çıkarabildiğini* gösterir, gerçek pazarda aynı başarıyı garanti etmez. Gerçek sohbetler geldikçe aynı ölçüm, sipariş/iade kayıtları doğru cevap kabul edilerek tekrarlanır. Şablon dil sınırlı (distinct-2 ≈ 0,08); kelime çeşitliliğini artırmak için sıradaki adım iskeleti modelle yeniden yazdırmak. Kaynaklar (oranların dayanağı): [Capterra B2B dönüşüm](https://www.capterra.com/resources/average-b2b-conversion-rate/), [Elogic teklif→sipariş](https://elogic.co/blog/quote-to-order-cycle-time-manufacturing-scorecard/), [Alibaba satıcı yanıt rehberi](https://seller.alibaba.com/kr/usage-guidelines/respond-to-inquiries-and-messages), [Alibaba yıldız puanı](https://seller.alibaba.com/kr/usage-guidelines/star-ratings-2026-july-update), [Ecosire Alibaba B2B](https://ecosire.com/blog/alibaba-b2b-selling), [Claimlane iade oranları](https://www.claimlane.com/resources/blog/average-ecommerce-return-rates), [Claimlane mobilya iadesi](https://www.claimlane.com/resources/blog/furniture-returns-management), [Eightx mobilya iadesi](https://eightx.co/blog/average-furniture-and-home-return-rate-benchmarks), [Firstchair mobilya iade istatistikleri](https://www.firstchair.app/blog/furniture-return-rate-statistics), [uShip mobilya hasarı](https://www.uship.com/blog/business-shipping/reducing-damage-claims-furniture-deliveries/), [Shopify B2B iadeler](https://www.shopify.com/uk/blog/b2b-returns), [Distribution Strategy](https://distributionstrategy.com/reducing-product-returns-treat-the-cause-not-the-symptom), [Shopify TR iadeler](https://www.shopify.com/tr/blog/e-ticaret-iadeleri), [ikas iade oranı](https://ikas.com/tr/blog/urun-iade-orani-nedir-nasil-azaltilir), [Ticaret Bakanlığı e-ticaret raporu](https://ticaret.gov.tr/duyurular/turkiyede-e-ticaretin-gorunumu-raporu-yayinlandi-12-05-2026), [Ekonomist](https://www.ekonomist.com.tr/haberler/e-ticaret-hacminde-istikrarli-ve-dengeli-buyume-beklentisi-70638).
 
 ## Canlıya çıkmadan önce yapılacaklar
