@@ -302,6 +302,7 @@ export function fromShopify(json: unknown, base: string): RawProduct[] {
     description: String(p.body_html ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1000) || undefined,
     price: parsePrice(p.variants?.[0]?.price),
     imageUrl: p.images?.[0]?.src,
+    images: (p.images ?? []).map((i: { src?: string }) => i.src).filter(Boolean).slice(0, 6),
     sku: p.variants?.[0]?.sku || undefined,
     category: p.product_type || undefined,
     sourceUrl: p.handle ? new URL(`/products/${p.handle}`, base).toString() : undefined,

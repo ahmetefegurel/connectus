@@ -5,6 +5,7 @@ import { AppError, badRequest } from "../../lib/core";
 import { AiError } from "../ai/llm";
 import { safeFetch, tryJson } from "./fetch";
 import { dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
+import { crawlProducts, sitemapProductUrls } from "./crawl";
 import { saveJpeg } from "./media";
 import { layoutToProducts, readLayoutCatalog } from "./pdf-layout";
 import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, polishWithModel, publishImport, publishItem } from "./service";
@@ -43,44 +44,63 @@ export async function catalogImportRoutes(app: FastifyInstance) {
       products = Array.isArray(j) ? fromWoo(j) : fromShopify(j, origin);
       method = Array.isArray(j) ? "WooCommerce API" : "Shopify ürün akışı";
     }
-    // 2) Bilinen e-ticaret altyapıları: tüm ürünler tek istekte
-    if (!products.length && /cdn\.shopify|Shopify\.theme|shopify-section/i.test(page.body)) {
-      const j = await tryJson(`${origin}/products.json?limit=250`);
-      if (j) (products = fromShopify(j, origin)), (method = "Shopify ürün akışı");
+    // 2) Bilinen e-ticaret altyapıları: tüm ürünler sayfa sayfa (Shopify 250'lik, WooCommerce 100'lük)
+    if (!products.length && /shopify|\/cdn\/shop\//i.test(page.body)) {
+      const coll = new URL(page.url).pathname.match(/^\/collections\/[^/]+/)?.[0] ?? "";
+      for (let p = 1; p <= 8; p++) {
+        const got = fromShopify(await tryJson(`${origin}${coll}/products.json?limit=250&page=${p}`), origin);
+        products.push(...got);
+        if (got.length < 250) break;
+      }
+      if (products.length) method = `Shopify ürün akışı${coll ? ` (${coll.split("/")[2]})` : ", tüm mağaza"}`;
     }
     if (!products.length && /woocommerce|wp-content/i.test(page.body)) {
-      // Store API sayfa başına en çok 100 ürün verir: boş sayfa gelene kadar sırayla
       for (let p = 1; p <= 4; p++) {
-        const j = await tryJson(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${p}`);
-        const got = fromWoo(j);
+        const got = fromWoo(await tryJson(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${p}`));
         products.push(...got);
         if (got.length < 100) break;
       }
       if (products.length) method = "WooCommerce mağaza API'si";
     }
-    // 3) Sayfadaki yapılandırılmış veri (schema.org JSON-LD / Open Graph)
     const html = extractFromHtml(page.body, page.url);
-    if (!products.length && html.products.length > 1) (products = html.products), (method = html.method);
-    // 4) Liste sayfası: ürün bağlantılarını gez
+    const real = app.ctx.llm && !("isMock" in app.ctx.llm) ? app.ctx.llm : null;
+    // 3) Tüm site: sitemap'teki ürün sayfaları (ana sayfadaki birkaç ürünle yetinmemek için önce bu)
     if (!products.length) {
-      const links = productLinks(page.body, page.url);
-      if (links.length >= 2) {
-        const found: RawProduct[] = [];
-        for (let i = 0; i < links.length; i += 6) {
-          const batch = await Promise.all(
-            links.slice(i, i + 6).map((l) =>
-              safeFetch(l)
-                .then((r) => extractFromHtml(r.body, r.url).products.map((p) => ({ ...p, sourceUrl: p.sourceUrl ?? r.url })))
-                .catch(() => []),
-            ),
-          );
-          found.push(...batch.flat());
+      const urls = await sitemapProductUrls(origin);
+      if (urls.length >= 3) {
+        const crawl = await crawlProducts(urls);
+        products = crawl.products;
+        let viaModel = 0;
+        // Gömülü ürün verisi olmayan sayfaları model okur (en fazla 30 sayfa, 6'şar paralel)
+        if (real && crawl.textOnly.length) {
+          const pages = crawl.textOnly.slice(0, 30);
+          for (let k = 0; k < pages.length; k += 6) {
+            const got = await Promise.all(
+              pages.slice(k, k + 6).map((pg) =>
+                extractFromText(db, real, orgId, pg.text, pg.url)
+                  .then((r) => r.products.slice(0, 3).map((x) => ({ ...x, sourceUrl: pg.url })))
+                  .catch(() => []),
+              ),
+            );
+            for (const g of got) (viaModel += g.length ? 1 : 0), products.push(...g);
+          }
+          products = dedupe(products);
         }
-        if (found.length) (products = dedupe(found)), (method = `${links.length} ürün sayfası tarandı (JSON-LD)`);
+        if (products.length) method = `Tüm site tarandı: ${crawl.visited} sayfa (site haritası)${viaModel ? `, ${viaModel} sayfa ${real!.model} ile okundu` : ""}`;
+      }
+    }
+    // 4) Sayfadaki yapılandırılmış veri (schema.org JSON-LD / Open Graph)
+    if (!products.length && html.products.length > 1) (products = html.products), (method = html.method);
+    // 5) Liste sayfası: ürün bağlantılarını gez
+    if (!products.length) {
+      const links = productLinks(page.body, page.url, 60);
+      if (links.length >= 2) {
+        const crawl = await crawlProducts(links);
+        if (crawl.products.length) (products = crawl.products), (method = `${crawl.visited} ürün sayfası tarandı (JSON-LD)`);
       }
     }
     if (!products.length && html.products.length) (products = html.products), (method = html.method);
-    // 5) Hiçbiri yoksa: sayfa metnini model yapılandırır
+    // 6) Hiçbiri yoksa: sayfa metnini model yapılandırır
     if (!products.length && html.text.length > 40) {
       if (app.ctx.llm) {
         products = (await wrap(() => extractFromText(db, app.ctx.llm!, orgId, html.text, page.url))).products;
@@ -89,6 +109,11 @@ export async function catalogImportRoutes(app: FastifyInstance) {
         products = parseTextCatalog(html.text);
         method = "Sayfa metninden fiyat listesi";
       }
+    }
+    // Muse ilan dilini düzenler (başlık, açıklama, ürün olmayanı eleme); fiyat ve ölçüye dokunmaz
+    if (real && products.length) {
+      products = await polishWithModel(db, real, orgId, products.slice(0, MAX_IMPORT)).catch(() => products);
+      method += ` · başlıklar ${real.model} ile`;
     }
     if (!products.length) throw badRequest("NO_PRODUCTS", "Bu sayfada ürün bulunamadı. Ürün listesi ya da kategori sayfasının adresini deneyin.");
     const items = await enrich(db, orgId, products, { vatIncluded: true, llm: app.ctx.llm });

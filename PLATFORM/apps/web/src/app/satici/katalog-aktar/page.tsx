@@ -72,7 +72,7 @@ const FIELD_LABEL: Record<string, string> = {
   moq: "Min. sipariş",
 };
 const STEPS: Record<Source, string[]> = {
-  url: ["Site okunuyor", "Ürün sayfaları taranıyor", "Kategoriler eşleştiriliyor"],
+  url: ["Site okunuyor", "Site haritası ve ürün sayfaları taranıyor", "Kategoriler eşleştiriliyor"],
   file: ["Dosya okunuyor", "Ürünler, ölçüler ve fotoğraflar çıkarılıyor", "Kategoriler eşleştiriliyor"],
   sheet: ["Tablo okunuyor", "Sütunlar eşleştiriliyor", "Kategoriler eşleştiriliyor"],
 };
@@ -349,8 +349,8 @@ export default function CatalogImportPage() {
               </button>
             </div>
             <span className="subtle">
-              Shopify ve WooCommerce mağazaları ile schema.org ürün verisi taşıyan siteler doğrudan okunur; diğerlerinde sayfa metnini model
-              yapılandırır.{" "}
+              Ana sayfa adresi yeter: Shopify ve WooCommerce mağazalarının tüm ürünleri, diğer sitelerde site haritasındaki tüm ürün sayfaları
+              taranır. Ürün verisi olmayan sayfaları {ai?.enabled && !ai.mock ? (ai.provider ?? "model") : "model"} okur. Büyük sitelerde 1 dakikaya kadar sürebilir.{" "}
               <button
                 type="button"
                 className="link-btn"
