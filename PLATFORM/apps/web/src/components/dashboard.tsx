@@ -74,10 +74,10 @@ export function DashboardShell({ title, groups, children, cta, storeHref }: { ti
             </>
           )}
           {storeHref && (
-            <Link href={storeHref} target="_blank" className="dash-store">
+            <Link href={storeHref} className="dash-store">
               <Icon name="store" size={16} />
               <span>Mağaza sayfam</span>
-              <Icon name="external" size={14} />
+              <Icon name="arrow" size={15} />
             </Link>
           )}
         </div>

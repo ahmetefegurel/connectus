@@ -39,6 +39,36 @@ export function AddProductsCta() {
   );
 }
 
+/** Genel bakışta sol menüdeki kutu yerine: büyük, iki seçenek eşit ağırlıkta */
+export function AddProductsBig({ total }: { total?: number }) {
+  const opts: { way: AddWay; icon: IconName; title: string; desc: string; tag: string }[] = [
+    { way: "foto", icon: "camera", tag: "Tek ürün · AI", title: "Fotoğraftan ürün", desc: "Bir fotoğraf çek, AI ilanı 30 saniyede doldurur." },
+    { way: "katalog", icon: "upload", tag: "Toplu · AI", title: "Katalog aktar", desc: "PDF katalog, Excel listesi ya da web siten. Yüzlerce ürün tek seferde." },
+  ];
+  return (
+    <section className="copper add-big" aria-label="Ürün ekle">
+      <div className="add-big-head">
+        <span className="eyebrow">Ürün ekle{total != null ? ` · mağazanda ${total} ürün var` : ""}</span>
+        <h2>Vitrinine ürün ekle</h2>
+        <p>Nasıl eklemek istersin? Birini seç; AI başlığı, kategoriyi ve HS kodunu doldurur, sen onaylarsın.</p>
+      </div>
+      <div className="add-big-opts">
+        {opts.map((o) => (
+          <Link key={o.way} href={addHref(o.way)} className="add-big-opt">
+            <span className="add-big-ico"><Icon name={o.icon} size={24} /></span>
+            <span className="add-big-txt">
+              <span className="eyebrow">{o.tag}</span>
+              <strong>{o.title}</strong>
+              <span>{o.desc}</span>
+            </span>
+            <span className="add-big-go" aria-hidden><Icon name="arrow" size={18} /></span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Ürün ekle sayfası: dört yol yan yana; seçilen kartın içeriği hemen altında açılır, tekrar basınca kapanır. */
 export function AddProducts() {
   const router = useRouter();

@@ -9,6 +9,7 @@ import "../../dashboard.css";
 import { fmtRating, RATING_LABELS, ReviewCard, type Review } from "@/components/reviews";
 import { ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
 import { TrustBadge, TrustCard, type TrustView } from "@/components/connectus";
+import { BadgeStrip, computeBadges } from "@/components/badges";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/lib/store";
 
@@ -120,6 +121,8 @@ export default function StorePage() {
           Satıcıyla görüş
         </button>
       </div>
+
+      <BadgeStrip badges={computeBadges(s, trust)} />
 
       <div className="kpi-grid">
         <Kpi accent label="Mağaza puanı" value={st.ratingAvg != null ? fmtRating(st.ratingAvg) : "Yeni"} hint={st.ratingAvg != null ? <Stars value={st.ratingAvg} /> : "Henüz değerlendirme yok"} />

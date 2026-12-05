@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { fmtDate, PageHead, useLoad } from "@/components/dashboard";
 import { SourceTag } from "@/components/connectus";
+import { Icon, type IconName } from "@/components/icons";
 import { aiErrorText, ErrorBox, RequireRole } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { QUOTE_STATUS, type QuoteStatus, type RfqBase } from "../../hesabim/teklifler/shared";
@@ -45,7 +46,25 @@ interface MyProduct {
   status: string;
 }
 
-function QuoteForm({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduct[]; onSent: () => void }) {
+/** Talebin termin tarihine kalan gün */
+function daysLeft(d: string | null) {
+  if (!d) return null;
+  return Math.ceil((new Date(d).getTime() - Date.now()) / 86_400_000);
+}
+
+function Spec({ icon, label, value, sub, strong }: { icon: IconName; label: string; value: string; sub?: string | null; strong?: boolean }) {
+  return (
+    <div className={`rfq-spec${strong ? " strong" : ""}`}>
+      <span className="rfq-spec-label">
+        <Icon name={icon} size={15} /> {label}
+      </span>
+      <span className="rfq-spec-value num">{value}</span>
+      {sub && <span className="rfq-spec-sub">{sub}</span>}
+    </div>
+  );
+}
+
+function QuoteForm({ rfq, products, onSent, onCancel }: { rfq: SellerRfq; products: MyProduct[]; onSent: () => void; onCancel: () => void }) {
   const [price, setPrice] = useState("");
   const [lead, setLead] = useState("");
   const [productId, setProductId] = useState("");
@@ -98,52 +117,92 @@ function QuoteForm({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProd
     }
   };
 
+  const target = rfq.targetUnitPrice;
+  const unitK = price && Number.isFinite(priceNum) && priceNum > 0 ? tlToKurus(priceNum) : null;
+  const vsTarget = unitK != null && target ? Math.round(((unitK - target) / target) * 100) : null;
+  const leadNum = Number(lead);
+  const left = daysLeft(rfq.neededBy);
+  const leadOk = lead !== "" && left != null ? leadNum <= left : null;
+
   return (
-    <form className="stack" onSubmit={submit} style={{ gap: 0, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
-      <div className="ai-box stack" style={{ marginBottom: 14 }}>
-        <div className="row-between" style={{ flexWrap: "wrap" }}>
-          <span><strong>Teklif asistanı</strong> <span className="subtle">— fiyat aralığı, termin ve not önerir</span></span>
-          <button type="button" className="btn btn-sm" onClick={suggest} disabled={sugBusy}>{sugBusy ? "Hesaplanıyor…" : sug ? "Yeniden öner" : "AI ile öner"}</button>
+    <form className="rfq-quote" onSubmit={submit}>
+      <div className="rfq-quote-head">
+        <div>
+          <div className="eyebrow">Teklifin</div>
+          <strong>Fiyatı ve termini yaz, gönder</strong>
         </div>
-        {sug && (
-          <div className="stack" style={{ gap: 6 }}>
-            <div>
-              {sug.suggested ? <>Önerilen birim fiyat: <strong className="num">{formatTL(sug.suggested.low)} – {formatTL(sug.suggested.high)}</strong></> : "Fiyat aralığı için yeterli veri yok."}
-              {sug.catalog && <span className="subtle"> · kataloğunuzda {sug.catalog.title}: {formatTL(sug.catalog.unitPrice)}</span>}
-              {sug.band && <span className="subtle"> · benzer taleplere verilen {sug.band.n} teklif: {formatTL(sug.band.min)}–{formatTL(sug.band.max)}</span>}
-            </div>
-            <div className="subtle">{sug.leadNote} {sug.capacityNote}</div>
-            <SourceTag source={sug.source} what="Not" />
-          </div>
-        )}
+        <button type="button" className="btn btn-sm" onClick={suggest} disabled={sugBusy}>
+          <Icon name="spark" size={14} /> {sugBusy ? "Hesaplanıyor…" : sug ? "Yeniden öner" : "AI ile doldur"}
+        </button>
       </div>
+      {sug && (
+        <div className="ai-box stack" style={{ gap: 6 }}>
+          <div>
+            {sug.suggested ? <>Önerilen birim fiyat: <strong className="num">{formatTL(sug.suggested.low)} – {formatTL(sug.suggested.high)}</strong></> : "Fiyat aralığı için yeterli veri yok."}
+            {sug.catalog && <span className="subtle"> · kataloğunuzda {sug.catalog.title}: {formatTL(sug.catalog.unitPrice)}</span>}
+            {sug.band && <span className="subtle"> · benzer taleplere verilen {sug.band.n} teklif: {formatTL(sug.band.min)}–{formatTL(sug.band.max)}</span>}
+          </div>
+          <div className="subtle">{sug.leadNote} {sug.capacityNote}</div>
+          <SourceTag source={sug.source} what="Not" />
+        </div>
+      )}
+
+      <div className="rfq-inputs">
+        <div className="rfq-input">
+          <label htmlFor={`p-${rfq.id}`}>Birim fiyat <span>TL, KDV hariç · 1 {rfq.unit}</span></label>
+          <div className="rfq-affix">
+            <span>₺</span>
+            <input id={`p-${rfq.id}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={target ? String(target / 100).replace(".", ",") : "0,00"} required />
+          </div>
+          <span className="rfq-input-hint">Alıcının hedefi: {target != null ? formatTL(target) : "belirtilmemiş"}</span>
+        </div>
+        <div className="rfq-input">
+          <label htmlFor={`l-${rfq.id}`}>Termin <span>siparişten teslime gün</span></label>
+          <div className="rfq-affix">
+            <input id={`l-${rfq.id}`} type="number" min={0} max={90} step={1} value={lead} onChange={(e) => setLead(e.target.value)} placeholder="21" required />
+            <span>gün</span>
+          </div>
+          <span className="rfq-input-hint">{left != null ? `Alıcının tarihine ${left} gün var` : "Alıcı tarih vermemiş"}</span>
+        </div>
+      </div>
+
+      <div className="rfq-sum" aria-live="polite">
+        <div>
+          <span className="rfq-spec-label">Toplam teklif</span>
+          <span className="rfq-sum-value num">{total != null ? formatTL(total) : "—"}</span>
+          <span className="subtle num">{rfq.quantity.toLocaleString("tr-TR")} {rfq.unit} × {unitK != null ? formatTL(unitK) : "birim fiyat"}</span>
+        </div>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {vsTarget != null && (
+            <span className={`badge ${vsTarget <= 0 ? "badge-ok" : "badge-warn"}`}>
+              {vsTarget === 0 ? "Hedefle aynı" : vsTarget < 0 ? `Hedefin %${-vsTarget} altında` : `Hedefin %${vsTarget} üstünde`}
+            </span>
+          )}
+          {leadOk != null && <span className={`badge ${leadOk ? "badge-ok" : "badge-warn"}`}>{leadOk ? "Termine yetişir" : "Alıcının tarihini aşar"}</span>}
+        </div>
+      </div>
+
       <div className="grid-2">
         <div className="field">
-          <label htmlFor={`p-${rfq.id}`}>Birim fiyat (TL, KDV hariç)</label>
-          <input id={`p-${rfq.id}`} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} required />
-          {total !== null && <div className="subtle" style={{ marginTop: 4 }}>Toplam: <span className="num">{formatTL(total)}</span></div>}
+          <label htmlFor={`pr-${rfq.id}`}>İlgili ürünüm (isteğe bağlı)</label>
+          <select id={`pr-${rfq.id}`} value={productId} onChange={(e) => setProductId(e.target.value)}>
+            <option value="">Seçmeyin</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>{p.title}{p.status !== "ACTIVE" ? " (yayında değil)" : ""}</option>
+            ))}
+          </select>
         </div>
         <div className="field">
-          <label htmlFor={`l-${rfq.id}`}>Termin (gün)</label>
-          <input id={`l-${rfq.id}`} type="number" min={0} max={90} step={1} value={lead} onChange={(e) => setLead(e.target.value)} required />
+          <label htmlFor={`n-${rfq.id}`}>Not</label>
+          <textarea id={`n-${rfq.id}`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Numune, paketleme, ödeme koşulları…" />
         </div>
       </div>
-      <div className="field">
-        <label htmlFor={`pr-${rfq.id}`}>İlgili ürünüm</label>
-        <select id={`pr-${rfq.id}`} value={productId} onChange={(e) => setProductId(e.target.value)}>
-          <option value="">Seçmeyin (isteğe bağlı)</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>{p.title}{p.status !== "ACTIVE" ? " (yayında değil)" : ""}</option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`n-${rfq.id}`}>Not</label>
-        <textarea id={`n-${rfq.id}`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Numune, baskı, paketleme, ödeme koşulları…" />
-      </div>
       <ErrorBox error={error} />
-      <div style={{ marginTop: 8 }}>
-        <button className="btn btn-primary btn-sm" disabled={busy}>{busy ? "Gönderiliyor…" : "Teklif gönder"}</button>
+      <div className="row" style={{ gap: 10, justifyContent: "flex-end" }}>
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>Vazgeç</button>
+        <button className="btn btn-accent btn-lg" disabled={busy}>
+          {busy ? "Gönderiliyor…" : <>Teklifi gönder <Icon name="arrow" size={17} /></>}
+        </button>
       </div>
     </form>
   );
@@ -153,32 +212,51 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
   const [open, setOpen] = useState(false);
   const q = rfq.myQuote;
   const productTitle = q?.productId ? products.find((p) => p.id === q.productId)?.title : null;
+  const left = daysLeft(rfq.neededBy);
+  const budget = rfq.targetUnitPrice != null ? rfq.targetUnitPrice * rfq.quantity : null;
+  const fails = rfq.fit && !rfq.fit.pass;
   return (
-    <div className="card stack">
+    <article className={`card rfq-card${open ? " open" : ""}${fails ? " dim" : ""}`}>
       <div className="row-between" style={{ alignItems: "flex-start", gap: 12 }}>
-        <div>
-          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 4 }}>
+        <div style={{ minWidth: 0 }}>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
             {rfq.category && <span className="eyebrow">{rfq.category.sector} · {rfq.category.name}</span>}
             {rfq.sectorMatch && <span className="badge badge-brand">Sektörünüze uygun</span>}
-            {rfq.fit?.pass && rfq.fit.score != null && <span className="badge badge-ok" title={rfq.fit.facts.join(" · ")}>AI uyum {rfq.fit.score}</span>}
           </div>
-          <h3 style={{ margin: 0 }}>{rfq.title}</h3>
+          <h3 className="rfq-title">{rfq.title}</h3>
           <div className="subtle" style={{ marginTop: 4 }}>Alıcı: {rfq.buyer.masked} · {rfq.buyer.city} · {fmtDate(rfq.createdAt)}</div>
         </div>
-        <span className="badge">{rfq.quoteCount === 0 ? "İlk teklifi siz verin" : `${rfq.quoteCount} teklif var`}</span>
+        {rfq.fit?.pass && rfq.fit.score != null && (
+          <span className="rfq-score" title="AI uyum skoru (S)">
+            <strong className="num">{rfq.fit.score}</strong>
+            <span>AI uyum</span>
+          </span>
+        )}
       </div>
-      <div className="row" style={{ gap: 20, flexWrap: "wrap" }}>
-        <div><div className="muted">Miktar</div><strong className="num">{rfq.quantity.toLocaleString("tr-TR")} {rfq.unit}</strong></div>
-        <div><div className="muted">Hedef birim fiyat</div><strong className="num">{rfq.targetUnitPrice !== null ? formatTL(rfq.targetUnitPrice) : "—"}</strong></div>
-        <div><div className="muted">Teslim şehri</div><strong>{rfq.deliveryCity ?? "—"}</strong></div>
-        <div><div className="muted">Termin</div><strong>{fmtDate(rfq.neededBy)}</strong></div>
+
+      <div className="rfq-specs">
+        <Spec icon="box" label="Miktar" value={`${rfq.quantity.toLocaleString("tr-TR")} ${rfq.unit}`} strong />
+        <Spec icon="wallet" label="Hedef birim fiyat" value={rfq.targetUnitPrice !== null ? formatTL(rfq.targetUnitPrice) : "Belirtilmemiş"} strong />
+        <Spec icon="chart" label="Tahmini bütçe" value={budget != null ? `≈ ${new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(budget / 100)}` : "—"} sub="miktar × hedef fiyat" />
+        <Spec icon="truck" label="Teslim şehri" value={rfq.deliveryCity ?? "—"} />
+        <Spec icon="clock" label="Teslim tarihi" value={fmtDate(rfq.neededBy)} sub={left != null ? (left >= 0 ? `${left} gün kaldı` : "Tarihi geçti") : null} />
       </div>
-      {rfq.description && <p className="subtle" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{rfq.description}</p>}
-      {rfq.fit && (rfq.fit.pass ? (
-        rfq.fit.facts.length > 0 && <div className="subtle">Neden uygunsunuz: {rfq.fit.facts.join(" · ")}</div>
-      ) : (
-        <div className="subtle warn">Alıcının şartlarına uymuyorsunuz: {rfq.fit.reasons.join("; ")}</div>
-      ))}
+
+      {rfq.description && <p className="rfq-desc">{rfq.description}</p>}
+
+      {rfq.fit && (
+        <div className={`rfq-fit ${rfq.fit.pass ? "ok" : "no"}`}>
+          <strong>
+            <Icon name={rfq.fit.pass ? "check" : "help"} size={16} /> {rfq.fit.pass ? "Alıcının şartlarına uyuyorsunuz" : "Alıcının şartlarına uymuyorsunuz"}
+          </strong>
+          <div className="rfq-fit-chips">
+            {(rfq.fit.pass ? rfq.fit.facts : rfq.fit.reasons).map((t) => (
+              <span key={t}>{rfq.fit!.pass ? "✓" : "✕"} {t}</span>
+            ))}
+          </div>
+        </div>
+      )}
+
       {q ? (
         <div className="alert alert-ok">
           <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
@@ -192,13 +270,22 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
           {q.note && <div className="subtle" style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>{q.note}</div>}
         </div>
       ) : open ? (
-        <QuoteForm rfq={rfq} products={products} onSent={onSent} />
+        <QuoteForm rfq={rfq} products={products} onSent={onSent} onCancel={() => setOpen(false)} />
       ) : (
-        <div>
-          <button className="btn btn-accent btn-sm" onClick={() => setOpen(true)}>Teklif ver</button>
+        <div className="rfq-foot">
+          <span className="rfq-compete">
+            {rfq.quoteCount === 0 ? (
+              <><strong>Henüz teklif yok</strong> · ilk teklifi sen ver</>
+            ) : (
+              <><strong className="num">{rfq.quoteCount} teklif</strong> verildi · rakip fiyatlar gizli</>
+            )}
+          </span>
+          <button className={`btn btn-lg ${fails ? "" : "btn-accent"}`} onClick={() => setOpen(true)}>
+            {fails ? "Yine de teklif ver" : "Teklif ver"} <Icon name="arrow" size={17} />
+          </button>
         </div>
       )}
-    </div>
+    </article>
   );
 }
 

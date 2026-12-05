@@ -3,6 +3,7 @@
 import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
 import { DashBoard, fmtDate, hoursLabel, Kpi, orgInitials, useLoad, VerificationBadge } from "@/components/dashboard";
+import { AddProductsBig } from "@/components/add-products";
 import { Icon } from "@/components/icons";
 import { fmtRating } from "@/components/reviews";
 import { ErrorBox, StatusBadge } from "@/components/ui";
@@ -77,8 +78,8 @@ function StoreHero({ s, profile }: { s: SellerStats | null; profile: SellerProfi
           </div>
         </div>
         <div className="org-hero-actions">
-          <Link href={`/magaza/${me.org.id}`} target="_blank" className="btn btn-primary">
-            <Icon name="store" size={17} /> Mağaza sayfamı aç <Icon name="external" size={14} />
+          <Link href={`/magaza/${me.org.id}`} className="btn btn-primary">
+            <Icon name="store" size={17} /> Mağaza sayfamı aç <Icon name="arrow" size={15} />
           </Link>
           <Link href="/satici/ayarlar" className="btn">
             <Icon name="sliders" size={16} /> Mağaza ayarları
@@ -145,6 +146,7 @@ export default function SellerOverview() {
   return (
     <div className="stack-lg">
       <StoreHero s={s} profile={profile.data} />
+      <AddProductsBig total={s?.products.total} />
       <ErrorBox error={stats.error ?? fin.error} />
 
       <DashBoard meta="Son 30 gün · satış, para ve vitrin">

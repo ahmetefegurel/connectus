@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { BadgeBoard, computeBadges, type BadgeSource } from "@/components/badges";
 import { fmtDate, PageHead, useLoad } from "@/components/dashboard";
 import { cert, RuleList, SourceTag, TrustCard, type TrustView } from "@/components/connectus";
 import { aiErrorText, ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/store";
 
 /**
  * ConnectUs profil asistanı + belge AI kontrolü.
@@ -69,6 +71,8 @@ const readFile = (f: File) =>
 export default function ProfileAi() {
   const { data: cap, setData: setCap } = useLoad<CapabilityResp>("/seller/capability");
   const { data: docs, reload: reloadDocs } = useLoad<Doc[]>("/seller/ai-documents");
+  const { me } = useAuth();
+  const { data: pub } = useLoad<BadgeSource>(me ? `/sellers/${me.org.id}/profile` : null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [asked, setAsked] = useState<string[]>([]);
   const [text, setText] = useState("");
@@ -107,7 +111,8 @@ export default function ProfileAi() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    // Açılış mesajında sayfa kaymasın (rozetler en üstte görünsün); yalnızca sohbet ilerleyince kaydır
+    if (msgs.length > 1) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [msgs.length, busy]);
 
   const send = (t: string) => {
@@ -143,6 +148,8 @@ export default function ProfileAi() {
         Alıcı talepleri; kapasitenize, minimum siparişinize, terminize ve belgelerinize göre size eşleşir. Asistanla birkaç dakikada doldurun,
         belgenizi yükleyin: AI belgeyi okur, kurallar profilinizle tutarlılığını kontrol eder, güven skorunuz güncellenir.
       </p>
+
+      {pub && <BadgeBoard badges={computeBadges(pub, cap?.trust ?? null)} />}
 
       <div className="agent-layout">
         <div className="stack">

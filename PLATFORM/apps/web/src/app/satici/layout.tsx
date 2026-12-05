@@ -64,7 +64,7 @@ function SellerShell({ children }: { children: ReactNode }) {
   ];
   const tabs = path.startsWith("/satici/finans") ? FINANCE_TABS : null;
   return (
-    <DashboardShell title="Firmam" groups={groups} cta={<AddProductsCta />} storeHref={me ? `/magaza/${me.org.id}` : undefined}>
+    <DashboardShell title="Firmam" groups={groups} cta={path === "/satici" ? undefined : <AddProductsCta />} storeHref={me ? `/magaza/${me.org.id}` : undefined}>
       {tabs && <SubTabs items={tabs} />}
       {children}
     </DashboardShell>
