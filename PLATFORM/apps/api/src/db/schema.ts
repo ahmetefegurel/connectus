@@ -582,3 +582,34 @@ export const orgAiDocuments = pgTable("org_ai_documents", {
   source: text("source").notNull().default("model"),
   createdAt: createdAt(),
 });
+
+// ───────────────────────── Satıcı karnesi: geçmiş ticari sohbetler ─────────────────────────
+/**
+ * Satıcı karnesinin (modules/karne) satıcıyı tanıdığı geçmiş: bir alıcı–satıcı pazarlığının mesajları + platformun bildiği olgular
+ * (sipariş verildi mi, söz verilen/gerçekleşen teslim günü, iade). `synthetic=true` kayıtlar demo için simüle edilmiştir;
+ * gerçek veriler mesajlaşma + sipariş tablolarından gece işiyle buraya özetlenir.
+ */
+export const tradeConversations = pgTable(
+  "trade_conversations",
+  {
+    id: id(),
+    externalId: text("external_id").notNull().unique(),
+    sellerOrgId: uuid("seller_org_id").notNull().references(() => organizations.id),
+    family: text("family").notNull(),
+    categorySlug: text("category_slug").notNull(),
+    productTitle: text("product_title").notNull(),
+    buyerType: text("buyer_type").notNull(),
+    buyerCity: text("buyer_city").notNull(),
+    quantity: integer("quantity").notNull(),
+    unitPrice: integer("unit_price").notNull(),
+    messages: jsonb("messages").$type<{ from: "buyer" | "seller"; at: number; text: string }[]>().notNull(),
+    outcome: text("outcome").notNull(), // COMPLETED | RETURNED | NO_DEAL
+    reason: text("reason").notNull(),
+    turningPoint: integer("turning_point").notNull(),
+    facts: jsonb("facts").$type<{ ordered: boolean; promisedDays: number | null; deliveredDays: number | null; returned: boolean }>().notNull(),
+    synthetic: boolean("synthetic").notNull().default(true),
+    source: text("source").notNull().default("sablon"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("trade_conv_seller_idx").on(t.sellerOrgId)],
+);

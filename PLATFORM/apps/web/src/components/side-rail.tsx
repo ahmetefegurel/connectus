@@ -17,6 +17,7 @@ interface Item {
 const BUYER: Item[] = [
   { href: "/", label: "Ana sayfa", icon: "home", exact: true },
   { href: "/ajan", label: "Ajan", icon: "spark" },
+  { href: "/eslestir", label: "Eşleştir", icon: "swap" },
   { href: "/hesabim/siparisler", label: "Siparişler", icon: "box" },
   { href: "/hesabim/teklifler", label: "Teklif iste", icon: "quote" },
   { href: "/mesajlar", label: "Mesajlar", icon: "chat" },

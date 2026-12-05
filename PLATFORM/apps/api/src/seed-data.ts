@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import type { Db } from "./db/client";
 import { isValidVkn, planFor } from "@tedarikhub/shared";
-import { categories, organizations, orgAiDocuments, priceTiers, products, productVariants, reviews, rfqQuotes, rfqs, users } from "./db/schema";
+import { categories, organizations, orgAiDocuments, priceTiers, products, productVariants, reviews, rfqQuotes, rfqs, tradeConversations, users } from "./db/schema";
+import { generateDataset, type SynthConversation } from "./synthetic/generate";
 import photos from "./seed-photos.json";
 import { hashPassword } from "./lib/core";
 import { seedHsCodes } from "./modules/hs/hs";
@@ -347,10 +348,49 @@ export async function seed(db: Db) {
       { rfqId: rfqIds[0]!, sellerOrgId: sid.inegol ?? s2.id, unitPrice: 158000, leadTimeDays: 18, note: "Hazır modelden 18 günde teslim. E1 belgemiz yok, ISO 9001 var." },
     ].filter((q, i, a) => a.findIndex((x) => x.sellerOrgId === q.sellerOrgId) === i),
   );
+
+  // ── Satıcı karnesinin öğrendiği geçmiş pazarlık sohbetleri (sentetik, mobilya hırdavatı) ──
+  await seedTradeConversations(db, sid, now);
   return { seeded: true };
 }
 
 function vkn(base: string) {
   for (let d = 0; d <= 9; d++) if (isValidVkn(base + d)) return base + d;
   throw new Error("VKN üretilemedi: " + base);
+}
+
+/** data/synthetic/conversations.jsonl varsa (npm run synth / LLM ile yeniden yazılmış sürüm) onu, yoksa aynı tohumla üretileni yükler */
+export function loadSyntheticConversations(): SynthConversation[] {
+  const file = new URL("../data/synthetic/conversations.jsonl", import.meta.url);
+  if (existsSync(file))
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as SynthConversation);
+  return generateDataset();
+}
+
+async function seedTradeConversations(db: Db, sid: Record<string, string>, now: Date) {
+  const rows = loadSyntheticConversations()
+    .filter((c) => sid[c.sellerKey])
+    .map((c) => ({
+      externalId: c.id,
+      sellerOrgId: sid[c.sellerKey]!,
+      family: c.family,
+      categorySlug: c.category,
+      productTitle: c.productTitle,
+      buyerType: c.buyer.type,
+      buyerCity: c.buyer.city,
+      quantity: c.quantity,
+      unitPrice: c.unitPrice,
+      messages: c.messages,
+      outcome: c.outcome,
+      reason: c.reason,
+      turningPoint: c.turningPoint,
+      facts: c.facts,
+      synthetic: true,
+      source: c.source,
+      startedAt: new Date(now.getTime() - c.daysAgo * 86_400_000),
+    }));
+  for (let i = 0; i < rows.length; i += 250) await db.insert(tradeConversations).values(rows.slice(i, i + 250));
 }

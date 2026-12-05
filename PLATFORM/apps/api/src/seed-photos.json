@@ -310,5 +310,65 @@
   "artist": "Fructibus",
   "license": "CC0",
   "page": "https://commons.wikimedia.org/wiki/File:Cordless_electric_(screw)_drill.jpg"
+ },
+ "mh-teker": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Swivel_caster.jpg/960px-Swivel_caster.jpg",
+  "artist": "Lambtron",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Swivel_caster.jpg"
+ },
+ "mh-ayak": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Square_stainless_steel_furniture_leg_-_E.jpg/960px-Square_stainless_steel_furniture_leg_-_E.jpg",
+  "artist": "Fructibus",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Square_stainless_steel_furniture_leg_-_E.jpg"
+ },
+ "mh-mentese": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Utrusta_Hinge_110_%C2%B0.jpg/960px-Utrusta_Hinge_110_%C2%B0.jpg",
+  "artist": "Stilfehler",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Utrusta_Hinge_110_%C2%B0.jpg"
+ },
+ "mh-ray": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Bottom_mounting_wheel_drawer_slide_rails_-_50_cm_-_B.jpg/960px-Bottom_mounting_wheel_drawer_slide_rails_-_50_cm_-_B.jpg",
+  "artist": "Fructibus",
+  "license": "CC0",
+  "page": "https://commons.wikimedia.org/wiki/File:Bottom_mounting_wheel_drawer_slide_rails_-_50_cm_-_B.jpg"
+ },
+ "mh-amortisor": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Chair_gas_spring_disassembled.jpg/960px-Chair_gas_spring_disassembled.jpg",
+  "artist": "ASDFS",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Chair_gas_spring_disassembled.jpg"
+ },
+ "mh-kulp": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Kitchen_cabinet_hardware_2009.jpg/960px-Kitchen_cabinet_hardware_2009.jpg",
+  "artist": "Tomwsulcer",
+  "license": "Public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Kitchen_cabinet_hardware_2009.jpg"
+ },
+ "mh-vida": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Screws_%288079455340%29.jpg/960px-Screws_%288079455340%29.jpg",
+  "artist": "Gemma Stiles from Sydney, Australia",
+  "license": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Screws_(8079455340).jpg"
+ },
+ "mh-sunger": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Porolon.jpg/960px-Porolon.jpg",
+  "artist": "Дар Ветер",
+  "license": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Porolon.jpg"
+ },
+ "mh-kumas": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Rolls_of_cloth_for_sale_at_Mood.jpg/960px-Rolls_of_cloth_for_sale_at_Mood.jpg",
+  "artist": "Grendelkhan",
+  "license": "CC BY-SA 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Rolls_of_cloth_for_sale_at_Mood.jpg"
+ },
+ "mh-levha": {
+  "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Particleboard.jpg/960px-Particleboard.jpg",
+  "artist": "en:User:Rotor DB",
+  "license": "CC BY-SA 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Particleboard.jpg"
  }
 }

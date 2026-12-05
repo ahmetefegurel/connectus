@@ -19,6 +19,7 @@ import { rfqRoutes } from "./modules/rfq/routes";
 import { financeRoutes } from "./modules/finance/routes";
 import { pnlRoutes } from "./modules/finance/pnl";
 import { catalogImportRoutes } from "./modules/catalog-import/routes";
+import { karneRoutes } from "./modules/karne/routes";
 import { devRoutes } from "./modules/trade/dev-routes";
 import { tradeRoutes } from "./modules/trade/routes";
 
@@ -105,6 +106,7 @@ export async function buildApp(opts: {
   await app.register(financeRoutes);
   await app.register(pnlRoutes);
   await app.register(catalogImportRoutes);
+  await app.register(karneRoutes);
   await app.register(rfqRoutes);
   await app.register(membershipRoutes);
   await app.register(connectusRoutes);

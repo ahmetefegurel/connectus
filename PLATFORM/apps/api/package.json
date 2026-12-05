@@ -10,7 +10,8 @@
     "db:seed": "tsx --env-file-if-exists=../../.env src/seed.ts",
     "jobs:auto-release": "tsx --env-file-if-exists=../../.env src/jobs/run-auto-release.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "synth": "tsx src/synthetic/cli.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",

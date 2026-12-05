@@ -5,11 +5,12 @@
  * Ürünlerde `hs6` verilmezse başlıktan HS kodu tahmin edilir (modules/hs).
  */
 import type { Capability } from "./db/schema";
+import { MH_CATEGORIES, MH_ITEMS, MH_SELLERS } from "./synthetic/sellers";
 
 export type SeedPhoto = { url: string; artist: string; license: string; page: string };
 
 /** [slug, ad, sektör, varsayılan KDV (bps)] — mobilya ve hırdavatta KDV %20 */
-export const CATEGORIES: [string, string, string, number][] = [
+const BASE_CATEGORIES: [string, string, string, number][] = [
   ["oturma-grubu", "Koltuk & Kanepe", "Mobilya", 2000],
   ["masa-sandalye", "Masa, Sandalye & Tabure", "Mobilya", 2000],
   ["yatak-odasi", "Yatak Odası & Gardırop", "Mobilya", 2000],
@@ -50,7 +51,7 @@ export type SellerSeed = {
 
 const TR: string[] = ["tum_turkiye"];
 
-export const SELLERS: SellerSeed[] = [
+const BASE_SELLERS: SellerSeed[] = [
   { key: "inegol", email: "inegol-mobilya@tedarikhub.test", name: "Recep Yalçın", legalName: "İnegöl Meşe Mobilya Sanayi Ltd. Şti.", city: "Bursa", district: "İnegöl", kind: "MANUFACTURER", badge: true, office: "İnegöl", orders: 132, resp: 9300, onTime: 9400, mins: 29, tier: "GUMUS", profile: { about: "İnegöl'de ev, ofis ve kafe mobilyası imalatı. Sandalye, masa, kanepe ve gardırop; katlanmış paketle bayilere toptan.", foundedYear: 2004, employees: "70-100", capacity: "Aylık 6.000 parça", certificates: ["ISO 9001"], mainProducts: ["Sandalye", "Masa", "Kanepe", "Gardırop"] }, capability: { aylik_kapasite: 6000, moq: 10, termin_gun: 20, calisan_sayisi: 85, makine_parki: "CNC panel ebatlama 2, kenar bantlama 2, döşeme hattı", sertifikalar: ["ISO_9001"], teslim_sehirleri: TR, ihracat_ulkeleri: ["Irak", "Azerbaycan"] } },
   { key: "kayseri", email: "kayseri-yatak@tedarikhub.test", name: "Hasan Çakır", legalName: "Kayseri Konfor Yatak ve Baza San. A.Ş.", city: "Kayseri", district: "Organize Sanayi", kind: "MANUFACTURER", badge: true, office: "Melikgazi", orders: 164, resp: 9500, onTime: 9600, mins: 21, tier: "ALTIN", profile: { about: "Kayseri OSB'deki tesisimizde ortopedik, yaylı ve visco yatak, baza ve yastık üretimi. Mobilyacı, otel ve yatak bayilerine palet sevkiyat.", foundedYear: 1998, employees: "120-160", capacity: "Aylık 18.000 yatak", certificates: ["ISO 9001", "TSE"], mainProducts: ["Yaylı yatak", "Visco yatak", "Baza", "Yastık"] }, capability: { aylik_kapasite: 18000, moq: 20, termin_gun: 15, calisan_sayisi: 140, makine_parki: "Pocket yay hattı 2, kapitone makinesi 4, vakum paketleme", sertifikalar: ["ISO_9001", "TSE"], teslim_sehirleri: TR, ihracat_ulkeleri: ["Gürcistan", "Libya"] } },
   { key: "kayserikoltuk", email: "kayseri-koltuk@tedarikhub.test", name: "Fatih Erdoğan", legalName: "Erciyes Koltuk ve Kanepe San. Tic. A.Ş.", city: "Kayseri", district: "Mimarsinan OSB", kind: "MANUFACTURER", badge: true, office: "Kocasinan", orders: 118, resp: 9200, onTime: 9300, mins: 31, tier: "ALTIN", profile: { about: "Kayseri Mimarsinan OSB'de koltuk takımı, köşe koltuk, kanepe ve berjer üretimi. Mobilya mağazalarına ve otel projelerine.", foundedYear: 2001, employees: "150-200", capacity: "Aylık 2.400 takım", certificates: ["ISO 9001", "TSE"], mainProducts: ["Koltuk takımı", "Köşe koltuk", "Berjer", "Çekyat"] }, capability: { aylik_kapasite: 2400, moq: 5, termin_gun: 25, calisan_sayisi: 180, makine_parki: "Kayın iskelet atölyesi, sünger kesim, döşeme hattı 6", sertifikalar: ["ISO_9001", "TSE"], teslim_sehirleri: TR, ihracat_ulkeleri: ["Almanya", "Irak", "Katar"] } },
@@ -202,4 +203,10 @@ export const CATALOG_ITEMS: P[] = [
   {"seller": "inegol", "category": "yatak-odasi", "title": "Komodin Çekmeceli Yatak Odası Başucu (Çift)", "description": "Tek çekmeceli ve açık raflı komodin, 2'li paket. Yatak odası takımları için.", "packType": "KOLI", "piecesPerPack": 2, "packName": "çift", "moqPacks": 2, "attributes": {"Malzeme": "Laminat MDF", "Ölçü": "45x35x50 cm", "Çekmece": "1"}, "colors": [["Beyaz", 50], ["Ceviz", 40]], "tiers": [[2, 49500], [10, 45500], [30, 42000]], "photo": "ma-komodin", "hs6": "940350"}
 ];
 
-export const ALL_ITEMS: P[] = [...ITEMS, ...CATALOG_ITEMS];
+/**
+ * Mobilya hırdavatı tedarikçileri (teker, menteşe, ray, kulp, sünger, kumaş...): sentetik pazarlık sohbetleri bu satıcılar
+ * için üretilir ve "Satıcı Eşleştir" (/eslestir) karnesi bunlardan hesaplanır. Gizli karakter (traits) tohuma girmez.
+ */
+export const CATEGORIES: [string, string, string, number][] = [...BASE_CATEGORIES, ...MH_CATEGORIES];
+export const SELLERS: SellerSeed[] = [...BASE_SELLERS, ...MH_SELLERS.map(({ traits: _t, products: _p, ...s }) => s)];
+export const ALL_ITEMS: P[] = [...ITEMS, ...CATALOG_ITEMS, ...MH_ITEMS];

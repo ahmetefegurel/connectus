@@ -82,6 +82,7 @@ main.container { padding-top: 28px; padding-bottom: 96px; }
 .nav a { transition: color 200ms; }
 .nav a:hover { color: var(--ink); }
 .nav a.active { color: var(--ink); font-weight: 600; }
+@media (max-width: 720px) { .nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: 14px; } }
 .cart-pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; background: var(--copper); color: var(--copper-ink); border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 700; margin-left: 6px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--copper); display: inline-block; box-shadow: 0 0 0 3px var(--copper-tint); }
 
@@ -542,4 +543,68 @@ td.r, th.r { text-align: right; }
   .buy-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--stone); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(30, 26, 23, .08); }
   .buy-bar .price { font-size: 18px; }
   .has-buy-bar { padding-bottom: 84px; }
+}
+
+/* ───────── Akıllı satıcı eşleştirme (/eslestir) ───────── */
+.mt-page { padding-top: 28px; padding-bottom: 64px; min-width: 0; }
+.mt-hero { max-width: 860px; }
+.mt-hero h1 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.12; margin: 10px 0 12px; letter-spacing: -0.01em; }
+.mt-form { display: flex; gap: 10px; margin-top: 18px; }
+.mt-form input { flex: 1; font: inherit; font-size: 16px; padding: 14px 18px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--stone); color: var(--ink); }
+.mt-form input:focus { outline: 2px solid var(--copper-glow); border-color: var(--copper); }
+.mt-examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mt-examples .chip { font-size: 12.5px; padding: 6px 12px; text-align: left; }
+.mt-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; margin-top: 28px; align-items: start; }
+.mt-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; position: sticky; top: 84px; }
+.mt-intent { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.mt-card { margin-bottom: 14px; padding: 20px 22px; }
+.mt-card.risky { border-color: var(--danger-tint); }
+.mt-head { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.mt-rank { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 14px; }
+.mt-img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: var(--paper-2); }
+.mt-name { font-weight: 700; font-size: 16px; color: var(--ink); text-decoration: none; }
+.mt-name:hover { text-decoration: underline; }
+.mt-product { display: block; margin-top: 2px; text-decoration: none; }
+.mt-score { display: grid; justify-items: end; line-height: 1; }
+.mt-score .num { font-size: 30px; font-weight: 700; color: var(--copper-deep); }
+.mt-reasons, .mt-risks, .mt-tips { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.mt-ok { color: var(--ok); font-weight: 700; margin-right: 4px; }
+.mt-risks li { display: flex; gap: 8px; align-items: baseline; padding: 8px 12px; border-radius: 12px; background: var(--paper-2); color: var(--ink-2); }
+.mt-risks li.yuksek { background: var(--danger-tint); color: var(--danger); }
+.mt-risks li.orta { background: var(--warn-tint); color: var(--warn); }
+.mt-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; transform: translateY(-1px); }
+.mt-tips li { padding-left: 14px; position: relative; color: var(--ink-2); }
+.mt-tips li::before { content: ""; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--copper); }
+.mt-bars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 14px; margin-top: 16px; }
+.mt-bar { display: grid; gap: 4px; font-size: 11.5px; color: var(--ink-3); }
+.mt-bar.imp { color: var(--ink); font-weight: 600; }
+.mt-bar-track { position: relative; height: 6px; border-radius: 3px; background: var(--paper-2); overflow: visible; }
+.mt-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ink-3); }
+.mt-bar-fill.up { background: var(--ok); }
+.mt-bar-fill.down { background: var(--danger); }
+.mt-bar-avg { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--ink); opacity: 0.45; }
+.mt-write { display: grid; gap: 8px; margin-top: 14px; }
+.mt-write textarea { font: inherit; font-size: 14px; padding: 12px 14px; border-radius: var(--r-inner); border: 1px solid var(--line-2); background: var(--paper); resize: vertical; }
+.mt-write .btn { justify-self: start; }
+.mt-evidence { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mt-ev-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.mt-excerpt { margin-top: 12px; display: grid; gap: 4px; }
+.mt-msg { font-size: 13.5px; padding: 6px 10px; border-radius: 10px; max-width: 88%; }
+.mt-msg.buyer { background: var(--paper-2); }
+.mt-msg.seller { background: var(--copper-tint); justify-self: end; }
+.mt-baseline { margin: 10px 0 8px; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+.mt-eval-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+.mt-eval-table th { text-align: right; font-weight: 600; color: var(--ink-3); font-size: 11.5px; padding: 4px; }
+.mt-eval-table td { padding: 6px 4px; border-top: 1px solid var(--line); }
+.mt-eval-table td.num { text-align: right; }
+.mt-eval-table td.win { color: var(--ok); font-weight: 700; }
+.mt-disclosure { margin-top: 10px; }
+.mt-insights { display: grid; gap: 8px; }
+@media (max-width: 960px) {
+  .mt-layout { grid-template-columns: minmax(0, 1fr); }
+  .mt-side { position: static; }
+  .mt-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mt-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .mt-img { display: none; }
+  .mt-form { flex-direction: column; }
 }

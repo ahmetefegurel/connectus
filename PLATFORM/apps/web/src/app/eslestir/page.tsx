@@ -1,0 +1,385 @@
+"use client";
+
+import { formatTL } from "@tedarikhub/shared";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { ErrorBox, RequireBuyer } from "@/components/ui";
+import { api, errMsg } from "@/lib/api";
+
+type Metric = "kapanis" | "sorunsuz" | "termin" | "hiz" | "esneklik" | "yaraticilik" | "cesitlilik" | "buyukSiparis" | "guven" | "fiyat";
+interface Ranked {
+  offer: { sellerOrgId: string; sellerName: string; city: string; district: string | null; manufacturer: boolean; productId: string; productTitle: string; unitPrice: number; stockPieces: number; image: string | null };
+  score: number;
+  fit: { ok: boolean; factor: number; text: string | null };
+  reasons: { metric: Metric; title: string; value: number; avg: number; text: string }[];
+  risks: { level: "yuksek" | "orta" | "bilgi"; text: string }[];
+  metrics: Record<Metric, { value: number; n: number; avg: number }>;
+  newSeller: boolean;
+  evidence: { conversations: number; orders: number };
+  opening: string;
+}
+interface MatchResponse {
+  intent: { family: string | null; familyLabel: string | null; quantity: number | null; quality: string | null; priorityLabels: string[]; parsedBy: string; topWeights: { metric: Metric; title: string; weight: number }[] };
+  results: Ranked[];
+  baseline: { rank: number; sellerName: string; routerRank: number }[];
+  tips: string[];
+  data: { conversations: number; synthetic: number; sellers: number };
+  disclosure: string;
+}
+interface Score {
+  hit1: number;
+  hit3: number;
+  ndcg3: number;
+  badPick: number;
+}
+interface Evaluation {
+  queries: number;
+  sellersPerQuery: number;
+  router: Score;
+  baseline: Score;
+  random: Score;
+  note: string;
+}
+interface SellerEvidence {
+  outcomes: Record<string, number>;
+  labels: Record<Metric, { title: string; explain: string }>;
+  families: { family: string; label: string; conversations: number; orders: number; maxDelivered: number }[];
+  examples: { outcome: string; productTitle: string; quantity: number; excerpt: { from: string; text: string }[] }[];
+}
+
+const EXAMPLES = [
+  "10000 tane A kalite mobilya tekeri istiyorum, başım ağrımasın, satıcıyla anlaşabileyim",
+  "Mutfak dolabı için 2000 frenli menteşe, acil lazım",
+  "Ucuz kulp arıyorum 5 bin adet, bütçe sıkı",
+  "Sünger 500 paket, stok yoksa muadil de olur",
+  "Teker, menteşe, ray hepsini tek yerden almak istiyorum",
+];
+const METRIC_ORDER: Metric[] = ["sorunsuz", "termin", "guven", "kapanis", "hiz", "esneklik", "yaraticilik", "fiyat", "buyukSiparis", "cesitlilik"];
+const SHORT: Record<Metric, string> = {
+  kapanis: "Anlaşma",
+  sorunsuz: "Sorunsuz",
+  termin: "Termin",
+  hiz: "Hız",
+  esneklik: "Pazarlık",
+  yaraticilik: "Çözüm",
+  cesitlilik: "Çeşit",
+  buyukSiparis: "Büyük sip.",
+  guven: "Güven",
+  fiyat: "Fiyat",
+};
+const OUTCOME: Record<string, string> = { COMPLETED: "Tamamlandı", RETURNED: "İade/itiraz", NO_DEAL: "Anlaşma olmadı" };
+const pct = (x: number) => `%${Math.round(x * 100)}`;
+
+function Bars({ r, important }: { r: Ranked; important: Set<Metric> }) {
+  return (
+    <div className="mt-bars">
+      {METRIC_ORDER.map((m) => {
+        const v = r.metrics[m];
+        const tone = v.value >= v.avg + 0.04 ? "up" : v.value <= v.avg - 0.04 ? "down" : "";
+        return (
+          <div key={m} className={`mt-bar ${important.has(m) ? "imp" : ""}`} title={`${SHORT[m]}: ${pct(v.value)} · platform ${pct(v.avg)} · ${v.n} gözlem`}>
+            <span className="mt-bar-label">{SHORT[m]}</span>
+            <span className="mt-bar-track">
+              <span className={`mt-bar-fill ${tone}`} style={{ width: `${Math.round(v.value * 100)}%` }} />
+              <span className="mt-bar-avg" style={{ left: `${Math.round(v.avg * 100)}%` }} />
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Evidence({ sellerId }: { sellerId: string }) {
+  const [d, setD] = useState<SellerEvidence | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    api<SellerEvidence>(`/karne/satici/${sellerId}`).then(setD).catch((e) => setErr(errMsg(e)));
+  }, [sellerId]);
+  if (err) return <ErrorBox error={err} />;
+  if (!d) return <div className="subtle">Yükleniyor…</div>;
+  return (
+    <div className="mt-evidence">
+      <div className="mt-ev-row">
+        {Object.entries(OUTCOME).map(([k, label]) => (
+          <span key={k} className="badge">
+            {label}: <span className="num">{d.outcomes[k] ?? 0}</span>
+          </span>
+        ))}
+      </div>
+      <div className="subtle" style={{ marginTop: 6 }}>
+        Satış yaptığı aileler: {d.families.filter((f) => f.orders > 0).map((f) => `${f.label} (${f.orders} sipariş, en büyük ${f.maxDelivered.toLocaleString("tr-TR")})`).join(" · ") || "—"}
+      </div>
+      {d.examples.map((ex) => (
+        <div key={ex.outcome} className="mt-excerpt">
+          <div className="eyebrow">
+            {OUTCOME[ex.outcome]} · {ex.quantity.toLocaleString("tr-TR")} adet {ex.productTitle}
+          </div>
+          {ex.excerpt.map((m, i) => (
+            <div key={i} className={`mt-msg ${m.from}`}>
+              <b>{m.from === "buyer" ? "Alıcı" : "Satıcı"}:</b> {m.text}
+            </div>
+          ))}
+        </div>
+      ))}
+      <p className="subtle" style={{ marginTop: 8 }}>
+        Alıcı kimlikleri gizlidir. Örnekler, işin bağlandığı ya da koptuğu anı gösterir.
+      </p>
+    </div>
+  );
+}
+
+function SellerCard({ r, rank, important }: { r: Ranked; rank: number; important: Set<Metric> }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [draft, setDraft] = useState(r.opening);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const high = r.risks.filter((k) => k.level === "yuksek").length;
+
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const conv = await api<{ id: string }>("/conversations", { body: { sellerOrgId: r.offer.sellerOrgId, productId: r.offer.productId } });
+      await api(`/conversations/${conv.id}/messages`, { body: { body: draft.trim() } });
+      router.push(`/mesajlar/${conv.id}`);
+    } catch (e) {
+      setError(errMsg(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className={`card mt-card ${high ? "risky" : ""}`}>
+      <div className="mt-head">
+        <span className="mt-rank num">{rank}</span>
+        {r.offer.image && <img className="mt-img" src={r.offer.image} alt="" />}
+        <div className="mt-who">
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <Link href={`/magaza/${r.offer.sellerOrgId}`} className="mt-name">
+              {r.offer.sellerName}
+            </Link>
+            {r.offer.manufacturer && <span className="badge badge-info">Üretici</span>}
+            {r.newSeller && <span className="badge badge-warn">Yeni satıcı · az veri</span>}
+            {high > 0 && <span className="badge badge-danger">{high} yüksek risk</span>}
+          </div>
+          <div className="subtle">
+            {r.offer.city}
+            {r.offer.district ? ` / ${r.offer.district}` : ""} · {r.evidence.conversations} geçmiş sohbet, {r.evidence.orders} sipariş
+          </div>
+          <Link href={`/urun/${r.offer.productId}`} className="subtle mt-product">
+            {r.offer.productTitle} · <span className="num">{formatTL(r.offer.unitPrice)}</span>/adet + KDV
+          </Link>
+        </div>
+        <div className="mt-score">
+          <span className="num">{Math.round(r.score * 100)}</span>
+          <span className="subtle">uygunluk</span>
+        </div>
+      </div>
+
+      {r.reasons.length > 0 && (
+        <ul className="mt-reasons">
+          {r.reasons.map((x) => (
+            <li key={x.metric}>
+              <span className="mt-ok">✓</span> {x.text}
+            </li>
+          ))}
+          {r.fit.ok && r.fit.text && (
+            <li>
+              <span className="mt-ok">✓</span> {r.fit.text}
+            </li>
+          )}
+        </ul>
+      )}
+      {r.risks.length > 0 && (
+        <ul className="mt-risks">
+          {r.risks.map((k, i) => (
+            <li key={i} className={k.level}>
+              <span className="mt-dot" /> {k.text}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Bars r={r} important={important} />
+
+      <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+        <button className="btn btn-primary btn-sm" onClick={() => setWriting((v) => !v)}>
+          Satıcıya yaz
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)}>
+          {open ? "Kanıtı gizle" : "Neden? Kanıtı gör"}
+        </button>
+      </div>
+      {writing && (
+        <div className="mt-write">
+          <div className="eyebrow">Hazır ilk mesaj (düzenleyebilirsiniz)</div>
+          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={4} />
+          <ErrorBox error={error} />
+          <button className="btn btn-accent btn-sm" disabled={busy || draft.trim().length < 3} onClick={send}>
+            {busy ? "Gönderiliyor…" : "Gönder ve sohbete geç"}
+          </button>
+        </div>
+      )}
+      {open && <Evidence sellerId={r.offer.sellerOrgId} />}
+    </article>
+  );
+}
+
+function EvaluationPanel() {
+  const [e, setE] = useState<Evaluation | null>(null);
+  useEffect(() => {
+    api<Evaluation>("/karne/degerlendirme").then(setE).catch(() => null);
+  }, []);
+  if (!e) return null;
+  const rows: [string, keyof Score, boolean][] = [
+    ["İlk öneri gerçekten en uygun", "hit1", true],
+    ["En uygun satıcı ilk 3'te", "hit3", true],
+    ["Sıralama kalitesi (NDCG@3)", "ndcg3", true],
+    ["Kötü satıcıya yönlendirme", "badPick", false],
+  ];
+  return (
+    <div className="card card-flat mt-eval">
+      <div className="eyebrow">Doğrulama · {e.queries} test isteği, istek başına ~{e.sellersPerQuery} aday</div>
+      <table className="mt-eval-table">
+        <thead>
+          <tr>
+            <th />
+            <th>Akıllı eşleştirme</th>
+            <th>Klasik arama</th>
+            <th>Rastgele</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, k, higher]) => (
+            <tr key={k}>
+              <td>{label}</td>
+              <td className={`num ${(higher ? e.router[k] >= e.baseline[k] : e.router[k] <= e.baseline[k]) ? "win" : ""}`}>{pct(e.router[k])}</td>
+              <td className="num">{pct(e.baseline[k])}</td>
+              <td className="num">{pct(e.random[k])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="subtle" style={{ marginTop: 8 }}>
+        {e.note}
+      </p>
+    </div>
+  );
+}
+
+function Match() {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [res, setRes] = useState<MatchResponse | null>(null);
+
+  const run = async (q: string) => {
+    setText(q);
+    setBusy(true);
+    setError(null);
+    try {
+      setRes(await api<MatchResponse>("/karne/eslestir", { body: { text: q } }));
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim().length >= 3) void run(text.trim());
+  };
+  const important = new Set((res?.intent.topWeights ?? []).map((w) => w.metric));
+
+  return (
+    <div className="mt-page">
+      <div className="mt-hero">
+        <div className="eyebrow">Mobilya hırdavatı · Akıllı satıcı eşleştirme</div>
+        <h1>Ne lazım, nasıl bir satıcı istiyorsun? Kendi dilinle yaz.</h1>
+        <p className="muted">
+          Sistem binlerce geçmiş pazarlıktan her satıcının gerçekte nasıl çalıştığını çıkarır: sözünde duruyor mu, iade çıkıyor mu, pazarlığa açık mı, stok yetmeyince çözüm
+          buluyor mu. İsteğine en uygun satıcıları nedeniyle birlikte sıralar.
+        </p>
+        <form className="mt-form" onSubmit={submit}>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Örn. 10 bin adet A kalite mobilya tekeri, başım ağrımasın" maxLength={500} />
+          <button className="btn btn-primary" disabled={busy || text.trim().length < 3}>
+            {busy ? "Eşleştiriliyor…" : "Satıcı bul"}
+          </button>
+        </form>
+        <div className="mt-examples">
+          {EXAMPLES.map((x) => (
+            <button key={x} type="button" className="chip" onClick={() => run(x)} disabled={busy}>
+              {x}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ErrorBox error={error} />
+
+      {res && (
+        <div className="mt-layout">
+          <section>
+            <div className="mt-intent">
+              <span className="subtle">Anladığım:</span>
+              {res.intent.familyLabel ? <span className="badge badge-brand">{res.intent.familyLabel}</span> : <span className="badge">Ürün ailesi belirsiz</span>}
+              {res.intent.quantity && <span className="badge num">{res.intent.quantity.toLocaleString("tr-TR")} adet</span>}
+              {res.intent.priorityLabels.map((p) => (
+                <span key={p} className="badge badge-info">
+                  {p}
+                </span>
+              ))}
+              <span className="subtle">→ öne çıkan: {res.intent.topWeights.map((w) => w.title).join(", ")}</span>
+            </div>
+            {res.results.length === 0 ? (
+              <div className="empty">Bu istek için satıcı bulunamadı. Ürünü daha açık yazmayı deneyin (teker, menteşe, ray, kulp, sünger…).</div>
+            ) : (
+              res.results.map((r, i) => <SellerCard key={r.offer.sellerOrgId} r={r} rank={i + 1} important={important} />)
+            )}
+            <p className="subtle mt-disclosure">{res.disclosure}</p>
+          </section>
+
+          <aside className="mt-side">
+            {res.tips.length > 0 && (
+              <div className="card card-flat">
+                <div className="eyebrow">Veriden ipuçları</div>
+                <ul className="mt-tips">
+                  {res.tips.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="card card-flat">
+              <div className="eyebrow">Klasik arama aynı isteğe ne derdi?</div>
+              <ol className="mt-baseline">
+                {res.baseline.map((b) => (
+                  <li key={b.rank}>
+                    {b.sellerName} <span className="subtle">(eşleştirmede {b.routerRank || "—"}.)</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="subtle">Anahtar kelime araması ürün metnine bakar; satıcının pazarlıkta ve teslimde nasıl davrandığını bilmez.</p>
+            </div>
+            <EvaluationPanel />
+            <p className="subtle">
+              Veri: {res.data.conversations.toLocaleString("tr-TR")} geçmiş sohbet, {res.data.sellers} satıcı
+              {res.data.synthetic ? ` (${res.data.synthetic.toLocaleString("tr-TR")} sohbet demo için simüle edildi)` : ""}.
+            </p>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function MatchPage() {
+  return (
+    <RequireBuyer>
+      <Match />
+    </RequireBuyer>
+  );
+}

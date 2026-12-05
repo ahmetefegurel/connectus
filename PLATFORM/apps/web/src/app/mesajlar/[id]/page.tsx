@@ -14,6 +14,55 @@ interface Msg {
   createdAt: string;
 }
 
+interface Insights {
+  available: boolean;
+  seller?: string;
+  summary?: { conversations: number; newSeller: boolean; top: string[] } | null;
+  risks?: { level: "yuksek" | "orta" | "bilgi"; text: string }[];
+  next?: string[];
+}
+
+/** Alıcıya: satıcının geçmişinden risk uyarısı ve sıradaki adım önerisi (mesaj sayısı değiştikçe yenilenir) */
+function InsightsPanel({ id, count }: { id: string; count: number }) {
+  const [d, setD] = useState<Insights | null>(null);
+  useEffect(() => {
+    api<Insights>(`/conversations/${id}/karne`).then(setD).catch(() => setD(null));
+  }, [id, count]);
+  if (!d?.available) return null;
+  return (
+    <div className="card card-flat mt-insights" style={{ padding: 16 }}>
+      <div className="row-between">
+        <span className="eyebrow">Satıcı hakkında · geçmiş pazarlıklardan</span>
+        {d.summary?.newSeller && <span className="badge badge-warn">Yeni satıcı · az veri</span>}
+      </div>
+      {d.summary && d.summary.top.length > 0 && (
+        <div className="subtle">
+          Güçlü yanları: {d.summary.top.join(", ")} ({d.summary.conversations} geçmiş sohbet)
+        </div>
+      )}
+      {d.risks && d.risks.length > 0 && (
+        <ul className="mt-risks" style={{ marginTop: 4 }}>
+          {d.risks.map((k, i) => (
+            <li key={i} className={k.level}>
+              <span className="mt-dot" /> {k.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.next && d.next.length > 0 && (
+        <>
+          <span className="eyebrow">Sıradaki adım</span>
+          <ul className="mt-tips" style={{ marginTop: 0 }}>
+            {d.next.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Chat() {
   const { id } = useParams<{ id: string }>();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -82,6 +131,7 @@ function Chat() {
         ))}
         <div ref={endRef} />
       </div>
+      {!isSeller && <InsightsPanel id={id} count={msgs.length} />}
       {warning && <div className="alert alert-warn">{warning}</div>}
       <ErrorBox error={error} />
       {suggest && (
