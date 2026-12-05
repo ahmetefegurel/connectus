@@ -139,7 +139,7 @@ Belge kontrolü için örnek belgeler: `apps/web/public/ornek-belgeler/` (E1 bel
 
 Her model çağrısı `ai_runs` tablosuna (özellik, cevap veren model ve sağlayıcı, yedek kullanıldı mı, kural yedeği mi, süre, token, tahmini maliyet, girdi/çıktı) yazılır; üst menüdeki **AI paneli** bunu canlı gösterir. Testler (`apps/api/src/ai.test.ts`) gerçek bir tool-calling modelin adımlarını taklit eden senaryolu sahte modelle ajan döngüsünü, onarım turunu, yetki ve 503 yollarını doğrular.
 
-AI'ı açmak için `.env` içine:
+AI'ı açmak için `.env` içine (Muse Glimmer'ı OpenRouter ile bağlama, süre ve maliyet ölçümleri: [docs/MUSE_KURULUM.md](docs/MUSE_KURULUM.md)):
 
 ```bash
 AI_BASE_URL=https://<muse-glimmer-ucu>/v1
