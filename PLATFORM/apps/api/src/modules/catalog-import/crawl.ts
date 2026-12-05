@@ -39,7 +39,7 @@ const tagVal = (block: string, tag: string) => block.match(new RegExp(`<${tag}>\
  * Sitedeki ürün sayfaları. Sitemap index'te ürün sitemap'lerinin hepsi okunur (IdeaSoft: sitemap_product_1..N);
  * ürün sitemap'i yoksa görsel sitemap'leri (sayfa + görsel + başlık) de kullanılır. En fazla `limit` adres.
  */
-export async function sitemapProductUrls(origin: string, limit = 1500): Promise<SitemapResult> {
+export async function sitemapProductUrls(origin: string, limit = 2500): Promise<SitemapResult> {
   const host = new URL(origin).host;
   const roots = new Set<string>();
   const robots = await text(`${origin}/robots.txt`);
@@ -91,11 +91,11 @@ export async function sitemapProductUrls(origin: string, limit = 1500): Promise<
     } else if (/<urlset/i.test(xml)) addUrls(xml, false);
   }
   // 2) Ürün sitemap'lerinin hepsi (4'er paralel); yoksa genel sitemap'ler
-  const deadline = Date.now() + 30_000; // site haritası aşaması en fazla 30 sn
+  const deadline = Date.now() + 45_000; // site haritası aşaması en fazla 45 sn
   const read = async (list: string[], imagesOnly: boolean, max: number) => {
     const todo = list.filter((u) => !seen.has(u)).slice(0, max);
-    for (let i = 0; i < todo.length && pages.size < limit && Date.now() < deadline; i += 4) {
-      const xmls = await Promise.all(todo.slice(i, i + 4).map((u) => (seen.add(u), text(u))));
+    for (let i = 0; i < todo.length && (imagesOnly || pages.size < limit) && Date.now() < deadline; i += 6) {
+      const xmls = await Promise.all(todo.slice(i, i + 6).map((u) => (seen.add(u), text(u))));
       for (const x of xmls) if (x && /<urlset/i.test(x)) addUrls(x, imagesOnly);
     }
   };
@@ -103,7 +103,7 @@ export async function sitemapProductUrls(origin: string, limit = 1500): Promise<
   if (!productMaps.length) await read(otherMaps, false, 10);
   // 3) Ürün sayfası adı/görseli eksikse görsel sitemap'lerinden tamamla (sayfa açmadan liste için)
   const needMeta = [...pages.values()].filter((e) => !e.image).length;
-  if (imageMaps.length && needMeta > 20) await read(imageMaps, true, 12);
+  if (imageMaps.length && needMeta > 20) await read(imageMaps, true, 60);
   for (const [k, m] of imageMeta) {
     const e = pages.get(k);
     if (e) (e.image ??= m.image), (e.title ??= m.title);

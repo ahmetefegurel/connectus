@@ -20,6 +20,8 @@ export interface RawProduct {
   sourceUrl?: string;
   /** Ek görseller (galeri) */
   images?: string[];
+  /** Kaynak sitedeki kategori yolu (breadcrumb): "Koltuk Takımları › Üçlü Koltuk" */
+  siteCategory?: string;
   /** Tek parça satılan ürün (mobilya): "3'lü koltuk" gibi ifadeler koli içi adet sayılmaz */
   single?: boolean;
 }
@@ -259,6 +261,47 @@ function jsonLdProducts(node: unknown, base: string, out: RawProduct[]) {
 }
 
 /** HTML'den ürünler: JSON-LD (Product/ItemList), yoksa Open Graph ürün etiketleri */
+/** Sayfanın kategori yolu: JSON-LD BreadcrumbList, mikroveri ya da "breadcrumb" sınıflı menü. Ana sayfa ve ürünün kendisi çıkarılır. */
+export function breadcrumb(html: string, productTitle?: string): string[] {
+  let names: string[] = [];
+  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const walk = (n: unknown): void => {
+        if (!n || typeof n !== "object" || names.length) return;
+        if (Array.isArray(n)) return n.forEach(walk);
+        const o = n as Record<string, unknown>;
+        if (([] as unknown[]).concat(o["@type"] ?? []).includes("BreadcrumbList")) {
+          const items = ([] as Record<string, unknown>[]).concat((o.itemListElement as Record<string, unknown>[]) ?? []);
+          names = items
+            .sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0))
+            .map((it) => String(it.name ?? (it.item as Record<string, unknown> | undefined)?.name ?? ""));
+          return;
+        }
+        if (o["@graph"]) walk(o["@graph"]);
+      };
+      walk(JSON.parse(m[1]!.trim()));
+    } catch {
+      /* bozuk JSON-LD */
+    }
+    if (names.length) break;
+  }
+  if (!names.length) {
+    const i = html.search(/BreadcrumbList|class=["'][^"']*breadcrumb/i);
+    if (i >= 0) {
+      const chunk = html.slice(i, i + 4000);
+      const end = chunk.search(/<\/(ol|ul|nav)>/i);
+      const part = end > 0 ? chunk.slice(0, end) : chunk.slice(0, 2500);
+      names = [...part.matchAll(/itemprop=["']name["'][^>]*>([^<]{1,80})</gi)].map((x) => x[1]!);
+      if (!names.length) names = [...part.matchAll(/<a[^>]*>\s*(?:<span[^>]*>)?\s*([^<]{2,80}?)\s*</gi)].map((x) => x[1]!);
+    }
+  }
+  const t = (productTitle ?? "").toLocaleLowerCase("tr").trim();
+  return names
+    .map((n) => decodeEntities(n).replace(/\s+/g, " ").trim())
+    .filter((n) => n && !/^(ana ?sayfa|home|anasayfa|tüm ürünler)$/i.test(n) && n.toLocaleLowerCase("tr") !== t)
+    .slice(0, 3);
+}
+
 export function extractFromHtml(html: string, baseUrl: string): { products: RawProduct[]; method: string; text: string } {
   const out: RawProduct[] = [];
   for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -279,14 +322,21 @@ export function extractFromHtml(html: string, baseUrl: string): { products: RawP
     .trim()
     .slice(0, 30_000);
   const valid = dedupe(out.filter((p) => p.title.length >= 3));
-  if (valid.length) return { products: valid, method: "JSON-LD", text };
+  const crumbs = (title?: string) => {
+    const c = breadcrumb(html, title);
+    return c.length ? c.join(" › ") : undefined;
+  };
+  if (valid.length) {
+    const sc = crumbs(valid[0]!.title);
+    return { products: valid.map((p, i) => ({ ...p, siteCategory: p.siteCategory ?? (i === 0 ? (sc ?? p.category) : p.category) })), method: "JSON-LD", text };
+  }
   const meta = (prop: string) => html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${prop}["'][^>]+content=["']([^"']+)["']`, "i"))?.[1];
   const ogType = meta("og:type");
   const ogTitle = meta("og:title");
   const price = meta("product:price:amount") ?? meta("og:price:amount");
   if (ogTitle && (ogType?.includes("product") || price)) {
     return {
-      products: [{ title: decodeEntities(ogTitle), description: meta("og:description") ? decodeEntities(meta("og:description")!) : undefined, price: parsePrice(price), imageUrl: abs(meta("og:image"), baseUrl), sourceUrl: baseUrl }],
+      products: [{ siteCategory: crumbs(decodeEntities(ogTitle)), title: decodeEntities(ogTitle), description: meta("og:description") ? decodeEntities(meta("og:description")!) : undefined, price: parsePrice(price), imageUrl: abs(meta("og:image"), baseUrl), sourceUrl: baseUrl }],
       method: "Open Graph",
       text,
     };
@@ -300,7 +350,7 @@ export function extractFromHtml(html: string, baseUrl: string): { products: RawP
   if (mdName) {
     const img = html.match(/itemprop=["']image["'][^>]*(?:content|src)=["']([^"']+)["']/i)?.[1];
     return {
-      products: [{ title: decodeEntities(mdName).trim(), description: ip("description") ? decodeEntities(ip("description")!).slice(0, 1000) : undefined, price: parsePrice(ip("price") ?? ip("lowPrice")), imageUrl: abs(img, baseUrl), sku: ip("sku") || undefined, sourceUrl: baseUrl }],
+      products: [{ siteCategory: crumbs(decodeEntities(mdName).trim()), title: decodeEntities(mdName).trim(), description: ip("description") ? decodeEntities(ip("description")!).slice(0, 1000) : undefined, price: parsePrice(ip("price") ?? ip("lowPrice")), imageUrl: abs(img, baseUrl), sku: ip("sku") || undefined, sourceUrl: baseUrl }],
       method: "Mikroveri",
       text,
     };

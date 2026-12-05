@@ -96,9 +96,9 @@ export async function catalogImportRoutes(app: FastifyInstance) {
         const urls = sm.entries.map((e) => e.url);
         progress({ phase: "Ürün sayfaları okunuyor", total: sm.entries.length, visited: 0, found: 0 });
         const crawl = await crawlProducts(urls, {
-          parallel: sm.crawlDelay ? 4 : 8,
-          budgetMs: 100_000,
-          maxPages: 800,
+          parallel: sm.crawlDelay ? 6 : 10,
+          budgetMs: 240_000,
+          maxPages: 2500,
           firstOnly: true,
           onProgress: (visited, found) => progress({ visited, found }),
         });
@@ -120,15 +120,24 @@ export async function catalogImportRoutes(app: FastifyInstance) {
           }
         }
         // Açılamayan / okunamayan ürün sayfaları: site haritasındaki bilgiyle (fiyatsız)
+        const byUrl = new Map(sm.entries.map((e) => [e.url, e]));
         let fromMap = 0;
         for (const e of sm.entries) {
           if (crawl.done.has(e.url)) continue;
-          const title = e.title || titleFromUrl(e.url);
-          if (title.length < 4) continue;
-          products.push({ title, imageUrl: e.image, sourceUrl: e.url, price: null });
+          products.push({ title: e.title || titleFromUrl(e.url), imageUrl: e.image, sourceUrl: e.url, price: null });
           fromMap++;
         }
-        products = dedupe(products);
+        // Marka adı ya da tekrar eden genel başlıklar ("Bellona"): adresten okunan ada çevrilir; eksik görsel site haritasından
+        const brand = new URL(origin).hostname.replace(/^www\./, "").split(".")[0]!.toLocaleLowerCase("tr");
+        const count = new Map<string, number>();
+        for (const p of products) count.set(p.title.toLocaleLowerCase("tr").trim(), (count.get(p.title.toLocaleLowerCase("tr").trim()) ?? 0) + 1);
+        for (const p of products) {
+          const t = p.title.toLocaleLowerCase("tr").trim();
+          const generic = t === brand || t.length < 4 || ((count.get(t) ?? 0) >= 5 && t.split(/\s+/).length <= 3);
+          if (generic && p.sourceUrl) p.title = titleFromUrl(p.sourceUrl);
+          if (!p.imageUrl && p.sourceUrl) p.imageUrl = byUrl.get(p.sourceUrl.split("?")[0]!)?.image;
+        }
+        products = dedupe(products.filter((p) => p.title.length >= 4));
         if (products.length)
           method = `Tüm site: ${sm.entries.length} ürün adresi (site haritası), ${crawl.done.size} sayfa ayrıntılı okundu${viaModel ? ` (${viaModel}'i ${real!.model} ile)` : ""}${fromMap ? `, ${fromMap} ürün yalnızca ad + görselle` : ""}`;
       }
@@ -262,7 +271,7 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     return { source: body.name, method: "Excel/CSV sütun eşleştirme", mapping, total: products.length, items };
   });
 
-  app.post("/seller/catalog-import/publish", { ...seller, bodyLimit: 2 * 1024 * 1024 }, async (req) => {
+  app.post("/seller/catalog-import/publish", { ...seller, bodyLimit: 10 * 1024 * 1024 }, async (req) => {
     const body = z.object({ items: z.array(publishItem).min(1).max(MAX_IMPORT), publish: z.boolean().default(true) }).parse(req.body);
     return publishImport(db, req.user.orgId, req.user.userId, body.items, body.publish);
   });

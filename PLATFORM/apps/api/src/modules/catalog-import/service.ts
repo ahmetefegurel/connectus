@@ -12,7 +12,7 @@ import { fold, search, type SearchDoc } from "../catalog/search-engine";
 import { categoryQuery, keywordCategory, parsePack, parsePrice, parseTextCatalog, type RawProduct } from "./parse";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const MAX_IMPORT = 1500;
+export const MAX_IMPORT = 2500;
 
 /* ───────────── Model ile yapılandırma (Muse) ───────────── */
 
@@ -205,6 +205,8 @@ export interface ImportDraft {
   imageUrl?: string;
   images?: string[];
   sourceUrl?: string;
+  /** Kaynak sitedeki kategori yolu (gözden geçirme ekranında gruplama) */
+  siteCategory?: string;
   attributes: Record<string, string>;
   /** n=0: benzer ilan yok, kategori geneli aralığı (yalnızca öneri) */
   market: { min: number; max: number; n: number; scope?: "benzer" | "kategori" } | null;
@@ -311,7 +313,8 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
     let categoryId: string | null = null;
     let confidence = 0;
     let alternatives: { id: string; name: string }[] = [];
-    const direct = raw.category ? cats.find((c) => fold(c.name) === fold(raw.category!) || c.slug === fold(raw.category!).replace(/\s+/g, "-")) : undefined;
+    const catHint = raw.category ?? raw.siteCategory?.split(" › ").pop();
+    const direct = catHint ? cats.find((c) => fold(c.name) === fold(catHint) || c.slug === fold(catHint).replace(/\s+/g, "-")) : undefined;
     const q = categoryQuery(title) || title;
     const res = search(docs, q);
     let top = res.ids.slice(0, 8);
@@ -327,7 +330,9 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
     const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
     const total = ranked.reduce((s, [, v]) => s + v, 0);
     // Mobilya anahtar kelimesi (komodin, berjer, orta sehpa…): önce başlık, sonra kaynaktaki bölüm adı
-    const kwSlug = keywordCategory(title) ?? (raw.category ? keywordCategory(raw.category) : null);
+    // Sitenin kendi kategorisi (breadcrumb'ın son halkası: "Karyola") başlıktaki kelimelerden güvenilir: önce o
+    const siteLeaf = raw.siteCategory?.split(" › ").pop();
+    const kwSlug = (siteLeaf ? keywordCategory(siteLeaf) : null) ?? keywordCategory(title) ?? (raw.category ? keywordCategory(raw.category) : null);
     const kw = kwSlug ? cats.find((c) => c.slug === kwSlug) : undefined;
     if (direct) {
       categoryId = direct.id;
@@ -398,6 +403,7 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
       imageUrl: raw.imageUrl,
       images: raw.images?.length ? raw.images : raw.imageUrl ? [raw.imageUrl] : undefined,
       sourceUrl: raw.sourceUrl,
+      siteCategory: raw.siteCategory,
       attributes,
       market,
       duplicateOf: dupe ? { id: dupe.id, title: dupe.title } : null,

@@ -30,6 +30,7 @@ interface Draft {
   imageUrl?: string;
   images?: string[];
   sourceUrl?: string;
+  siteCategory?: string;
   attributes: Record<string, string>;
   market: { min: number; max: number; n: number; scope?: "benzer" | "kategori" } | null;
   duplicateOf: { id: string; title: string } | null;
@@ -71,6 +72,8 @@ const FIELD_LABEL: Record<string, string> = {
   packText: "Paket",
   moq: "Min. sipariş",
 };
+/** Gözden geçirme tablosunda sayfa başına ürün */
+const PAGE = 50;
 const STEPS: Record<Source, string[]> = {
   url: ["Site okunuyor", "Site haritası ve ürün sayfaları taranıyor", "Kategoriler eşleştiriliyor"],
   file: ["Dosya okunuyor", "Ürünler, ölçüler ve fotoğraflar çıkarılıyor", "Kategoriler eşleştiriliyor"],
@@ -139,6 +142,8 @@ export default function CatalogImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
+  const [group, setGroup] = useState<string | null>(null);
+  const [pageNo, setPageNo] = useState(0);
   const [autoTiers, setAutoTiers] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [done, setDone] = useState<PublishResult | null>(null);
@@ -169,6 +174,8 @@ export default function CatalogImportPage() {
     try {
       const r = await fn();
       setResult(r);
+      setGroup(null);
+      setPageNo(0);
       setRows(
         r.items.map((d) => ({
           ...d,
@@ -257,6 +264,15 @@ export default function CatalogImportPage() {
     }),
     [rows],
   );
+  // Sitedeki kategorilere göre gruplama ve sayfalama (büyük kataloglar: 1.500+ ürün)
+  const groupOf = (r: Row) => r.siteCategory?.split(" › ")[0] ?? "Kategorisi okunamayan";
+  const groups = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(groupOf(r), (m.get(groupOf(r)) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => (a[0] === "Kategorisi okunamayan" ? 1 : b[0] === "Kategorisi okunamayan" ? -1 : b[1] - a[1]));
+  }, [rows]);
+  const view = useMemo(() => (group ? rows.filter((r) => groupOf(r) === group) : rows), [rows, group]);
+  const pages = Math.ceil(view.length / PAGE);
   const room =
     membership?.usage.maxActiveProducts == null ? Infinity : Math.max(0, membership.usage.maxActiveProducts - membership.usage.activeProducts);
 
@@ -536,6 +552,21 @@ export default function CatalogImportPage() {
             </div>
           </div>
 
+          {groups.length > 1 && (
+            <div className="import-groups" aria-label="Sitedeki kategoriler">
+              <span className="eyebrow">Sitedeki kategoriler</span>
+              <div className="chips">
+                <button type="button" className={`chip${group == null ? " active" : ""}`} onClick={() => (setGroup(null), setPageNo(0))}>
+                  Tümü <span className="num">{rows.length}</span>
+                </button>
+                {groups.map(([g, n]) => (
+                  <button key={g} type="button" className={`chip${group === g ? " active" : ""}`} onClick={() => (setGroup(g), setPageNo(0))}>
+                    {g} <span className="num">{n}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="table-scroll">
             <table className="import-table">
               <thead>
@@ -543,9 +574,12 @@ export default function CatalogImportPage() {
                   <th style={{ width: 34 }}>
                     <input
                       type="checkbox"
-                      aria-label="Tümünü seç"
-                      checked={rows.every((r) => r.selected)}
-                      onChange={(e) => setRows((rs) => rs.map((r) => ({ ...r, selected: e.target.checked })))}
+                      aria-label={group ? `${group} kategorisindekilerin hepsini seç` : "Tümünü seç"}
+                      checked={view.length > 0 && view.every((r) => r.selected)}
+                      onChange={(e) => {
+                        const keys = new Set(view.map((r) => r.key));
+                        setRows((rs) => rs.map((r) => (keys.has(r.key) ? { ...r, selected: e.target.checked } : r)));
+                      }}
                     />
                   </th>
                   <th>Ürün</th>
@@ -557,7 +591,7 @@ export default function CatalogImportPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
+                {view.slice(pageNo * PAGE, pageNo * PAGE + PAGE).map((r) => {
                   const price = parseTl(r.priceText);
                   return (
                     <tr key={r.key} className={r.selected ? "" : "off"}>
@@ -587,6 +621,7 @@ export default function CatalogImportPage() {
                               aria-label="Ürün adı"
                             />
                             {dimsText(r.attributes) && <span className="import-dims num">{dimsText(r.attributes)}</span>}
+                            {r.siteCategory && <span className="subtle" style={{ fontSize: 12.5 }}>Sitede: {r.siteCategory}</span>}
                             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                               {r.sku && <span className="subtle num">#{r.sku}</span>}
                               {r.duplicateOf && (
@@ -740,6 +775,19 @@ export default function CatalogImportPage() {
               </tbody>
             </table>
           </div>
+          {pages > 1 && (
+            <div className="import-pager">
+              <button type="button" className="btn btn-sm" disabled={pageNo === 0} onClick={() => setPageNo((p) => p - 1)}>
+                ‹ Önceki
+              </button>
+              <span className="num">
+                Sayfa {pageNo + 1} / {pages} · {view.length} ürün{group ? ` (${group})` : ""}
+              </span>
+              <button type="button" className="btn btn-sm" disabled={pageNo >= pages - 1} onClick={() => setPageNo((p) => p + 1)}>
+                Sonraki ›
+              </button>
+            </div>
+          )}
 
           <div className="import-bar">
             <span className="subtle">

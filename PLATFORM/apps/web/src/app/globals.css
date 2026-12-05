@@ -704,3 +704,6 @@ td.r, th.r { text-align: right; }
 .cookie-bar .btn { background: var(--paper); color: var(--ink); border-color: var(--paper); flex-shrink: 0; }
 @media (max-width: 640px) { .cookie-bar { border-radius: 20px; flex-direction: column; align-items: stretch; } }
 @media (max-width: 1179px) { body:has(.rail) .cookie-bar { bottom: calc(84px + env(safe-area-inset-bottom)); } body:has(.rail) .legal-footer { padding-bottom: 110px; } }
+.import-groups { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px 4px; }
+.import-groups .chip .num { opacity: .65; margin-left: 4px; font-size: 12px; }
+.import-pager { display: flex; justify-content: center; align-items: center; gap: 14px; padding: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); }
