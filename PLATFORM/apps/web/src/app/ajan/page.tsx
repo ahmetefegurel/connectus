@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AiModeTabs, type AiMod } from "./modes";
-import { aiErrorText, downscaleImage, RequireBuyer } from "@/components/ui";
+import { Markdown } from "@/components/markdown";
+import { aiErrorText, downscaleImage, RequireBuyer, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCart } from "@/lib/store";
 
@@ -27,10 +28,26 @@ interface ProposalItem {
   packLabel: string;
   moqPacks: number;
 }
+interface AgentProduct {
+  id: string;
+  title: string;
+  sellerName: string;
+  manufacturerBadge: boolean;
+  minUnitPrice: number;
+  packLabel: string;
+  image: string | null;
+  unit: string;
+  moqPacks: number;
+  piecesPerPack: number;
+  colors: string[];
+  district: string | null;
+  completedOrders: number;
+  recommended: boolean;
+}
 interface AgentResult {
   reply: string;
   steps: Step[];
-  products: { id: string; title: string; sellerName: string; manufacturerBadge: boolean; minUnitPrice: number; packLabel: string }[];
+  products: AgentProduct[];
   cart: { items: ProposalItem[]; totalGross: number; rationale: string } | null;
 }
 interface Turn {
@@ -56,6 +73,42 @@ const TOOL_LABEL: Record<string, string> = {
   quote: "fiyat motoru",
   propose_cart: "sepet önerisi",
 };
+
+function ProductResult({ p }: { p: AgentProduct }) {
+  const unit = p.unit === "ADET" || p.unit === "adet" ? "adet" : p.unit.toLocaleLowerCase("tr");
+  return (
+    <Link href={`/urun/${p.id}`} className={`agent-pcard ${p.recommended ? "is-rec" : ""}`}>
+      <Thumb title={p.title} image={p.image ?? undefined} kicker={p.recommended ? "Önerilen" : "İncelendi"} />
+      <div className="agent-pcard-body">
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {p.recommended && <span className="badge badge-brand">Önerilen</span>}
+          {p.manufacturerBadge && <span className="badge badge-ok">Üretici</span>}
+        </div>
+        <div className="agent-pcard-title">{p.title}</div>
+        <div className="subtle agent-pcard-seller">
+          {p.sellerName}
+          {p.district ? ` · ${p.district}` : ""}
+          {p.completedOrders ? ` · ${p.completedOrders} sipariş` : ""}
+        </div>
+        <div className="agent-pcard-price">
+          <span className="num">{formatTL(p.minUnitPrice)}</span> <span className="subtle">/ {unit} + KDV</span>
+        </div>
+        <div className="subtle agent-pcard-pack">
+          {p.packLabel} · en az {p.moqPacks} paket ({(p.moqPacks * p.piecesPerPack).toLocaleString("tr-TR")} {unit})
+        </div>
+        {p.colors.length > 0 && (
+          <div className="agent-pcard-colors">
+            {p.colors.map((c) => (
+              <span key={c} className="chip">
+                {c}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
 
 function Agent() {
   const params = useSearchParams();
@@ -155,13 +208,11 @@ function Agent() {
                     ))}
                   </div>
                 )}
-                {t.content}
+                <Markdown text={t.content} />
                 {t.result && t.result.products.length > 0 && (
-                  <div className="row" style={{ flexWrap: "wrap", gap: 8, marginTop: 14 }}>
+                  <div className="agent-products">
                     {t.result.products.map((p) => (
-                      <Link key={p.id} href={`/urun/${p.id}`} className="badge" style={{ padding: "6px 10px", fontSize: 12.5 }}>
-                        {p.title} · <span className="num">{formatTL(p.minUnitPrice)}</span>
-                      </Link>
+                      <ProductResult key={p.id} p={p} />
                     ))}
                   </div>
                 )}

@@ -104,10 +104,28 @@ export interface CartProposalItem {
   moqPacks: number;
 }
 
+export interface AgentProduct {
+  id: string;
+  title: string;
+  sellerName: string;
+  manufacturerBadge: boolean;
+  minUnitPrice: number;
+  packLabel: string;
+  image: string | null;
+  unit: string;
+  moqPacks: number;
+  piecesPerPack: number;
+  colors: string[];
+  district: string | null;
+  completedOrders: number;
+  /** Ajanın cevabında adı geçiyor (öneri), yoksa yalnızca incelendi */
+  recommended: boolean;
+}
+
 export interface AgentResult {
   reply: string;
   steps: AgentStep[];
-  products: { id: string; title: string; sellerName: string; manufacturerBadge: boolean; minUnitPrice: number; packLabel: string }[];
+  products: AgentProduct[];
   cart: { items: CartProposalItem[]; totalGross: number; rationale: string } | null;
   toolCalls: number;
 }
@@ -273,7 +291,9 @@ Kurallar:
 - Fiyatları TL olarak, KDV durumunu belirterek yaz.
 - Katalogda uygun ürün yoksa dürüstçe söyle ve en yakın alternatifi öner.
 - Platform dışı iletişim veya ödeme önerme; ödeme güvencesi yalnızca platform içinde geçerli.
-- Kısa ve net yaz; madde işareti kullanabilirsin.`;
+- Kısa ve net yaz; madde işareti kullanabilirsin.
+- Önerdiğin ürünler cevabın altında fotoğraflı kart olarak (fiyat, paket, MOQ, renk) ayrıca gösterilir. Ürün adını katalogdaki
+  gibi aynen yaz; paket/renk/MOQ dökümünü tekrar listeleme, neden önerdiğini ve hesapladığın adet/toplamı yaz.`;
 
 export async function runSourcingAgent(
   db: DbOrTx,
@@ -401,17 +421,37 @@ export async function runSourcingAgent(
   });
 }
 
+const foldTr = (t: string) => t.toLocaleLowerCase("tr").replace(/[^a-z0-9çğıöşü]+/g, " ").trim();
+
 function finalize(reply: string, steps: AgentStep[], seen: Map<string, CatalogDoc>, cart: AgentResult["cart"], toolCalls: number): AgentResult {
+  // Önce cevapta adı geçen ürünler (cevaptaki sırayla), sonra sepetteki, sonra yalnızca incelenenler
+  const text = foldTr(reply);
+  const inCart = new Set(cart?.items.map((i) => i.productId) ?? []);
+  const docs = [...seen.values()].map((d) => {
+    const at = text.indexOf(foldTr(d.title));
+    return { d, at: at >= 0 ? at : inCart.has(d.id) ? 1e6 : Infinity };
+  });
+  const recommended = docs.filter((x) => x.at !== Infinity).sort((a, b) => a.at - b.at);
+  const rest = docs.filter((x) => x.at === Infinity);
+  const list = recommended.length ? [...recommended, ...rest].slice(0, Math.max(recommended.length, 3)).slice(0, 6) : rest.slice(0, 4);
   return {
     reply,
     steps,
-    products: [...seen.values()].slice(0, 6).map((d) => ({
+    products: list.map(({ d, at }) => ({
       id: d.id,
       title: d.title,
       sellerName: d.seller.legalName,
       manufacturerBadge: d.seller.manufacturerBadge,
       minUnitPrice: minNetUnitPrice(d),
       packLabel: packLabel(d),
+      image: d.images[0] ?? null,
+      unit: d.unit,
+      moqPacks: d.moqPacks,
+      piecesPerPack: d.piecesPerPack,
+      colors: d.variants.map((v) => v.color).slice(0, 4),
+      district: d.seller.district,
+      completedOrders: d.seller.completedOrderCount,
+      recommended: at !== Infinity,
     })),
     cart,
     toolCalls,
