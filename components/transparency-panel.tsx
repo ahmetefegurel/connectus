@@ -54,6 +54,7 @@ export function TransparencyPanel() {
   useEffect(() => {
     let stop = false;
     async function poll() {
+      if (document.hidden) return; // sekme arka plandayken sorma
       try {
         const r = await fetch(`/api/llm-calls?since=${sinceRef.current}`, { cache: "no-store" });
         if (!r.ok) return;
@@ -71,7 +72,7 @@ export function TransparencyPanel() {
       }
     }
     poll();
-    const t = setInterval(poll, open ? 2000 : 5000);
+    const t = setInterval(poll, open ? 2000 : 15000); // kapalıyken seyrek: sadece "yeni" sayacı için
     return () => {
       stop = true;
       clearInterval(t);

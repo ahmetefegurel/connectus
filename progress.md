@@ -1,6 +1,6 @@
 # ConnectUs · İlerleme
 
-_Son güncelleme: 5 Ara 15:25_
+_Son güncelleme: 5 Ara 15:35_
 
 **Ne:** Tekstil üreticilerini (İstanbul + Bursa) doğrulayıp alıcıyla eşleştiren B2B web uygulaması. Case **A3: Economy & Productivity**.
 **Demo:** Ayşe (üretici) ürünlerini yazar, sohbetle profilini doldurur, belge yükler → Kerem (alıcı) tek cümle talep yazar, Ayşe'yi uygun üreticiler arasında görür → teklif.
