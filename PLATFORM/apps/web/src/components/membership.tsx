@@ -127,7 +127,7 @@ export function PlanTable() {
             </tr>
           ))}
           <tr>
-            <td className="muted">AI Ürün Stüdyosu, AI cevap önerisi, ödeme güvencesi, e-fatura</td>
+            <td className="muted">AI Ürün Stüdyosu, AI cevap önerisi, teslim onaylı ödeme, e-fatura</td>
             {MEMBERSHIP_PLANS.map((p) => (
               <td key={p.tier} className="r">
                 Var

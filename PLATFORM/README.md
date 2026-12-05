@@ -7,7 +7,7 @@ Hackathon case: **A3 — Economy & Productivity.** Bir otel projesi için 120 sa
 - **Alıcı** talebini tek cümleyle yazar ("Otel restoranı için 200 döşemeli ahşap sandalye, E1 belgeli, 30 günde Ankara'ya"). **AI** formu doldurur, GTİP/HS kodunu seçer; **eşleştirme motoru** üreticileri ürün grubu, kapasite, minimum sipariş, belge, termin ve bölgeye göre süzer, uyum skoruyla sıralar ve elenenlerin nedenini gösterir.
 - **AI Mod** (`/ajan`): ürün bul ve sepet (tool calling ajanı), tedarikçi karşılaştırma, tedarikçi denetimi, AI pazarlık.
 - **Üretici** profilini **profil asistanıyla** sohbet ederek doldurur; sertifikasını yükler, **vision modeli** belgeyi okur, **kurallar** profille tutarlılığı kontrol eder ve **güven skoru** güncellenir. **AI Asistan** uygun talepleri, güvenini artıracak adımları ve teklif fiyat aralığını gösterir. Ürün fotoğrafından ilan, katalog aktarma ve mesaj taslağı da AI ile.
-- Ödeme lisanslı PSP üzerinden güvencede (escrow) tutulur, alıcı teslim aldığını onaylayınca satıcıya geçer.
+- Ödeme lisanslı PSP'de bekletilir (escrow), alıcı teslim aldığını onaylayınca satıcıya geçer.
 
 ## Yapı
 

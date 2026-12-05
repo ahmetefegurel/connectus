@@ -28,7 +28,7 @@ import { notFound } from "../../lib/core";
  * Tüm tutarlar kuruş. Kaynak: orders, settlements, refunds, checkouts (defterle aynı olaylar).
  */
 
-/** Güvencede bekleyen (PSP blokesinde) sayılan durumlar */
+/** Teslim onayı bekleyen (PSP blokesinde) sayılan durumlar */
 const HELD: OrderStatus[] = ["PAID_HELD", "SHIPPED", "DELIVERED", "DISPUTED"];
 const DAY = 86_400_000;
 const STALE_PRICE_DAYS = 30;

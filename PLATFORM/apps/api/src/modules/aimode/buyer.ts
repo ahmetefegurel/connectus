@@ -278,7 +278,7 @@ export async function negotiateQuote(db: DbOrTx, llm: Llm | null, buyerOrgId: st
   if (tierPrice && tierPrice < q.unitPrice) levers.push(`Kataloğunuzda bu miktar için ${formatTL(tierPrice)} kademesi var`);
   if (others.length && Math.min(...others) < q.unitPrice) levers.push(`Elimizde ${formatTL(Math.min(...others))} birim fiyatlı başka teklif var`);
   if (target && target < q.unitPrice) levers.push(`Bütçemiz birim başı ${formatTL(target)}`);
-  levers.push("Termini birkaç gün esnetebiliriz / ödeme platformda güvencede");
+  levers.push("Termini birkaç gün esnetebiliriz");
   const facts = {
     talep: `${rfq.title}, ${rfq.quantity} ${rfq.unit}`,
     teklif: `${formatTL(q.unitPrice)}/birim, ${q.leadTimeDays} gün`,
@@ -290,11 +290,11 @@ export async function negotiateQuote(db: DbOrTx, llm: Llm | null, buyerOrgId: st
     model: (m) =>
       chatJson(m, negotiateSchema, "negotiate", [
         { role: "system", content: `Alıcı adına satıcıya karşı teklif mesajı yaz. YALNIZCA verilen sayıları kullan, yeni fiyat uydurma. Kibar ve esnaf diliyle profesyonel ol.
-Telefon, IBAN, platform dışı ödeme önerme; ödemenin Al Götür güvencesinde olduğunu hatırlatabilirsin.` },
+Telefon, IBAN, platform dışı ödeme önerme; ödemenin platform üzerinden, teslim onayıyla yapılacağını söyleyebilirsin. Güvence ya da garanti vaat etme.` },
         { role: "user", content: `<satici>${seller.legalName}</satici>\n<olgular>${JSON.stringify(facts)}</olgular>` },
       ]),
     rule: () => ({
-      mesaj: `Merhaba, teklifiniz için teşekkürler. ${rfq.quantity.toLocaleString("tr-TR")} ${rfq.unit} için birim fiyatı ${formatTL(counter)} yapabilirseniz siparişi sizinle ilerletmek istiyoruz. ${levers[0] ? `${levers[0]}.` : ""} Ödeme teslimata kadar Al Götür güvencesinde kalacak; uygun görürseniz teklifinizi güncelleyebilir misiniz?`,
+      mesaj: `Merhaba, teklifiniz için teşekkürler. ${rfq.quantity.toLocaleString("tr-TR")} ${rfq.unit} için birim fiyatı ${formatTL(counter)} yapabilirseniz siparişi sizinle ilerletmek istiyoruz. ${levers[0] ? `${levers[0]}.` : ""} Ödemeyi Al Götür üzerinden yapacağız, teslim onayından sonra size aktarılır; uygun görürseniz teklifinizi güncelleyebilir misiniz?`,
       taktik: ["Önce fiyatı, sonra termini konuşun; ikisini birden istemeyin", `${formatTL(floor)} altına inmeyin: teklifin %10'undan fazla indirim gerçekçi değil`, "Numune onayı sonrası siparişi bölebileceğinizi söyleyin"],
     }),
   });

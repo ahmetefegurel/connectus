@@ -115,7 +115,7 @@ export async function karneRoutes(app: FastifyInstance) {
     const fam = family ? know.stats.family[family] : undefined;
 
     const risks: { level: string; text: string }[] = [];
-    if (live.offPlatform) risks.push({ level: "yuksek", text: "Satıcı bu sohbette platform dışına (WhatsApp/elden ödeme) yönlendirdi. Ödeme güvencesi yalnızca platform içinde geçerli." });
+    if (live.offPlatform) risks.push({ level: "yuksek", text: "Satıcı bu sohbette platform dışına (WhatsApp/elden ödeme) yönlendirdi. Platform dışı ödemeler teslim onayı ve iade sürecinin dışında kalır." });
     if (card) {
       if (card.notes.offPlatform >= 2 && card.metrics.guven.value < know.stats.avg.guven - 0.04) risks.push({ level: "orta", text: `Bu satıcı geçmiş ${card.notes.offPlatform} sohbette platform dışına yönlendirme yapmış.` });
       if (card.metrics.termin.value < know.stats.avg.termin - 0.06 && card.notes.late >= 2) risks.push({ level: "orta", text: `Gecikmeli teslim oranı %${Math.round((1 - card.metrics.termin.value) * 100)}; termini siparişe yazdırın.` });
@@ -126,7 +126,7 @@ export async function karneRoutes(app: FastifyInstance) {
     if (!live.specCare && family) next.push(`Ölçü ve teknik detayı yazılı teyit ettirin${fam && fam.returnWithoutSpec > fam.returnWithSpec ? ` (bu ailede teyitsiz siparişlerde iade %${Math.round(fam.returnWithoutSpec * 100)}, teyitlide %${Math.round(fam.returnWithSpec * 100)})` : ""}.`);
     if (sellerQuoted && !live.counter && fam && fam.avgDiscount > 0.01) next.push(`Karşı teklif deneyin: benzer pazarlıklarda ortalama %${Math.round(fam.avgDiscount * 100)} indirim yapılmış.`);
     if (card && card.metrics.yaraticilik.value >= 0.6 && card.notes.alternatives > 0) next.push("Stok/adet sorunu çıkarsa parti bölme ya da muadil isteyin; bu satıcı geçmişte çözüm üretmiş.");
-    next.push("Anlaşınca siparişi platformdan verin: ödeme teslim onayına kadar güvencede kalır.");
+    next.push("Anlaşınca siparişi platformdan verin: ödeme, teslim onayınızdan sonra satıcıya geçer.");
     return {
       available: true,
       seller: conv.sellerName,

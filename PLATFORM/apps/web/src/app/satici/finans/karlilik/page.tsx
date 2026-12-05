@@ -113,7 +113,7 @@ export default function Profitability() {
       {p && (
         <div className="kpi-grid">
           <Kpi label="Nakde dönüş süresi" value={p.kpis.cashCycleDays != null ? `${p.kpis.cashCycleDays.toLocaleString("tr-TR")} gün` : "—"} hint="Ödemeden hakedişe ortalama" />
-          <Kpi label="Bekleyen hakediş" value={tl(p.kpis.pendingPayout)} hint="Güvencede, teslim onayı bekliyor" />
+          <Kpi label="Bekleyen hakediş" value={tl(p.kpis.pendingPayout)} hint="Teslim onayı bekliyor" />
           <Kpi label="Tekrar eden alıcı" value={fmtBps(p.kpis.repeatBuyerBps)} hint="Dönemde birden çok sipariş veren" />
           <Kpi label="İtiraz / iade oranı" value={fmtBps(p.kpis.disputeRateBps)} hint="Sipariş adedine göre" />
         </div>

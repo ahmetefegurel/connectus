@@ -37,4 +37,4 @@ export function maskContactInfo(text: string): MaskResult {
 }
 
 export const LEAKAGE_WARNING =
-  "Güvenliğiniz için iletişim bilgileri gizlendi. Platform dışında yapılan ödemeler ödeme güvencesi, ticari kart taksiti ve indirimli kargo kapsamı dışında kalır.";
+  "Güvenliğiniz için iletişim bilgileri gizlendi. Platform dışında yapılan ödemeler teslim onaylı ödeme, ticari kart taksiti ve indirimli kargo kapsamı dışında kalır.";

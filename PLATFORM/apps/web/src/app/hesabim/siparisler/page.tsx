@@ -10,7 +10,7 @@ import type { OrderRow } from "../types";
 const TABS: { key: OrderStatus | "ALL"; label: string }[] = [
   { key: "ALL", label: "Tümü" },
   { key: "PENDING_PAYMENT", label: "Ödeme bekliyor" },
-  { key: "PAID_HELD", label: "Güvencede" },
+  { key: "PAID_HELD", label: "Onay bekleyen" },
   { key: "SHIPPED", label: "Kargoda" },
   { key: "DELIVERED", label: "Teslim alındı" },
   { key: "COMPLETED", label: "Tamamlandı" },

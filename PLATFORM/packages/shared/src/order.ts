@@ -46,7 +46,7 @@ export function assertTransition(from: OrderStatus, to: OrderStatus): void {
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING_PAYMENT: "Ödeme bekleniyor",
-  PAID_HELD: "Ödendi, güvencede",
+  PAID_HELD: "Ödendi, teslim onayı bekleniyor",
   SHIPPED: "Kargoda",
   DELIVERED: "Teslim edildi",
   DISPUTED: "İtiraz incelemede",

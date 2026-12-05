@@ -105,7 +105,7 @@ export async function messagingRoutes(app: FastifyInstance) {
       createdAt: msg!.createdAt,
       warning: findings.length
         ? aiReason
-          ? `Bu mesaj ödemeyi veya iletişimi platform dışına taşıyor olabilir (${aiReason}). Platform dışı ödemeler güvence kapsamında değildir.`
+          ? `Bu mesaj ödemeyi veya iletişimi platform dışına taşıyor olabilir (${aiReason}). Platform dışı ödemeler teslim onayı ve iade sürecinin dışında kalır.`
           : LEAKAGE_WARNING
         : undefined,
     });

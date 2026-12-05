@@ -59,7 +59,7 @@ export default function SellerTransactions() {
                     </td>
                     <td className="r num">{formatTL(t.goodsGross)}</td>
                     {t.type === "REFUND" ? (
-                      <td className="r subtle" colSpan={5}>Güvenceden alıcıya iade edildi, size aktarılmadı</td>
+                      <td className="r subtle" colSpan={5}>Bekleyen tutar alıcıya iade edildi, size aktarılmadı</td>
                     ) : (
                       <>
                         <td className="r num">−{formatTL(t.platformFee)}</td>

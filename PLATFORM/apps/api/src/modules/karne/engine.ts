@@ -118,7 +118,7 @@ function risksFor(intent: MatchIntent, card: SellerCard, stats: PlatformStats, f
   const v = (m: Metric) => card.metrics[m].value;
   const imp = (m: Metric) => intent.weights[m] >= 1;
   if (card.notes.offPlatform >= 2 && v("guven") < stats.avg.guven - 0.04)
-    r.push({ level: "yuksek", text: `Geçmiş ${card.notes.offPlatform} sohbette alıcıyı WhatsApp'a ya da elden/faturasız ödemeye yönlendirmiş. Ödemeyi mutlaka platformdan yapın; güvence yalnızca orada.` });
+    r.push({ level: "yuksek", text: `Geçmiş ${card.notes.offPlatform} sohbette alıcıyı WhatsApp'a ya da elden/faturasız ödemeye yönlendirmiş. Ödemeyi platformdan yapın; teslim onayı ve iade süreci yalnızca orada işler.` });
   if (v("sorunsuz") < stats.avg.sorunsuz - 0.03 && card.notes.returns >= 2)
     r.push({ level: imp("sorunsuz") ? "yuksek" : "orta", text: `${card.notes.returns} siparişte iade/itiraz açılmış (sorunsuz teslim ${pct(v("sorunsuz"))}, platform ${pct(stats.avg.sorunsuz)}). Numune isteyin, ölçüleri yazılı teyit edin.` });
   if (v("termin") < stats.avg.termin - 0.06 && card.notes.late >= 2)

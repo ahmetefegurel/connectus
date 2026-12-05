@@ -13,8 +13,8 @@ const serif = Instrument_Serif({ subsets: ["latin", "latin-ext"], weight: "400",
 const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Al Götür — Üreticiden toptana, güvenceli B2B pazar yeri",
-  description: "Mobilya ve hırdavatta üreticiden güvenceli toptan alım: İnegöl’den Masko’ya, Konya OSB’den Perşembe Pazarı’na. İhtiyacını yaz, AI uygun üreticiyi bulsun.",
+  title: "Al Götür — Üreticiden toptana B2B pazar yeri",
+  description: "Mobilya ve hırdavatta üreticiden toptan alım: İnegöl’den Masko’ya, Konya OSB’den Perşembe Pazarı’na. İhtiyacını yaz, AI uygun üreticiyi bulsun.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

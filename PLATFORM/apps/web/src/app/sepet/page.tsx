@@ -196,7 +196,7 @@ export default function CartPage() {
               <input type="radio" checked={method === "BANK_TRANSFER"} onChange={() => setMethod("BANK_TRANSFER")} />
               <span>
                 <strong>Havale / EFT</strong>
-                <div className="subtle">Size özel güvenceli havuz IBAN’ına. Ek ücret yok.</div>
+                <div className="subtle">Ödeme kuruluşunun size özel havuz IBAN’ına. Ek ücret yok.</div>
               </span>
             </label>
             <label className={`option ${method === "CARD" ? "selected" : ""}`}>

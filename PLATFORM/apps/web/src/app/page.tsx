@@ -289,11 +289,11 @@ function UserCard() {
       <div className="panel user-card">
         <span className="eyebrow">Hoş geldiniz</span>
         <h3 style={{ margin: "6px 0 4px", fontSize: 20 }}>
-          Toptan alım, <span className="serif">güvenceli</span>.
+          Toptan alım, <span className="serif">üreticiden</span>.
         </h3>
         <ul className="benefits">
           <li><Icon name="factory" size={16} /> {stats ? `${stats.verifiedSellers} doğrulanmış üretici ve toptancı` : "Doğrulanmış üretici ve toptancı"}</li>
-          <li><Icon name="shield" size={16} /> Teslim alana kadar ödeme güvencede</li>
+          <li><Icon name="shield" size={16} /> Ödeme, teslim onayınızdan sonra satıcıya geçer</li>
           <li><Icon name="spark" size={16} /> AI ajan sepetini hazırlar</li>
         </ul>
         <Link href="/giris" className="btn btn-primary btn-block">
@@ -360,7 +360,7 @@ const SERVICES: { icon: IconName; title: string; text: string; href: string }[] 
   { icon: "truck", title: "Tek adet / dropshipping", text: "Stok tutmadan sat", href: "/?dropship=1" },
   { icon: "factory", title: "Doğrulanmış üretici", text: "Saha ekibiyle kontrol", href: "/?manufacturerOnly=1" },
   { icon: "quote", title: "Teklif talebi", text: "Yaz, satıcılar yarışsın", href: "/hesabim/teklifler" },
-  { icon: "shield", title: "Ödeme güvencesi", text: "Onaylayana kadar bloke", href: "#guvence" },
+  { icon: "shield", title: "Teslim onaylı ödeme", text: "Onayınızdan sonra satıcıya geçer", href: "#odeme" },
 ];
 
 function ServiceStrip() {
@@ -391,7 +391,7 @@ const EXAMPLES = [
 function AgentBanner() {
   const router = useRouter();
   return (
-    <section className="copper agent-banner" id="guvence">
+    <section className="copper agent-banner" id="odeme">
       <div>
         <div className="eyebrow">AI tedarik ajanı</div>
         <h2>

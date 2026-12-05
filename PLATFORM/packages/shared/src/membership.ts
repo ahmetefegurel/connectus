@@ -43,7 +43,7 @@ export const MEMBERSHIP_PLANS: MembershipPlan[] = [
       "25 ürüne kadar yayın",
       "Ayda 10 teklif talebine teklif",
       "AI Ürün Stüdyosu ve AI cevap önerisi",
-      "Ödeme güvencesi ve e-fatura entegrasyonu",
+      "Teslim onaylı ödeme ve e-fatura entegrasyonu",
       "%3 hizmet bedeli (KDV hariç tutardan)",
     ],
   },

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AiModeTabs, type AiMod } from "./modes";
+import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { aiErrorText, downscaleImage, RequireBuyer, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -13,6 +14,7 @@ import { useCart } from "@/lib/store";
 interface Step {
   tool: string;
   summary: string;
+  found?: number;
 }
 interface ProposalItem {
   productId: string;
@@ -67,12 +69,42 @@ const TEMPLATES = [
   "Ofis kurulumu: 20 ergonomik ofis koltuğu ve 10 çalışma masası",
 ];
 
-const TOOL_LABEL: Record<string, string> = {
-  search_products: "katalog arama",
-  get_product: "ürün detayı",
-  quote: "fiyat motoru",
-  propose_cart: "sepet önerisi",
-};
+/** Ajanın ne yaptığını teknik araç adları yerine sade dille: üstte kısa özet, ayrıntı açılır kutuda */
+function WorkSummary({ steps }: { steps: Step[] }) {
+  const searched = steps.filter((s) => s.tool === "search_products");
+  const found = searched.reduce((n, s) => n + (s.found ?? 0), 0);
+  const viewed = new Set(steps.filter((s) => s.tool === "get_product").map((s) => s.summary)).size;
+  const priced = steps.some((s) => s.tool === "quote" || s.tool === "propose_cart");
+  const cart = steps.some((s) => s.tool === "propose_cart" && s.summary.startsWith("Sepeti hazırladım"));
+  const chips = [
+    found > 0 && `${found} ürün tarandı`,
+    viewed > 0 && `${viewed} ürün yakından incelendi`,
+    priced && "Fiyat hesaplandı",
+    cart && "Sepet hazırlandı",
+  ].filter(Boolean) as string[];
+  // Aynı cümleyi iki kez göstermeyelim
+  const detail = steps.map((s) => s.summary).filter((x, i, a) => a.indexOf(x) === i);
+  return (
+    <div className="agent-work">
+      <div className="agent-work-chips">
+        {chips.map((c) => (
+          <span key={c} className="agent-work-chip">
+            <Icon name="check" size={13} />
+            {c}
+          </span>
+        ))}
+      </div>
+      <details className="agent-work-detail">
+        <summary>Nasıl buldum?</summary>
+        <ol>
+          {detail.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ol>
+      </details>
+    </div>
+  );
+}
 
 function ProductResult({ p }: { p: AgentProduct }) {
   const unit = p.unit === "ADET" || p.unit === "adet" ? "adet" : p.unit.toLocaleLowerCase("tr");
@@ -199,19 +231,7 @@ function Agent() {
               </div>
             ) : (
               <div key={idx} className="agent-msg ai">
-                {t.result && t.result.steps.length > 0 && (
-                  <div className="trace">
-                    <div className="eyebrow" style={{ marginBottom: 6 }}>
-                      {t.result.steps.length} araç çağrısı
-                    </div>
-                    {t.result.steps.map((s, i) => (
-                      <div key={i} className="trace-step">
-                        <span className="tool">{TOOL_LABEL[s.tool] ?? s.tool}</span>
-                        <span>{s.summary}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                {t.result && t.result.steps.length > 0 && <WorkSummary steps={t.result.steps} />}
                 <Markdown text={t.content} />
                 {t.result && t.result.products.length > 0 && (
                   <div className="agent-products">
@@ -322,7 +342,7 @@ function Agent() {
                   {proposal.items.length} kalemi sepete ekle
                 </button>
               )}
-              <span className="subtle">Taksit ve havale seçenekleri sepette. Ödeme teslim onayına kadar güvencede tutulur.</span>
+              <span className="subtle">Taksit ve havale seçenekleri sepette. Ödeme, teslim onayınızdan sonra satıcıya aktarılır.</span>
             </div>
           </>
         )}

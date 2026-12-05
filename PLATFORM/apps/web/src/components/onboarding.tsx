@@ -19,13 +19,13 @@ const STEPS: Record<"buyer" | "seller", { icon: IconName; title: string; text: s
   buyer: [
     { icon: "search", title: "Ara ya da ajana yaz", text: "Üstteki arama ile ürün, kategori, şehir veya satıcı ara. Ya da “120 ahşap sandalye, İnegöl’den” gibi yaz; Tedarik Ajanı uygun ürünleri bulup sepeti hazırlasın. Fotoğrafla da arayabilirsin." },
     { icon: "box", title: "Kademe fiyatı ve minimumu gör", text: "Her ürünün toptan kademeleri, paket içeriği (koli, kutu, palet) ve minimum siparişi açık. Miktarı seç, toplam fiyat KDV dahil anında hesaplanır." },
-    { icon: "shield", title: "Güvenceli öde", text: "Kartla (12 taksit) ya da havaleyle öde. Para lisanslı ödeme kuruluşunda bekler; sen “Teslim aldım” deyene kadar satıcıya geçmez. Sorun varsa açılış videosuyla itiraz edersin." },
+    { icon: "shield", title: "Platformdan öde", text: "Kartla (12 taksit) ya da havaleyle öde. Para lisanslı ödeme kuruluşunda bekler; sen “Teslim aldım” deyene kadar satıcıya geçmez. Sorun varsa açılış videosuyla itiraz edersin." },
     { icon: "quote", title: "Aradığını bulamazsan teklif iste", text: "Teklif talebi aç: miktar, hedef fiyat ve termini yaz. Satıcılar teklif versin, fiyat ve süreye göre karşılaştırıp en uygununu seç." },
   ],
   seller: [
     { icon: "camera", title: "Fotoğraftan ürün ekle", text: "Ürün Stüdyosu’nda fotoğrafı yükle; AI başlığı, kategoriyi, özellikleri ve paket yapısını doldurur. Benzer ilanlardan fiyat önerisi alırsın. Kontrol et, yayınla." },
     { icon: "quote", title: "Alıcı taleplerine teklif ver", text: "Alıcıların açık teklif taleplerini sektörüne göre gör, birim fiyat ve termin yazıp teklif ver. Kabul edilirse sipariş ve mesajlaşma başlar." },
-    { icon: "truck", title: "Siparişi hazırla ve kargola", text: "Ödeme güvenceye alınınca e-faturayı gir, kargoya ver. Takip numarası alıcıya otomatik gider. Mesajlara AI cevap önerisiyle hızlı yanıt ver." },
+    { icon: "truck", title: "Siparişi hazırla ve kargola", text: "Ödeme alınınca e-faturayı gir, kargoya ver. Takip numarası alıcıya otomatik gider. Mesajlara AI cevap önerisiyle hızlı yanıt ver." },
     { icon: "wallet", title: "Hakedişini takip et", text: "Alıcı onaylayınca (ya da süre dolunca) para hesabına geçer. Bakiye, kesintiler ve işlem geçmişi Satıcı Merkezi › Finans’ta. Puanın ve yanıt hızın mağaza sayfanda görünür." },
   ],
 };
@@ -96,7 +96,7 @@ export function Onboarding() {
                 Al Götür’de ne <span className="serif">yapmak</span> istiyorsun?
               </h2>
               <p className="muted" style={{ margin: 0 }}>
-                Üretici ve toptancılardan güvenceli toptan alım yeri. Seçimine göre adımları gösterelim.
+                Üretici ve toptancılardan toptan alım yeri. Seçimine göre adımları gösterelim.
               </p>
             </div>
             <div className="ob-roles">

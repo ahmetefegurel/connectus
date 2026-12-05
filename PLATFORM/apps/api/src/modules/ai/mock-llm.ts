@@ -171,8 +171,8 @@ function replySuggestion(messages: ChatMessage[]) {
   const stock = typeof sys === "string" ? [...sys.matchAll(/"([^"]+: \d+ paket)"/g)].map((m) => m[1]!) : [];
   const facts = [...tiers.slice(0, 2), ...stock.slice(0, 2)];
   const reply = tiers.length
-    ? `Merhaba, ilginiz için teşekkürler. Fiyatlarımız: ${tiers.slice(0, 2).join(", ")}. ${stock.length ? `Stokta ${stock.slice(0, 2).join(", ")} var. ` : ""}Siparişinizi platform üzerinden verirseniz ödemeniz teslim alana kadar güvencede kalır.`
-    : "Merhaba, ilginiz için teşekkürler. Ürün sayfasındaki kademeli fiyatlar günceldir; siparişinizi platform üzerinden verirseniz ödemeniz teslim alana kadar güvencede kalır.";
+    ? `Merhaba, ilginiz için teşekkürler. Fiyatlarımız: ${tiers.slice(0, 2).join(", ")}. ${stock.length ? `Stokta ${stock.slice(0, 2).join(", ")} var. ` : ""}Siparişinizi platform üzerinden verirseniz ödemeniz teslim onayınızdan sonra satıcıya aktarılır.`
+    : "Merhaba, ilginiz için teşekkürler. Ürün sayfasındaki kademeli fiyatlar günceldir; siparişinizi platform üzerinden verirseniz ödemeniz teslim onayınızdan sonra satıcıya aktarılır.";
   return { reply, intent: /fiyat|seri|koli|indirim|alırsam/i.test(lastUserText(messages)) ? "BULK_DISCOUNT" : "OTHER", facts_used: facts };
 }
 

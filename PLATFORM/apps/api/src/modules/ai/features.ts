@@ -87,6 +87,8 @@ export interface AgentStep {
   tool: string;
   args: Record<string, unknown>;
   summary: string;
+  /** Arama adımında bulunan ürün sayısı (ekrandaki özet için) */
+  found?: number;
 }
 
 export interface CartProposalItem {
@@ -303,8 +305,16 @@ eşleştirip satın almaya hazır bir sepet önermek. Paketler koli, kutu, palet
 3. Miktarı pakete çevir: paket = ceil(istenen miktar / paketteki birim), her seçenek için en az MOQ. Birden fazla
    renk/çeşit istendiyse miktarı seçeneklere böl. Kademe eşiğine çok yakınsan bir üst kademeyi değerlendir ve söyle.
 4. quote ile kesin fiyatı al. Hata dönerse düzelt ve tekrar quote et.
-5. propose_cart ile sepeti öner, sonra 3-5 cümlelik Türkçe özet yaz: hangi satıcı, neden (üretici rozeti, fiyat,
-   stok), toplam adet ve KDV dahil toplam, varsa kademe tasarrufu.
+5. propose_cart ile sepeti öner, sonra cevabı aşağıdaki biçimde yaz.
+
+Cevap biçimi (işini bilen, samimi bir satış temsilcisi gibi; bilgisayar çıktısı gibi değil):
+- Ürün, fiyat, paket, renk ve satıcı cevabın altındaki fotoğraflı kartta zaten görünüyor. Bunları tekrar sıralama.
+- İlk satır: önerdiğin ürünün adı kalın (**...**), ardından tek cümleyle neden bu ürün.
+- İkinci kısa paragraf: kaç paket = kaç adet aldığını ve KDV dahil toplamı söyle; kademe indirimi varsa tek cümle.
+- Varsa tek cümlelik alternatif (ürün adı ve farkı).
+- Bilgi eksikse en sonda tek bir soru sor.
+- "Malzeme:", "Stok:", "Paket:", "MOQ:" gibi madde madde teknik döküm YAZMA. Stok adedi yazma. MOQ, SKU gibi kısaltma
+  kullanma; "en az 1 koli" de. Toplam 60-110 kelimeyi geçmesin.
 
 Kurallar:
 - Fiyat, stok, satıcı bilgisi UYDURMA. Yalnızca araç sonuçlarındaki verileri kullan.
@@ -316,8 +326,7 @@ Kurallar:
   yalnızca seller_track_record alanındaki göreli ifadeyi kullan (alan yoksa satıcının geçmişi hakkında hiçbir şey söyleme), ör. "platformda diğer satıcıların çoğundan daha fazla sorunsuz
   işlem geçmişi olduğu için öneriliyor". "Üretici doğrulanmış" bilgisini (manufacturer_verified) söyleyebilirsin.
 - Kısa ve net yaz; madde işareti kullanabilirsin.
-- Önerdiğin ürünler cevabın altında fotoğraflı kart olarak (fiyat, paket, MOQ, renk) ayrıca gösterilir. Ürün adını katalogdaki
-  gibi aynen yaz; paket/renk/MOQ dökümünü tekrar listeleme, neden önerdiğini ve hesapladığın adet/toplamı yaz.`;
+- Ürün adını katalogdaki gibi aynen yaz (kart bu adla eşleşir).`;
 
 export async function runSourcingAgent(
   db: DbOrTx,
@@ -376,7 +385,7 @@ export async function runSourcingAgent(
             });
             hits.forEach((h) => seen.set(h.doc.id, h.doc));
             result = hits.map((h) => brief(h.doc, catalog, h.score));
-            summary = `“${args.query}” için ${hits.length} ürün bulundu`;
+            summary = `“${args.query}” diye aradım, ${hits.length} ürün çıktı`;
             break;
           }
           case "get_product": {
@@ -392,7 +401,7 @@ export async function runSourcingAgent(
                   colors: d.variants.map((v) => ({ color: v.color, stock_packs: v.stockPacks })),
                 }
               : { error: "Ürün bulunamadı" };
-            summary = d ? `${d.title} detayları incelendi` : "Ürün bulunamadı";
+            summary = d ? `${d.title} ürününün fiyat kademelerine ve stoğuna baktım` : "Bir ürünü açamadım";
             break;
           }
           case "quote":
@@ -415,25 +424,25 @@ export async function runSourcingAgent(
             };
             if (call.function.name === "propose_cart" && q.lines.length > 0 && q.errors.length === 0) {
               cart = { items: q.lines.map(({ ok: _ok, ...l }) => l), totalGross, rationale: String(args.rationale ?? "") };
-              summary = `Sepet önerildi: ${q.lines.length} kalem, ${formatTL(totalGross)}`;
+              summary = `Sepeti hazırladım: ${q.lines.length} ürün, KDV dahil ${formatTL(totalGross)}`;
             } else {
               summary = q.errors.length
-                ? `Fiyat kontrolü: ${q.errors.length} kalemde düzeltme gerekiyor`
-                : `Fiyat alındı: ${formatTL(totalGross)} (KDV dahil)`;
+                ? `Fiyatı kontrol ettim, ${q.errors.length} üründe paket sayısını düzelttim`
+                : `Seçenekleri fiyatlandırdım (kademe ve KDV dahil)`;
             }
             break;
           }
           default:
             result = { error: "Bilinmeyen araç" };
-            summary = `Bilinmeyen araç: ${call.function.name}`;
+            summary = "Bir adımı atladım";
         }
-        steps.push({ tool: call.function.name, args, summary });
+        steps.push({ tool: call.function.name, args, summary, ...(call.function.name === "search_products" && Array.isArray(result) ? { found: result.length } : {}) });
         history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
       }
     }
     // Adım sınırı doldu: araçsız son bir çağrıyla eldeki bulgulardan cevabı yazdır (yoksa kullanıcı boş cevap görür)
     if (toolCalls > 0) {
-      history.push({ role: "user", content: "Araç kullanmayı bırak. Şimdiye kadar bulduklarınla son önerini kısa ve net yaz: ürün, adet, fiyat (KDV dahil toplam) ve neden." });
+      history.push({ role: "user", content: "Araç kullanmayı bırak. Şimdiye kadar bulduklarınla son önerini yukarıdaki cevap biçimiyle yaz: kalın ürün adı, neden, kaç paket = kaç adet ve KDV dahil toplam." });
       try {
         const last = await llm.chat({ messages: history, temperature: 0.2 });
         if (last.content?.trim()) return finalize(last.content, steps, seen, cart, toolCalls, catalog);
@@ -516,7 +525,7 @@ export async function suggestReply(db: DbOrTx, llm: Llm, orgId: string, conversa
 Son mesaja ${asSeller ? "satıcı adına" : "alıcı adına"} gönderilmeye hazır bir cevap taslağı yaz.
 - Yalnızca aşağıdaki katalog verisindeki fiyat/stok/kademe bilgilerini kullan; bilmediğin şeyi söz verme.
 - Toplu alım sorularında kademe fiyatlarını kullanarak somut öneri yap (ör. "25 koli ve üzeri adet ₺1.690").
-- Telefon, IBAN, WhatsApp, e-posta paylaşma veya platform dışı ödeme önerme; ödeme güvencesini hatırlat.
+- Telefon, IBAN, WhatsApp, e-posta paylaşma veya platform dışı ödeme önerme; siparişin platformdan verilmesini öner, güvence ya da garanti vaat etme.
 - Esnaf samimiyetinde ama profesyonel yaz, en fazla 4 cümle.
 
 Katalog verisi:

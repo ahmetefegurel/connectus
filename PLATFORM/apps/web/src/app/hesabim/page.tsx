@@ -22,7 +22,7 @@ export default function BuyerOverview() {
       <DashBoard meta="Alımların, ödemelerin ve siparişlerin">
         <div className="kpi-grid">
           <Kpi icon="wallet" label="Toplam alım" value={s ? formatTL(s.totalSpent) : "…"} hint={s ? `${s.paymentCount} ödeme, iadeler düşülmüş` : undefined} />
-          <Kpi icon="shield" label="Güvencede bekleyen" value={s ? formatTL(s.inEscrow) : "…"} hint="Onayınıza kadar satıcıya geçmez" accent />
+          <Kpi icon="shield" label="Teslim onayı bekleyen" value={s ? formatTL(s.inEscrow) : "…"} hint="Onayınıza kadar satıcıya geçmez" accent />
           <Kpi icon="swap" label="İade edilen" value={s ? formatTL(s.refunded) : "…"} hint="Kartınıza / hesabınıza dönen" />
           <Kpi icon="truck" label="Aktif sipariş" value={s ? <span className="num">{s.activeOrders}</span> : "…"} hint="Ödendi, kargoda veya teslim edildi" />
         </div>

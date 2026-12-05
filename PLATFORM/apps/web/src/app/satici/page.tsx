@@ -91,7 +91,7 @@ export default function SellerOverview() {
         <div className="kpi-grid">
           <Kpi icon="wallet" label="Ciro" value={s ? formatTL(s.last30Days.gross) : "…"} trend={s ? trendPct(s.last30Days.gross, s.previous30Days.gross) : null} hint={s ? (s.previous30Days.gross ? "önceki 30 güne göre" : "Önceki dönemde satış yok") : undefined} />
           <Kpi icon="box" label="Sipariş" value={s ? <span className="num">{s.last30Days.orders}</span> : "…"} hint={s ? `Ortalama sepet ${formatTL(s.last30Days.avgOrderValue)}` : undefined} />
-          <Kpi icon="shield" label="Güvencede bekleyen" value={f ? formatTL(f.pendingInEscrow) : "…"} hint={f ? `${f.pendingOrderCount} sipariş, onayla aktarılır` : undefined} accent />
+          <Kpi icon="shield" label="Teslim onayı bekleyen" value={f ? formatTL(f.pendingInEscrow) : "…"} hint={f ? `${f.pendingOrderCount} sipariş, onayla aktarılır` : undefined} accent />
           <Kpi icon="store" label="Aktif ürün" value={s ? <span className="num">{s.products.active}</span> : "…"} hint={s ? `${s.products.total} üründen` : undefined} />
         </div>
       </DashBoard>
@@ -112,7 +112,7 @@ export default function SellerOverview() {
           {s && (
             <>
               <ActionGroup title="Fatura bekleyen" hint="Fatura olmadan kargo ve hakediş yapılamaz" rows={s.actions.orders.invoiceNeeded} cta="Fatura gir" />
-              <ActionGroup title="Kargolanacak" hint="Ödemesi güvencede" rows={s.actions.orders.shipNeeded} cta="Kargoya ver" />
+              <ActionGroup title="Kargolanacak" hint="Ödemesi alındı" rows={s.actions.orders.shipNeeded} cta="Kargoya ver" />
               <ActionGroup title="İhtilaflı" hint="Platform inceliyor" rows={s.actions.orders.disputes} cta="Detayı gör" />
             </>
           )}

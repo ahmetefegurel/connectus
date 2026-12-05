@@ -17,7 +17,7 @@ export default function PlansPage() {
           Ücretsiz başla, büyüdükçe <span className="serif">daha az</span> komisyon öde.
         </h1>
         <p className="muted">
-          Her pakette ödeme güvencesi, e-fatura, AI Ürün Stüdyosu ve alıcı talepleri var. Paket yükseldikçe hizmet bedeli düşer, aramada öne
+          Her pakette teslim onaylı ödeme, e-fatura, AI Ürün Stüdyosu ve alıcı talepleri var. Paket yükseldikçe hizmet bedeli düşer, aramada öne
           çıkarsın ve limitler kalkar.
         </p>
         <PeriodToggle period={period} setPeriod={setPeriod} />

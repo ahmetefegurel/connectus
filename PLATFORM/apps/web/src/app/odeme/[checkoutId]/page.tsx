@@ -34,7 +34,7 @@ function Payment() {
       <div className="card" style={{ maxWidth: 560, margin: "40px auto", textAlign: "center" }}>
         <h1>Ödemeniz alındı ✓</h1>
         <p className="muted">
-          Tutar güvenceli hesapta bloke edildi. Satıcı faturayı kesip kargoya verdiğinde bilgilendirileceksiniz.
+          Tutar ödeme kuruluşunda bekletiliyor. Satıcı faturayı kesip kargoya verdiğinde bilgilendirileceksiniz.
         </p>
         <Link href="/siparisler" className="btn btn-primary" style={{ marginTop: 12 }}>
           Siparişlerime git
@@ -53,7 +53,7 @@ function Payment() {
           <h1>Havale / EFT ile ödeme</h1>
           <p>Aşağıdaki IBAN’a tam tutarı gönderin. Açıklamaya bir şey yazmanız gerekmez, IBAN size özeldir.</p>
           <div className="card" style={{ background: "var(--paper-2)", boxShadow: "none" }}>
-            <div className="subtle">Alıcı: Ödeme kuruluşu güvenceli havuz hesabı</div>
+            <div className="subtle">Alıcı: Ödeme kuruluşu havuz hesabı</div>
             <div className="num" style={{ fontSize: 20, fontWeight: 700, margin: "6px 0" }}>{iban}</div>
             <div>
               Tutar: <strong className="num">{formatTL(total)}</strong>

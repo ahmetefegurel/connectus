@@ -200,7 +200,7 @@ export default function ProductPage() {
               <span className="badge badge-brand">Numune: {p.samplePrice ? formatTL(p.samplePrice) : "ücretsiz"}</span>
             )}
             {p.dropshipAvailable && <span className="badge">Tek {u} / dropshipping uygun</span>}
-            <span className="badge badge-ok">Ödeme güvencesi</span>
+            <span className="badge badge-ok">Teslim onaylı ödeme</span>
           </div>
         </div>
 
@@ -352,7 +352,7 @@ export default function ProductPage() {
         </div>
 
         <div className="alert alert-info">
-          <strong>Ödeme güvencesi:</strong> Ödemeniz lisanslı ödeme kuruluşunda bloke tutulur ve ürünleri teslim alıp onaylayana kadar
+          <strong>Teslim onaylı ödeme:</strong> Ödemeniz lisanslı ödeme kuruluşunda bekletilir ve ürünleri teslim alıp onaylayana kadar
           satıcıya aktarılmaz. Eksik, yanlış veya ayıplı üründe açılış videosuyla itiraz edebilirsiniz.
         </div>
       </div>

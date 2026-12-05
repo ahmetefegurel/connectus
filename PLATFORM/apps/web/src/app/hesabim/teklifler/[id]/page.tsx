@@ -36,7 +36,7 @@ function NextSteps({ quote }: { quote: Quote }) {
       </p>
       <ol className="subtle" style={{ margin: 0, paddingLeft: 18 }}>
         <li>Satıcıyla platform üzerinden detayları (renk, baskı, paketleme) netleştirin.</li>
-        <li>{quote.product ? "Ürün sayfasından siparişinizi ödeme güvenceli olarak verin." : "Satıcıdan ürünü kataloğa eklemesini isteyin; siparişi ödeme güvenceli verin."}</li>
+        <li>{quote.product ? "Ürün sayfasından siparişinizi platform üzerinden verin." : "Satıcıdan ürünü kataloğa eklemesini isteyin; siparişi platform üzerinden verin."}</li>
       </ol>
       <div className="row" style={{ flexWrap: "wrap" }}>
         <button className="btn btn-primary" onClick={message} disabled={busy}>{busy ? "Açılıyor…" : "Satıcıya mesaj yaz"}</button>
