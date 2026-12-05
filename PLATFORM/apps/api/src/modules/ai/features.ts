@@ -117,7 +117,7 @@ export interface AgentProduct {
   piecesPerPack: number;
   colors: string[];
   district: string | null;
-  completedOrders: number;
+  trust: TrustLevel;
   /** Ajanın cevabında adı geçiyor (öneri), yoksa yalnızca incelendi */
   recommended: boolean;
 }
@@ -209,14 +209,34 @@ const TOOLS: ToolDef[] = [
 ];
 
 
-function brief(d: CatalogDoc, score?: number) {
+/**
+ * Satıcının işlem geçmişi, diğer satıcılara göre göreli seviye olarak: sayı verilmez (diğer satıcılara karşı haksız
+ * karşılaştırma ve "güvence" algısı yaratmasın). Üst üçte bir → "guclu", alt üçte bir ya da 10'dan az → "yeni".
+ */
+export type TrustLevel = "guclu" | "orta" | "yeni";
+const trustCache = new WeakMap<CatalogDoc[], number[]>();
+export function trustLevel(d: CatalogDoc, catalog: CatalogDoc[]): TrustLevel {
+  let counts = trustCache.get(catalog);
+  if (!counts) {
+    const bySeller = new Map(catalog.map((c) => [c.seller.id, c.seller.completedOrderCount]));
+    trustCache.set(catalog, (counts = [...bySeller.values()].sort((a, b) => a - b)));
+  }
+  const n = d.seller.completedOrderCount;
+  if (n < 10 || !counts.length) return "yeni";
+  const below = counts.filter((c) => c < n).length / counts.length;
+  return below >= 2 / 3 ? "guclu" : below >= 1 / 3 ? "orta" : "yeni";
+}
+/** Yalnızca öne çıkan satıcı için olumlu, göreli bir not; diğerleri hakkında modele hiçbir şey söylenmez (olumsuz ifade üretmesin) */
+const TRUST_TEXT = "platformda diğer satıcıların çoğundan daha fazla sorunsuz işlem geçmişi var";
+
+function brief(d: CatalogDoc, catalog: CatalogDoc[], score?: number) {
   return {
     product_id: d.id,
     title: d.title,
     category: d.categoryName,
     seller: d.seller.legalName,
     manufacturer_verified: d.seller.manufacturerBadge,
-    seller_completed_orders: d.seller.completedOrderCount,
+    ...(trustLevel(d, catalog) === "guclu" ? { seller_track_record: TRUST_TEXT } : {}),
     pack: packLabel(d),
     moq_packs: d.moqPacks,
     from_unit_price_tl_excl_vat: tl(minNetUnitPrice(d)),
@@ -290,7 +310,11 @@ Kurallar:
 - Fiyat, stok, satıcı bilgisi UYDURMA. Yalnızca araç sonuçlarındaki verileri kullan.
 - Fiyatları TL olarak, KDV durumunu belirterek yaz.
 - Katalogda uygun ürün yoksa dürüstçe söyle ve en yakın alternatifi öner.
-- Platform dışı iletişim veya ödeme önerme; ödeme güvencesi yalnızca platform içinde geçerli.
+- Platform dışı iletişim veya ödeme önerme.
+- "Platform güvencesi", "garanti", "güvenceyle satılıyor" gibi vaatlerde BULUNMA; platform ürün ya da satıcı için güvence vermez.
+- Satıcının sipariş/işlem sayısını, puanını veya başka satıcılarla sayısal karşılaştırmasını YAZMA. Güven gerekçesi gerekiyorsa
+  yalnızca seller_track_record alanındaki göreli ifadeyi kullan (alan yoksa satıcının geçmişi hakkında hiçbir şey söyleme), ör. "platformda diğer satıcıların çoğundan daha fazla sorunsuz
+  işlem geçmişi olduğu için öneriliyor". "Üretici doğrulanmış" bilgisini (manufacturer_verified) söyleyebilirsin.
 - Kısa ve net yaz; madde işareti kullanabilirsin.
 - Önerdiğin ürünler cevabın altında fotoğraflı kart olarak (fiyat, paket, MOQ, renk) ayrıca gösterilir. Ürün adını katalogdaki
   gibi aynen yaz; paket/renk/MOQ dökümünü tekrar listeleme, neden önerdiğini ve hesapladığın adet/toplamı yaz.`;
@@ -333,7 +357,7 @@ export async function runSourcingAgent(
         temperature: 0.2,
       });
       if (res.toolCalls.length === 0) {
-        return finalize(res.content ?? "", steps, seen, cart, toolCalls);
+        return finalize(res.content ?? "", steps, seen, cart, toolCalls, catalog);
       }
       history.push({ role: "assistant", content: res.content, tool_calls: res.toolCalls });
       for (const call of res.toolCalls) {
@@ -351,7 +375,7 @@ export async function runSourcingAgent(
               limit: Math.min(Number(args.limit ?? 6), 10),
             });
             hits.forEach((h) => seen.set(h.doc.id, h.doc));
-            result = hits.map((h) => brief(h.doc, h.score));
+            result = hits.map((h) => brief(h.doc, catalog, h.score));
             summary = `“${args.query}” için ${hits.length} ürün bulundu`;
             break;
           }
@@ -360,7 +384,7 @@ export async function runSourcingAgent(
             if (d) seen.set(d.id, d);
             result = d
               ? {
-                  ...brief(d),
+                  ...brief(d, catalog),
                   description: d.description,
                   attributes: d.attributes,
                   tiers: d.tiers.map((t) => ({ from_packs: t.minPacks, unit_price_tl: tl(t.unitPrice), vat_included: d.vatIncluded })),
@@ -412,24 +436,28 @@ export async function runSourcingAgent(
       history.push({ role: "user", content: "Araç kullanmayı bırak. Şimdiye kadar bulduklarınla son önerini kısa ve net yaz: ürün, adet, fiyat (KDV dahil toplam) ve neden." });
       try {
         const last = await llm.chat({ messages: history, temperature: 0.2 });
-        if (last.content?.trim()) return finalize(last.content, steps, seen, cart, toolCalls);
+        if (last.content?.trim()) return finalize(last.content, steps, seen, cart, toolCalls, catalog);
       } catch {
         /* aşağıdaki sabit metne düş */
       }
     }
-    return finalize("Araştırmayı tamamladım; önerimi aşağıda görebilirsiniz.", steps, seen, cart, toolCalls);
+    return finalize("Araştırmayı tamamladım; önerimi aşağıda görebilirsiniz.", steps, seen, cart, toolCalls, catalog);
   });
 }
 
 const foldTr = (t: string) => t.toLocaleLowerCase("tr").replace(/[^a-z0-9çğıöşü]+/g, " ").trim();
 
-function finalize(reply: string, steps: AgentStep[], seen: Map<string, CatalogDoc>, cart: AgentResult["cart"], toolCalls: number): AgentResult {
+function finalize(reply: string, steps: AgentStep[], seen: Map<string, CatalogDoc>, cart: AgentResult["cart"], toolCalls: number, catalog: CatalogDoc[]): AgentResult {
   // Önce cevapta adı geçen ürünler (cevaptaki sırayla), sonra sepetteki, sonra yalnızca incelenenler
   const text = foldTr(reply);
   const inCart = new Set(cart?.items.map((i) => i.productId) ?? []);
-  const docs = [...seen.values()].map((d) => {
-    const at = text.indexOf(foldTr(d.title));
-    return { d, at: at >= 0 ? at : inCart.has(d.id) ? 1e6 : Infinity };
+  const all = [...seen.values()];
+  const docs = all.map((d) => {
+    let at = text.indexOf(foldTr(d.title));
+    // Aynı adlı ürün birden çok satıcıda varsa satıcı adı da cevapta geçmeli
+    const twins = all.filter((o) => o.title === d.title).length > 1;
+    if (at >= 0 && twins && !text.includes(foldTr(d.seller.legalName).split(" ").slice(0, 2).join(" "))) at = -1;
+    return { d, at: inCart.has(d.id) && at < 0 ? 1e6 : at >= 0 ? at : Infinity };
   });
   const recommended = docs.filter((x) => x.at !== Infinity).sort((a, b) => a.at - b.at);
   const rest = docs.filter((x) => x.at === Infinity);
@@ -450,7 +478,7 @@ function finalize(reply: string, steps: AgentStep[], seen: Map<string, CatalogDo
       piecesPerPack: d.piecesPerPack,
       colors: d.variants.map((v) => v.color).slice(0, 4),
       district: d.seller.district,
-      completedOrders: d.seller.completedOrderCount,
+      trust: trustLevel(d, catalog),
       recommended: at !== Infinity,
     })),
     cart,

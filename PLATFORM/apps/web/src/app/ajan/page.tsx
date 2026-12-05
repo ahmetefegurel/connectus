@@ -41,7 +41,7 @@ interface AgentProduct {
   piecesPerPack: number;
   colors: string[];
   district: string | null;
-  completedOrders: number;
+  trust: "guclu" | "orta" | "yeni";
   recommended: boolean;
 }
 interface AgentResult {
@@ -83,12 +83,16 @@ function ProductResult({ p }: { p: AgentProduct }) {
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           {p.recommended && <span className="badge badge-brand">Önerilen</span>}
           {p.manufacturerBadge && <span className="badge badge-ok">Üretici</span>}
+          {p.trust === "guclu" && (
+            <span className="badge badge-info" title="Platformda diğer satıcıların çoğundan daha fazla sorunsuz işlem geçmişi var">
+              Güçlü işlem geçmişi
+            </span>
+          )}
         </div>
         <div className="agent-pcard-title">{p.title}</div>
         <div className="subtle agent-pcard-seller">
           {p.sellerName}
           {p.district ? ` · ${p.district}` : ""}
-          {p.completedOrders ? ` · ${p.completedOrders} sipariş` : ""}
         </div>
         <div className="agent-pcard-price">
           <span className="num">{formatTL(p.minUnitPrice)}</span> <span className="subtle">/ {unit} + KDV</span>
