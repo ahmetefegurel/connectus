@@ -54,3 +54,22 @@ export function hsPickSchema(candidateCodes: string[]) {
 export const MatchExplanations = z.object({
   aciklamalar: z.array(z.object({ id: z.string(), cumle: z.string() })),
 });
+
+/** Keşif görüşmesi sonunda üretilen özet; anlatı eşleştirmede embedding olarak kullanılır. */
+export const DiscoverySummary = z.object({
+  anlati: z.string().describe("Alıcıya gösterilecek 2-3 cümlelik firma tanıtımı; yalnızca görüşmede söylenenler"),
+  gucluYonler: z.array(z.string()).describe("En fazla 3 kısa madde"),
+  reddettigiIsler: z.string().nullable(),
+  darbogaz: z.string().nullable().describe("Görüşmede geçen kapasite ya da süreç darboğazı; yoksa null"),
+});
+export type DiscoverySummary = z.infer<typeof DiscoverySummary>;
+
+/** Üreticinin serbest ürün tarifini ayrı ürünlere böler (her biri için HS aranır). */
+export const ProductSplit = z.object({
+  urunler: z.array(
+    z.object({
+      tanim: z.string().describe("Kısa ürün adı, ör. 'penye tişört'"),
+      hsArama: z.string().describe("Malzeme + örme/dokuma + ürün tipi, ör. 'pamuklu örme tişört'"),
+    }),
+  ),
+});
