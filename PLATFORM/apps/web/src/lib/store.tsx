@@ -6,7 +6,7 @@ import { api, tokenStore } from "./api";
 // ───────────── Oturum ─────────────
 export interface Me {
   user: { id: string; email: string; fullName: string };
-  org: { id: string; type: "BUYER" | "SELLER" | "PLATFORM"; legalName: string; verificationStatus: string; city: string };
+  org: { id: string; type: "BUYER" | "SELLER" | "PLATFORM"; legalName: string; verificationStatus: string; city: string; membershipTier?: string };
 }
 
 interface AuthCtx {

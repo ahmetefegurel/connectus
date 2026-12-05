@@ -77,11 +77,12 @@ describe("ödeme ve hakediş", () => {
   });
   it("hakediş: komisyon (KDV hariç tutardan) + kdv + işlem bedeli + stopaj", () => {
     const s = computeSettlement({ gross: 110_000, net: 100_000 }, "CARD");
-    expect(s.platformFee).toBe(3_000);
-    expect(s.platformFeeVat).toBe(600);
+    // Varsayılan oran Başlangıç paketininki: %3,5
+    expect(s.platformFee).toBe(3_500);
+    expect(s.platformFeeVat).toBe(700);
     expect(s.paymentFee).toBe(2_189);
     expect(s.stopaj).toBe(1_000);
-    expect(s.payout).toBe(110_000 - 3_000 - 600 - 2_189 - 1_000);
+    expect(s.payout).toBe(110_000 - 3_500 - 700 - 2_189 - 1_000);
   });
   it("havalede işlem bedeli yok", () => {
     expect(computeSettlement({ gross: 110_000, net: 100_000 }, "BANK_TRANSFER").paymentFee).toBe(0);

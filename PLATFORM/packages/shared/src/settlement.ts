@@ -28,7 +28,7 @@ export interface FeeConfig {
 }
 
 export const DEFAULT_FEE_CONFIG: FeeConfig = {
-  platformFeeRate: 300,
+  platformFeeRate: 350,
   platformFeeVatRate: 2000,
   platformFeeBase: "NET",
   stopajRate: 100,

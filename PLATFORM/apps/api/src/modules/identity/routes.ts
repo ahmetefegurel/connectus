@@ -159,6 +159,7 @@ export async function identityRoutes(app: FastifyInstance) {
         hasIban: Boolean(org.iban),
         hasPspAccount: Boolean(org.pspSubMerchantKey),
         completedOrderCount: org.completedOrderCount,
+        membershipTier: org.membershipTier,
       },
     };
   });

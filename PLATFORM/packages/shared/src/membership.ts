@@ -93,3 +93,84 @@ export const planFor = (tier: string | null | undefined): MembershipPlan =>
   MEMBERSHIP_PLANS.find((p) => p.tier === tier) ?? MEMBERSHIP_PLANS[0]!;
 
 export const TIER_RANK: Record<MembershipTier, number> = { BASLANGIC: 0, GUMUS: 1, ALTIN: 2 };
+
+/**
+ * Alıcı üyelik paketleri. Alıcıdan güvenli ödeme bedeli alınmaz; paketler talep hacmi,
+ * ekip ve kurumsal satın alma araçları içindir. Yıllık ödeme = aylık × 12 (indirimsiz).
+ */
+export interface BuyerPlan {
+  tier: MembershipTier;
+  name: string;
+  tagline: string;
+  /** Aylık ücret, kuruş (KDV hariç) */
+  monthlyPrice: number;
+  /** Aynı anda açık teklif talebi (null = sınırsız) */
+  maxActiveRfqs: number | null;
+  /** Talep başına alınabilecek geri teklif (null = sınırsız) */
+  maxQuotesPerRfq: number | null;
+  /** Ekip kullanıcısı (null = sınırsız) */
+  teamUsers: number | null;
+  badge: string | null;
+  highlight: string | null;
+  perks: string[];
+}
+
+export const BUYER_PLANS: BuyerPlan[] = [
+  {
+    tier: "BASLANGIC",
+    name: "Başlangıç",
+    tagline: "Satın almaya ücretsiz başla",
+    monthlyPrice: 0,
+    maxActiveRfqs: 3,
+    maxQuotesPerRfq: 10,
+    teamUsers: 1,
+    badge: null,
+    highlight: null,
+    perks: [
+      "Ayda 3 aktif teklif talebi",
+      "Talep başına 10 teklife kadar",
+      "AI ile tek cümlelik talep ve eşleşme gerekçesi",
+      "Teslim onaylı ödeme ve e-fatura entegrasyonu",
+      "Alıcıya hizmet bedeli yok",
+    ],
+  },
+  {
+    tier: "GUMUS",
+    name: "Gümüş Alıcı",
+    tagline: "Düzenli alım yapan firmalar için",
+    monthlyPrice: 99_000,
+    maxActiveRfqs: 25,
+    maxQuotesPerRfq: null,
+    teamUsers: 3,
+    badge: "Gümüş Alıcı",
+    highlight: null,
+    perks: [
+      "Ayda 25 aktif teklif talebi",
+      "Talep başına sınırsız teklif",
+      "AI teklif karşılaştırma raporu (fiyat, termin, belge)",
+      "3 ekip kullanıcısı ve satın alma onay akışı",
+      "“Gümüş Alıcı” rozeti: tedarikçiler talebinize öncelik verir",
+    ],
+  },
+  {
+    tier: "ALTIN",
+    name: "Altın Alıcı",
+    tagline: "Kurumsal satın alma ekipleri için",
+    monthlyPrice: 249_000,
+    maxActiveRfqs: null,
+    maxQuotesPerRfq: null,
+    teamUsers: null,
+    badge: "Altın Alıcı",
+    highlight: "En çok tasarruf ettiren",
+    perks: [
+      "Sınırsız talep ve ekip kullanıcısı",
+      "Vadeli ödeme seçeneği (30–60 gün, finans ortağıyla)",
+      "Çeyrekte 2 tedarikçi için yerinde denetim raporu",
+      "Harcama ve piyasa fiyat analitiği",
+      "“Altın Alıcı” rozeti ve öncelikli destek",
+    ],
+  },
+];
+
+export const buyerPlanFor = (tier: string | null | undefined): BuyerPlan =>
+  BUYER_PLANS.find((p) => p.tier === tier) ?? BUYER_PLANS[0]!;

@@ -1,9 +1,9 @@
-import { MEMBERSHIP_PLANS, planFor, type MembershipTier } from "@tedarikhub/shared";
+import { BUYER_PLANS, buyerPlanFor, MEMBERSHIP_PLANS, planFor, type MembershipTier } from "@tedarikhub/shared";
 import { and, count, eq, gte, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
-import { orders, organizations, products, rfqQuotes } from "../../db/schema";
+import { orders, organizations, products, rfqQuotes, rfqs } from "../../db/schema";
 import { AppError, audit, type DbOrTx } from "../../lib/core";
 
 const planLimit = (msg: string) => new AppError(403, "PLAN_LIMIT", msg);
@@ -82,12 +82,44 @@ export async function membershipRoutes(app: FastifyInstance) {
         membershipTier: plan.tier,
         membershipPeriod: plan.monthlyPrice === 0 ? null : body.period,
         membershipRenewsAt: renewsAt,
-        platformFeeRateOverride: plan.feeRateBps === 300 ? null : plan.feeRateBps,
+        platformFeeRateOverride: plan.feeRateBps,
       })
       .where(eq(organizations.id, req.user.orgId))
       .returning();
     await audit(db, req.user.userId, "MEMBERSHIP_CHANGE", "organization", req.user.orgId, { tier: plan.tier, period: body.period });
     const charged = plan.monthlyPrice === 0 ? 0 : body.period === "YEARLY" ? plan.yearlyMonthlyPrice * 12 : plan.monthlyPrice;
+    return { tier: u!.membershipTier, period: u!.membershipPeriod, renewsAt: u!.membershipRenewsAt, charged };
+  });
+
+  // ── Alıcı paketleri ──
+  app.get("/buyer-membership/plans", async () => BUYER_PLANS);
+
+  app.get("/buyer-membership/me", { preHandler: requireOrgType("BUYER") }, async (req) => {
+    const org = (await db.query.organizations.findFirst({ where: eq(organizations.id, req.user.orgId) }))!;
+    const plan = buyerPlanFor(org.membershipTier);
+    const [open] = await db.select({ n: count() }).from(rfqs).where(and(eq(rfqs.buyerOrgId, org.id), eq(rfqs.status, "OPEN")));
+    return {
+      tier: plan.tier,
+      period: org.membershipPeriod,
+      renewsAt: org.membershipRenewsAt,
+      usage: { activeRfqs: open?.n ?? 0, maxActiveRfqs: plan.maxActiveRfqs, teamUsers: plan.teamUsers, maxQuotesPerRfq: plan.maxQuotesPerRfq },
+    };
+  });
+
+  app.post("/buyer-membership/subscribe", { preHandler: requireOrgType("BUYER") }, async (req) => {
+    const body = z.object({ tier: z.enum(["BASLANGIC", "GUMUS", "ALTIN"]), period: z.enum(["MONTHLY", "YEARLY"]).default("MONTHLY") }).parse(req.body);
+    const plan = buyerPlanFor(body.tier);
+    const now = clock.now();
+    const free = plan.monthlyPrice === 0;
+    const renewsAt = free ? null : new Date(now.getTime() + (body.period === "YEARLY" ? 365 : 30) * 86_400_000);
+    // Demo: ücret kayıtlı kartla tahsil edilmiş sayılır
+    const [u] = await db
+      .update(organizations)
+      .set({ membershipTier: plan.tier, membershipPeriod: free ? null : body.period, membershipRenewsAt: renewsAt })
+      .where(eq(organizations.id, req.user.orgId))
+      .returning();
+    await audit(db, req.user.userId, "MEMBERSHIP_CHANGE", "organization", req.user.orgId, { tier: plan.tier, period: body.period, side: "BUYER" });
+    const charged = free ? 0 : body.period === "YEARLY" ? plan.monthlyPrice * 12 : plan.monthlyPrice;
     return { tier: u!.membershipTier, period: u!.membershipPeriod, renewsAt: u!.membershipRenewsAt, charged };
   });
 }

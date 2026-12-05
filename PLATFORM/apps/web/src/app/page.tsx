@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon, SECTOR_ICON, type IconName } from "@/components/icons";
 import { openOnboarding } from "@/components/onboarding";
-import { downscaleImage, ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
+import { ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
+import { BuyerTierBadge } from "@/components/membership";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, useCart } from "@/lib/store";
 
@@ -55,10 +56,8 @@ function SearchBlock({ compact }: { compact: boolean }) {
   const params = useSearchParams();
   const [mode, setMode] = useState<Mode>(params.get("manufacturerOnly") === "1" ? "uretici" : "urun");
   const [text, setText] = useState(params.get("q") ?? "");
-  const [busy, setBusy] = useState(false);
   const [sug, setSug] = useState<Suggest | null>(null);
   const [open, setOpen] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
   useEffect(() => setText(params.get("q") ?? ""), [params]);
   // Yazarken öneri (150 ms gecikmeli)
   useEffect(() => {
@@ -76,16 +75,6 @@ function SearchBlock({ compact }: { compact: boolean }) {
     if (v) sp.set("q", v);
     if (mode === "uretici") sp.set("manufacturerOnly", "1");
     router.push(sp.size ? `/?${sp}` : "/");
-  };
-
-  const photo = async (f: File) => {
-    setBusy(true);
-    try {
-      sessionStorage.setItem("th_agent_photo", await downscaleImage(f, 1280, 0.82));
-      router.push(`/ajan?foto=1&q=${encodeURIComponent("Bu fotoğraftaki ürünü ya da benzerini toptan bulmak istiyorum")}`);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const m = MODES.find((x) => x.k === mode)!;
@@ -159,11 +148,6 @@ function SearchBlock({ compact }: { compact: boolean }) {
           <Icon name="spark" size={20} />
           <span>AI Asistan</span>
         </Link>
-        <button className="photo-search" onClick={() => file.current?.click()} disabled={busy} title="Fotoğrafı yükle, ajan benzer ürünleri bulsun">
-          <Icon name="camera" size={20} />
-          <span>{busy ? "Hazırlanıyor…" : "Fotoğrafla ara"}</span>
-        </button>
-        <input ref={file} type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && photo(e.target.files[0])} />
       </div>
       {!compact && (
         <div className="hot-words">
@@ -181,7 +165,7 @@ function SearchBlock({ compact }: { compact: boolean }) {
 
 /* ───────────────────────── Ana sayfa blokları ───────────────────────── */
 
-function CategoryPanel({ sectors }: { sectors: { sector: string; count: number; cats: number }[] }) {
+function CategoryPanel({ sectors, cats }: { sectors: { sector: string; count: number; cats: number }[]; cats: { slug: string; name: string; sector: string; productCount?: number }[] }) {
   const total = sectors.reduce((a, x) => a + x.count, 0);
   return (
     <div className="panel cat-panel">
@@ -189,13 +173,25 @@ function CategoryPanel({ sectors }: { sectors: { sector: string; count: number; 
         Tüm kategoriler <span className="subtle num">{total ? `${total} ürün` : ""}</span>
       </h3>
       <ul>
-        {sectors.map(({ sector: sc, count: n, cats }) => (
+        {sectors.map(({ sector: sc, count: n, cats: k }) => (
           <li key={sc}>
-            <Link href={`/?sector=${encodeURIComponent(sc)}#katalog`} title={`${cats} kategori`}>
+            <Link href={`/?sector=${encodeURIComponent(sc)}#katalog`} title={`${k} kategori`} className="cat-sector">
               <Icon name={SECTOR_ICON[sc] ?? "box"} size={18} />
               <span>{sc}</span>
               {n ? <em className="num">{n}</em> : null}
             </Link>
+            <ul className="cat-sub">
+              {cats
+                .filter((c) => c.sector === sc && (c.productCount ?? 0) > 0)
+                .map((c) => (
+                  <li key={c.slug}>
+                    <Link href={`/?sector=${encodeURIComponent(sc)}&category=${c.slug}#katalog`}>
+                      <span>{c.name}</span>
+                      <em className="num">{c.productCount}</em>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
           </li>
         ))}
       </ul>
@@ -205,7 +201,7 @@ function CategoryPanel({ sectors }: { sectors: { sector: string; count: number; 
 
 const GROUPS: { title: string; tag: string; href: string; query: string }[] = [
   { title: "Nalbur rafı", tag: "Hırdavat", href: `/?sector=${encodeURIComponent("Hırdavat")}`, query: `sector=${encodeURIComponent("Hırdavat")}` },
-  { title: "Tek adetten başla", tag: "Dropshipping", href: "/?dropship=1", query: "dropship=1" },
+  { title: "Tek adetten başla", tag: "Tek adet", href: "/?dropship=1", query: "dropship=1" },
   { title: "Numune iste, sonra al", tag: "Numune", href: "/?sample=1", query: "sample=1" },
   { title: "Fabrikadan direkt", tag: "Üretici", href: "/?manufacturerOnly=1", query: "manufacturerOnly=true" },
 ];
@@ -327,6 +323,7 @@ function UserCard() {
     );
 
   const first = (me.user?.fullName ?? me.org.legalName).split(" ")[0];
+  const tier = me.org.membershipTier;
   const quick: { href: string; icon: IconName; label: string; n?: number }[] = [
     { href: "/hesabim/teklifler", icon: "quote", label: "Taleplerim" },
     { href: "/hesabim/siparisler", icon: "box", label: "Siparişlerim" },
@@ -335,7 +332,10 @@ function UserCard() {
   ];
   return (
     <div className="panel user-card">
-      <span className="eyebrow">Alıcı hesabı</span>
+      <div className="row-between" style={{ gap: 6 }}>
+        <span className="eyebrow">Alıcı hesabı</span>
+        <BuyerTierBadge tier={tier} />
+      </div>
       <h3 style={{ margin: "6px 0 12px", fontSize: 20 }}>
         İyi günler, <span className="serif">{first}</span>
       </h3>
@@ -355,29 +355,62 @@ function UserCard() {
   );
 }
 
-const SERVICES: { icon: IconName; title: string; text: string; href: string }[] = [
-  { icon: "sample", title: "Numune iste", text: "Önce tek parça dene", href: "/?sample=1" },
-  { icon: "truck", title: "Tek adet / dropshipping", text: "Stok tutmadan sat", href: "/?dropship=1" },
-  { icon: "factory", title: "Doğrulanmış üretici", text: "Saha ekibiyle kontrol", href: "/?manufacturerOnly=1" },
-  { icon: "quote", title: "Teklif talebi", text: "Yaz, satıcılar yarışsın", href: "/hesabim/teklifler" },
-  { icon: "shield", title: "Teslim onaylı ödeme", text: "Onayınızdan sonra satıcıya geçer", href: "#odeme" },
+/** Keşfet: hızlı filtreler (basınca kataloğu süzer; açık olan işaretli görünür) */
+const QUICK_FILTERS: { k: "sample" | "dropship" | "manufacturerOnly"; icon: IconName; title: string; text: string }[] = [
+  { k: "sample", icon: "sample", title: "Numune istenebilirler", text: "Önce tek parça dene" },
+  { k: "dropship", icon: "box", title: "Tek adetler", text: "Koli şartı olmadan al" },
+  { k: "manufacturerOnly", icon: "factory", title: "Doğrulanmış üreticiler", text: "Saha ekibiyle kontrol edildi" },
 ];
 
-function ServiceStrip() {
+function FilterStrip() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const toggle = (k: string) => {
+    const sp = new URLSearchParams(params.toString());
+    if (sp.get(k) === "1") sp.delete(k);
+    else sp.set(k, "1");
+    sp.delete("p");
+    router.push(sp.size ? `/?${sp}#katalog` : "/");
+  };
   return (
-    <div className="services">
-      {SERVICES.map((s) => (
-        <Link key={s.title} href={s.href} className="service">
-          <span className="service-icon">
-            <Icon name={s.icon} size={20} />
-          </span>
-          <span>
-            <strong>{s.title}</strong>
-            <small>{s.text}</small>
-          </span>
-        </Link>
-      ))}
+    <div className="quick-filters" role="group" aria-label="Hızlı filtreler">
+      <div className="qf-label">
+        <Icon name="sliders" size={18} />
+        <span>
+          <strong>Hızlı filtre</strong>
+          <small>Bas, katalog süzülsün</small>
+        </span>
+      </div>
+      {QUICK_FILTERS.map((f) => {
+        const on = params.get(f.k) === "1";
+        return (
+          <button key={f.k} type="button" className={`qf${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggle(f.k)}>
+            <span className="qf-check" aria-hidden>{on ? <Icon name="check" size={14} /> : null}</span>
+            <span className="service-icon"><Icon name={f.icon} size={20} /></span>
+            <span>
+              <strong>{f.title}</strong>
+              <small>{f.text}</small>
+            </span>
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+/** Teklif talebi: aradığını bulamayan alıcı için ana yol */
+function RfqCta() {
+  const { me } = useAuth();
+  const href = me ? "/hesabim/teklifler" : "/giris";
+  return (
+    <Link href={href} className="copper rfq-cta">
+      <span className="eyebrow">Teklif talebi</span>
+      <strong>Aradığını bulamadın mı?</strong>
+      <span>Miktarı ve hedef fiyatı yaz, satıcılar geri teklif versin.</span>
+      <span className="rfq-cta-btn">
+        Teklif talebi aç <Icon name="arrow" size={16} />
+      </span>
+    </Link>
   );
 }
 
@@ -407,7 +440,7 @@ function AgentBanner() {
         </div>
       </div>
       <div className="hero-meta">
-        <div><strong className="num">%3</strong>platform ücreti, gizli kesinti yok</div>
+        <div><strong className="num">0 TL</strong>alıcıya hizmet bedeli, gizli kesinti yok</div>
         <div><strong className="num">48–72 sa</strong>teslim sonrası onay süresi</div>
         <div><strong className="num">12 taksit</strong>ticari kartla, vade farkı açık</div>
       </div>
@@ -416,6 +449,8 @@ function AgentBanner() {
 }
 
 /* ───────────────────────── Katalog ───────────────────────── */
+
+const PAGE_SIZE = 24;
 
 function Catalog() {
   const params = useSearchParams();
@@ -426,7 +461,10 @@ function Catalog() {
   const manufacturerOnly = params.get("manufacturerOnly") === "1";
   const sample = params.get("sample") === "1";
   const dropship = params.get("dropship") === "1";
+  const page = Math.max(1, Number(params.get("p") ?? 1) || 1);
   const filtered = !!(q || category || sector || manufacturerOnly || sample || dropship);
+  const [menu, setMenu] = useState<"cat" | "filter" | null>(null);
+  const { me } = useAuth();
   const [cats, setCats] = useState<{ slug: string; name: string; sector: string; productCount?: number }[]>([]);
   const [data, setData] = useState<ListResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -443,7 +481,8 @@ function Catalog() {
     if (manufacturerOnly) sp.set("manufacturerOnly", "true");
     if (sample) sp.set("sample", "true");
     if (dropship) sp.set("dropship", "true");
-    sp.set("pageSize", "60");
+    sp.set("pageSize", String(PAGE_SIZE));
+    sp.set("page", String(page));
     setData(null);
     api<ListResult>(`/products?${sp}`)
       .then((d) => {
@@ -452,7 +491,7 @@ function Catalog() {
       })
       .catch((e) => setError(errMsg(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, category, sector, manufacturerOnly, sample, dropship]);
+  }, [q, category, sector, manufacturerOnly, sample, dropship, page]);
 
   const sectorStats = [...new Set(cats.map((c) => c.sector))]
     .map((sc) => ({ sector: sc, count: cats.filter((c) => c.sector === sc).reduce((a, c) => a + (c.productCount ?? 0), 0), cats: cats.filter((c) => c.sector === sc).length }))
@@ -462,13 +501,18 @@ function Catalog() {
   const nav = (patch: Record<string, string | null>) => {
     const sp = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(patch)) (v ? sp.set(k, v) : sp.delete(k));
-    router.push(sp.size ? `/?${sp}` : "/");
+    if (!("p" in patch)) sp.delete("p");
+    setMenu(null);
+    router.push(sp.size ? `/?${sp}#katalog` : "/#katalog");
   };
+  const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+  const catName = cats.find((c) => c.slug === category)?.name;
   const activeFilters = [
     q && { k: "q", label: `“${q}”` },
-    manufacturerOnly && { k: "manufacturerOnly", label: "Sadece üreticiler" },
-    sample && { k: "sample", label: "Numune alınabilir" },
-    dropship && { k: "dropship", label: "Tek adet / dropshipping" },
+    sector && { k: "sector", label: catName ? `${sector} › ${catName}` : sector },
+    manufacturerOnly && { k: "manufacturerOnly", label: "Doğrulanmış üreticiler" },
+    sample && { k: "sample", label: "Numune istenebilirler" },
+    dropship && { k: "dropship", label: "Tek adetler" },
   ].filter(Boolean) as { k: string; label: string }[];
 
   return (
@@ -477,13 +521,16 @@ function Catalog() {
 
       {!filtered && (
         <>
-          <div className="home-top">
-            <CategoryPanel sectors={sectorStats} />
-            <DealsPanel />
-            <UserCard />
-          </div>
-          <ServiceStrip />
           <AgentBanner />
+          <div className="home-top">
+            <CategoryPanel sectors={sectorStats} cats={cats} />
+            <DealsPanel />
+            <div className="home-side">
+              <UserCard />
+              {me?.org.type !== "SELLER" && <RfqCta />}
+            </div>
+          </div>
+          <FilterStrip />
         </>
       )}
 
@@ -502,56 +549,73 @@ function Catalog() {
           </h2>
           <span className="eyebrow num">{data ? `${data.total} ürün` : "Yükleniyor"}</span>
         </div>
-        <div className="chips sector-chips">
-          <button className={`chip ${!sector ? "active" : ""}`} onClick={() => nav({ sector: null, category: null })}>
-            Tüm sektörler
-          </button>
-          {sectors.map((sc) => (
-            <button key={sc} className={`chip ${sector === sc ? "active" : ""}`} onClick={() => nav({ sector: sc, category: null })}>
-              {sc}
+        <div className="cat-toolbar">
+          <div className="dd">
+            <button type="button" className={`dd-btn primary${menu === "cat" ? " open" : ""}`} onClick={() => setMenu(menu === "cat" ? null : "cat")} aria-expanded={menu === "cat"}>
+              <Icon name="grid" size={17} />
+              <span>{catName ?? (sector || "Kategori seç")}</span>
+              <Icon name="chevron" size={15} />
             </button>
-          ))}
-        </div>
-        {sector && (
-          <div className="chips" style={{ marginTop: 10 }}>
-            {cats
-              .filter((c) => c.sector === sector)
-              .map((c) => (
-                <button
-                  key={c.slug}
-                  className={`chip ${category === c.slug ? "active" : ""}`}
-                  style={{ fontSize: 12, padding: "5px 12px" }}
-                  onClick={() => nav({ category: category === c.slug ? null : c.slug })}
-                >
-                  {c.name}
+            {menu === "cat" && (
+              <div className="dd-panel dd-cats" role="menu">
+                <button type="button" className={`dd-all${!sector ? " on" : ""}`} onClick={() => nav({ sector: null, category: null })}>
+                  Tüm kategoriler <span className="num">{sectorStats.reduce((a, x) => a + x.count, 0)}</span>
                 </button>
-              ))}
+                <div className="dd-cols">
+                  {sectors.map((sc) => (
+                    <div key={sc} className="dd-col">
+                      <button type="button" className={`dd-sector${sector === sc && !category ? " on" : ""}`} onClick={() => nav({ sector: sc, category: null })}>
+                        <Icon name={SECTOR_ICON[sc] ?? "box"} size={16} /> {sc}
+                      </button>
+                      {cats
+                        .filter((c) => c.sector === sc)
+                        .map((c) => (
+                          <button key={c.slug} type="button" className={`dd-item${category === c.slug ? " on" : ""}`} onClick={() => nav({ sector: sc, category: c.slug })}>
+                            <span>{c.name}</span>
+                            {c.productCount ? <em className="num">{c.productCount}</em> : null}
+                          </button>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-        <div className="row-between" style={{ margin: "14px 0 6px", flexWrap: "wrap", gap: 10 }}>
+          <div className="dd">
+            <button type="button" className={`dd-btn${menu === "filter" ? " open" : ""}`} onClick={() => setMenu(menu === "filter" ? null : "filter")} aria-expanded={menu === "filter"}>
+              <Icon name="sliders" size={17} />
+              <span>Filtre ekle</span>
+              {[sample, dropship, manufacturerOnly].filter(Boolean).length > 0 && <span className="dd-count num">{[sample, dropship, manufacturerOnly].filter(Boolean).length}</span>}
+              <Icon name="chevron" size={15} />
+            </button>
+            {menu === "filter" && (
+              <div className="dd-panel dd-filters" role="menu">
+                {QUICK_FILTERS.map((f) => {
+                  const on = params.get(f.k) === "1";
+                  return (
+                    <button key={f.k} type="button" className={`dd-filter${on ? " on" : ""}`} onClick={() => nav({ [f.k]: on ? null : "1" })} aria-pressed={on}>
+                      <span className="qf-check" aria-hidden>{on ? <Icon name="check" size={13} /> : null}</span>
+                      <Icon name={f.icon} size={17} />
+                      <span>
+                        <strong>{f.title}</strong>
+                        <small>{f.text}</small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {activeFilters.map((f) => (
-              <button key={f.k} className="chip active" onClick={() => nav({ [f.k]: null })} aria-label={`${f.label} filtresini kaldır`}>
+              <button key={f.k} className="chip active" onClick={() => nav(f.k === "sector" ? { sector: null, category: null } : { [f.k]: null })} aria-label={`${f.label} filtresini kaldır`}>
                 {f.label} ×
               </button>
             ))}
-            {!activeFilters.length && <span className="subtle">Fiyatlar birim başı (adet, kg, litre), en yüksek kademeden itibaren</span>}
           </div>
-          <div className="row" style={{ gap: 14 }}>
-            <label className="toggle">
-              <input type="checkbox" checked={sample} onChange={(e) => nav({ sample: e.target.checked ? "1" : null })} />
-              Numune
-            </label>
-            <label className="toggle">
-              <input type="checkbox" checked={dropship} onChange={(e) => nav({ dropship: e.target.checked ? "1" : null })} />
-              Tek adet
-            </label>
-            <label className="toggle">
-              <input type="checkbox" checked={manufacturerOnly} onChange={(e) => nav({ manufacturerOnly: e.target.checked ? "1" : null })} />
-              Sadece üreticiler
-            </label>
-          </div>
+          {!activeFilters.length && <span className="subtle cat-note">Fiyatlar birim başı (adet, kg, litre), en yüksek kademeden itibaren</span>}
         </div>
+        {menu && <div className="dd-shade" onClick={() => setMenu(null)} />}
       </div>
 
       <ErrorBox error={error} />
@@ -613,6 +677,31 @@ function Catalog() {
           </Link>
         ))}
       </div>
+      {data && pages > 1 && (
+        <nav className="pager" aria-label="Sayfalar">
+          <button className="btn" disabled={page <= 1} onClick={() => nav({ p: page > 2 ? String(page - 1) : null })}>
+            ‹ Önceki
+          </button>
+          <div className="pager-nums">
+            {Array.from({ length: pages }, (_, i) => i + 1)
+              .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1)
+              .map((n, i, arr) => (
+                <span key={n} className="row" style={{ gap: 6 }}>
+                  {i > 0 && n - arr[i - 1]! > 1 && <span className="subtle">…</span>}
+                  <button className={`pager-n${n === page ? " on" : ""}`} onClick={() => nav({ p: n > 1 ? String(n) : null })} aria-current={n === page ? "page" : undefined}>
+                    {n}
+                  </button>
+                </span>
+              ))}
+          </div>
+          <span className="subtle num pager-info">
+            {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, data.total)} / {data.total} ürün
+          </span>
+          <button className="btn" disabled={page >= pages} onClick={() => nav({ p: String(page + 1) })}>
+            Sonraki ›
+          </button>
+        </nav>
+      )}
     </div>
   );
 }

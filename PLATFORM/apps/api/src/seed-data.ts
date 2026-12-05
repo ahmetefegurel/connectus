@@ -34,10 +34,34 @@ export const DEMO_ACCOUNTS = {
   seller3: "ozturk-atolye@tedarikhub.test",
 };
 
+/**
+ * Var olan demo veritabanını (içe aktarılan katalogları silmeden) güncel paket kurallarına getirir:
+ * satıcıların güvenli ödeme bedeli paketinin oranı olur, demo alıcı Gümüş Alıcı paketinde başlar.
+ */
+async function syncDemoMembership(db: Db) {
+  const sellers = await db.query.organizations.findMany({ where: eq(organizations.type, "SELLER") });
+  for (const o of sellers) {
+    const rate = planFor(o.membershipTier).feeRateBps;
+    if (o.platformFeeRateOverride !== rate) await db.update(organizations).set({ platformFeeRateOverride: rate }).where(eq(organizations.id, o.id));
+  }
+  const buyer = await db.query.users.findFirst({ where: eq(users.email, DEMO_ACCOUNTS.buyer) });
+  if (buyer) {
+    const org = await db.query.organizations.findFirst({ where: eq(organizations.id, buyer.orgId) });
+    if (org && org.membershipTier === "BASLANGIC" && !org.membershipRenewsAt)
+      await db
+        .update(organizations)
+        .set({ membershipTier: "GUMUS", membershipPeriod: "YEARLY", membershipRenewsAt: new Date(Date.now() + 200 * 86_400_000) })
+        .where(eq(organizations.id, org.id));
+  }
+}
+
 export async function seed(db: Db) {
   await seedHsCodes(db);
   const existing = await db.query.users.findFirst({ where: eq(users.email, DEMO_ACCOUNTS.admin) });
-  if (existing) return { seeded: false };
+  if (existing) {
+    await syncDemoMembership(db);
+    return { seeded: false };
+  }
 
   const pw = await hashPassword(DEMO_PASSWORD);
   const now = new Date();
@@ -86,6 +110,11 @@ export async function seed(db: Db) {
     verificationStatus: "VERIFIED",
     verifiedAt: now,
   });
+  // Demo alıcı Gümüş Alıcı paketinde (Altın Alıcı'ya yükseltme gösterilebilsin)
+  await db
+    .update(organizations)
+    .set({ membershipTier: "GUMUS", membershipPeriod: "YEARLY", membershipRenewsAt: new Date(now.getTime() + 200 * 86_400_000) })
+    .where(eq(organizations.id, b1.id));
   const s1 = await org(DEMO_ACCOUNTS.seller1, "Mehmet Demir", {
     type: "SELLER",
     legalName: "Demir Ahşap Mobilya San. Ltd. Şti.",

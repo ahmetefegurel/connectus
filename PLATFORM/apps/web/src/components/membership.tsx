@@ -1,6 +1,6 @@
 "use client";
 
-import { formatTL, MEMBERSHIP_PLANS, planFor, TIER_RANK, type MembershipPlan, type MembershipTier } from "@tedarikhub/shared";
+import { BUYER_PLANS, formatTL, MEMBERSHIP_PLANS, planFor, TIER_RANK, type MembershipPlan, type MembershipTier } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "./icons";
@@ -145,3 +145,73 @@ export function usePeriod() {
 }
 
 export { planFor };
+
+export function BuyerTierBadge({ tier }: { tier?: string | null }) {
+  if (tier === "ALTIN") return <span className="badge tier-gold">★ Altın Alıcı</span>;
+  if (tier === "GUMUS") return <span className="badge tier-silver">◆ Gümüş Alıcı</span>;
+  return null;
+}
+
+/** Alıcı paketleri: yıllık = aylık × 12 */
+export function BuyerPlansGrid({
+  current,
+  onChoose,
+  busy,
+  cta,
+}: {
+  current?: MembershipTier | null;
+  onChoose?: (tier: MembershipTier) => void;
+  busy?: boolean;
+  cta?: { href: string; label: string };
+}) {
+  return (
+    <div className="plans">
+      {BUYER_PLANS.map((p) => {
+        const isCurrent = current === p.tier;
+        const featured = p.tier === "ALTIN";
+        const price = p.monthlyPrice;
+        return (
+          <div key={p.tier} className={`plan${featured ? " plan-featured copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
+            <div className="row-between">
+              <span className="eyebrow">{p.tagline}</span>
+              {isCurrent && <span className="badge badge-ok">Mevcut paket</span>}
+              {!isCurrent && p.highlight && <span className="badge badge-brand">{p.highlight}</span>}
+            </div>
+            <h3 className="plan-name">{p.name}</h3>
+            <div className="plan-price">
+              {price === 0 ? (
+                <strong>Ücretsiz</strong>
+              ) : (
+                <>
+                  <strong className="num">{formatTL(price).replace(",00", "")}</strong>
+                  <span>/ay + KDV</span>
+                </>
+              )}
+            </div>
+            <div className="plan-sub">{price === 0 ? "Kart gerekmez" : `Yıllık ${formatTL(price * 12).replace(",00", "")} tek ödeme`}</div>
+            <ul className="plan-perks">
+              {p.perks.map((x) => (
+                <li key={x}>
+                  <Icon name="check" size={16} /> {x}
+                </li>
+              ))}
+            </ul>
+            {onChoose ? (
+              <button
+                className={`btn btn-block ${featured ? "btn-light" : isCurrent ? "" : "btn-primary"}`}
+                disabled={isCurrent || busy}
+                onClick={() => onChoose(p.tier)}
+              >
+                {isCurrent ? "Kullanıyorsun" : current && TIER_RANK[p.tier] < TIER_RANK[current] ? "Bu pakete geç" : "Yükselt"}
+              </button>
+            ) : cta ? (
+              <Link href={cta.href} className={`btn btn-block ${featured ? "btn-light" : "btn-primary"}`}>
+                {cta.label}
+              </Link>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
