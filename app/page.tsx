@@ -10,10 +10,10 @@ const ROLES = [
     ready: true,
   },
   {
-    href: "/alici",
+    href: "/alici/ai",
     title: "Alıcı",
     who: "Kerem · Kuzey Basic Giyim",
-    text: "Ne aradığını tek cümleyle yaz; doğrulanmış üreticileri ve neden uygun olduklarını gör.",
+    text: "AI Mod: tek cümleyle üretici bul, karşılaştır, denetle ve teklif iste.",
     ready: true,
   },
   {

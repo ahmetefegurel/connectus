@@ -6,7 +6,8 @@ import type { BuyerRfq } from "@/lib/offers";
 import { cap, CERT_TEXT, rfqChips, shortDate, tl } from "@/lib/rfq/format";
 
 const NAV = [
-  { href: "/alici", label: "Yeni talep" },
+  { href: "/alici/ai", label: "AI Mod" },
+  { href: "/alici", label: "Hızlı arama" },
   { href: "/alici/teklifler", label: "Teklifler" },
 ];
 

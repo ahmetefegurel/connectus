@@ -1,10 +1,10 @@
 # ConnectUs · İlerleme
 
-_Son güncelleme: 5 Ara 15:35_
+_Son güncelleme: 5 Ara 16:45_
 
 **Ne:** Tekstil üreticilerini (İstanbul + Bursa) doğrulayıp alıcıyla eşleştiren B2B web uygulaması. Case **A3: Economy & Productivity**.
 **Demo:** Ayşe (üretici) ürünlerini yazar, sohbetle profilini doldurur, belge yükler → Kerem (alıcı) tek cümle talep yazar, Ayşe'yi uygun üreticiler arasında görür → teklif.
-**Yığın:** Next.js 16 · Vercel AI SDK v7 + AI Gateway · Claude Sonnet 5.5 (ana) + Muse Glimmer (talep, HS, gerekçe) · Supabase Postgres + pgvector.
+**Yığın:** Next.js 16 · Vercel AI SDK v7 + AI Gateway · Claude Sonnet 5.5 + Muse Glimmer (talep, HS, gerekçe ve tüm AI Mod; yedeği Claude) · Supabase Postgres + pgvector.
 **İlke:** Karar kodda (filtre, skor, kurallar), AI akışın içinde; her AI adımının yedeği var.
 **Takvim:** Checkpoint #2 Cmt 20:00 · Kod dondurma Paz 11:30 · Teslim Paz 12:30
 
@@ -17,9 +17,12 @@ _Son güncelleme: 5 Ara 15:35_
 - S5 belge analizi: yükleme (Storage), görselden bilgi (DocExtract), 7 tutarlılık kuralı, güven skoru 50 → 100, alıcı kartında "AI kontrolünden geçti" rozeti; 3 örnek belge (biri tutarsız + gömülü talimat)
 - S6 teklif akışı: Ayşe isimsiz talebi görür ve teklif verir (/uretici/talepler); Kerem teklifleri tabloda karşılaştırır (/alici/teklifler); 2 rakip teklif tohumdan, "örnek teklif" etiketli
 - S7 şeffaflık paneli: her ekranda sağ altta "AI paneli"; her çağrının amacı, modeli, tool çağrıları, dönen JSON, süre, token, maliyet; yedeğe düşüşler de kayıtlı
+- **AI Mod** (`/alici/ai`, Alibaba AI Mode benzeri, Muse Glimmer öncelikli): tek kutu + sekmeler + örnek görevler; ajan adımları ve kartlar canlı akar. Sekme 1 **Kaynak bulma ve karşılaştırma** hazır (en iyi 2-5 üretici yan yana, tavsiye, artı/eksi, sorulacaklar)
 - **Demo döngüsü uçtan uca çalışıyor** (modelsiz, yedeklerle): sertifika sonrası Ayşe aramada 1. sırada
 
 ## Sırada
+- [ ] AI Mod sekme 2: Tedarikçi denetimi
+- [ ] AI Mod sekme 3: AI pazarlık (Ayşe tarafında cevaplama dahil)
 - [ ] **Model erişimi** (Vercel kart + bütçe) → `npm run smoke`, `npm run embed` — 20:00'den önce şart
 - [ ] Vercel deploy (isteğe bağlı, ücretsiz) — akşam
 - [ ] Demo akışını 3 kez canlı koş (Checkpoint #2, 20:00)

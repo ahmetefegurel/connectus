@@ -34,7 +34,7 @@ export default function BuyerPage() {
   }
 
   return (
-    <Shell who="Kerem · Kuzey Basic Giyim (alıcı)" nav={[{ href: "/alici", label: "Yeni talep" }, { href: "/alici/teklifler", label: "Teklifler" }]}>
+    <Shell who="Kerem · Kuzey Basic Giyim (alıcı)" nav={[{ href: "/alici/ai", label: "AI Mod" }, { href: "/alici", label: "Hızlı arama" }, { href: "/alici/teklifler", label: "Teklifler" }]}>
       <h1 className="text-2xl font-semibold tracking-tight">Ne üretilmesini istiyorsun?</h1>
       <p className="mt-1 text-neutral-600">Tek cümleyle yaz: ürün, miktar, sertifika, teslim yeri ve süre.</p>
 

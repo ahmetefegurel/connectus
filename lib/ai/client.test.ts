@@ -16,6 +16,14 @@ describe("görev → model yönlendirmesi", () => {
     expect(fallbackModelId("discovery")).toBeNull();
   });
 
+  it("AI Mod görevleri her zaman Muse ile başlar, yedeği Claude", () => {
+    vi.stubEnv("MUSE_TASKS", "rfq");
+    for (const t of ["aimode", "compare", "vet", "negotiate"] as const) {
+      expect(modelIdFor(t)).toBe("meta/muse-glimmer-30b");
+      expect(fallbackModelId(t)).toMatch(/^anthropic\//);
+    }
+  });
+
   it("MUSE_TASKS ile belge analizi de Muse'a alınabilir", () => {
     vi.stubEnv("MUSE_TASKS", "rfq,hs,explain,doc");
     expect(modelIdFor("doc")).toBe("meta/muse-glimmer-30b");

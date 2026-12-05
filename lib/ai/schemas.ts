@@ -77,3 +77,18 @@ export const ProductSplit = z.object({
     }),
   ),
 });
+
+/** AI Mod · karşılaştırma raporu: tavsiye ve tedarikçi başına artı/eksi. Sayılar koddan gelir, model yorumlar. */
+export const SupplierComparison = z.object({
+  ozet: z.string().describe("2-3 cümlelik karşılaştırma özeti"),
+  oneri: z.object({ id: z.string(), gerekce: z.string().describe("Tek cümle") }),
+  tedarikciler: z.array(
+    z.object({
+      id: z.string(),
+      artilar: z.array(z.string()).describe("En fazla 3 kısa madde"),
+      eksiler: z.array(z.string()).describe("En fazla 3 kısa madde"),
+    }),
+  ),
+  sorulacaklar: z.array(z.string()).describe("Alıcının üreticilere sorması gereken en fazla 3 soru"),
+});
+export type SupplierComparison = z.infer<typeof SupplierComparison>;

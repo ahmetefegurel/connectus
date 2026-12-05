@@ -9,7 +9,7 @@ import type { EmbeddingModel, LanguageModel } from "ai";
 export type Provider = "gateway" | "openrouter" | "together";
 
 /** Uygulamadaki model görevleri. llm_calls.amac alanına da bu yazılır. */
-export type Task = "rfq" | "hs" | "explain" | "discovery" | "summary" | "doc" | "offers" | "embed" | "smoke";
+export type Task = "rfq" | "hs" | "explain" | "discovery" | "summary" | "doc" | "offers" | "embed" | "smoke" | "aimode" | "compare" | "vet" | "negotiate";
 
 const DEFAULTS = {
   chat: "anthropic/claude-sonnet-5.5",
@@ -33,11 +33,15 @@ export function museModelId(): string {
   return process.env.MUSE_MODEL || DEFAULTS.muse;
 }
 
+/** AI Mod görevleri her zaman Muse Glimmer ile başlar (yedeği Claude); MUSE_TASKS'tan bağımsız. */
+export const AIMODE_MUSE_TASKS: Task[] = ["aimode", "compare", "vet", "negotiate"];
+
 export function museTasks(): Task[] {
-  return (process.env.MUSE_TASKS ?? DEFAULTS.museTasks)
+  const fromEnv = (process.env.MUSE_TASKS ?? DEFAULTS.museTasks)
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean) as Task[];
+  return [...new Set([...fromEnv, ...AIMODE_MUSE_TASKS])];
 }
 
 /** Bir görev için birincil model. */
