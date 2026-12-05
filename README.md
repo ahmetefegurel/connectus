@@ -1,40 +1,16 @@
-# ConnectUs
+# Al Götür
 
 **Case: A3: Economy & Productivity** · Meta & YTU Startup House Student Hackathon 2026
 
-Tekstil üreticisi (İstanbul + Bursa) kendini bir kez AI'a anlatır ve belgeleriyle kanıtlar; alıcı tek cümlelik talep yazar, doğrulanmış üreticileri ve neden uygun olduklarını görür, teklifleri tek ekranda alır.
+Mobilya ve hırdavat için AI merkezli B2B toptan pazar yeri. Alıcı talebini tek cümleyle yazar; AI GTİP/HS kodunu seçer, üreticileri kapasite, belge (E1, FSC, TSE…) ve termine göre eşleştirir, elenenlerin nedenini gösterir, teklifleri karşılaştırır ve pazarlık mesajı hazırlar. Üretici profilini sohbetle doldurur, belgesini yükler; AI belgeyi okur, kurallar doğrular, güven skoru güncellenir. Ödeme teslimata kadar güvencededir.
 
-> Bu README hackathon boyunca doldurulur. Ekran görüntüleri, mimari ve ölçülen maliyetler S10'da eklenecek.
-
-## Çalıştırma
+Uygulama `PLATFORM/` klasöründe. Kurulum, demo hesaplar, mimari ve **Model Usage** (Meta Muse Glimmer önce, Claude yedek): [PLATFORM/README.md](PLATFORM/README.md).
 
 ```bash
-cp .env.example .env.local   # anahtarları doldur
+cd PLATFORM
 npm install
-npm run smoke                # model erişim testi (5 test)
-npm run dev                  # http://localhost:3000
+npm run dev:api     # http://localhost:4000 (gömülü Postgres, demo verisi otomatik)
+npm run dev:web     # http://localhost:3000 (ayrı terminalde)
 ```
 
-| Komut | İş |
-|---|---|
-| `npm run dev` | Yerel geliştirme |
-| `npm run smoke` | Model: Türkçe metin, structured output, tool calling, embedding, görsel girdi |
-| `npm test` | Birim testleri (vitest) |
-| `npm run typecheck` | TypeScript kontrolü |
-
-## Mimari
-
-Next.js (App Router, TypeScript, Tailwind) hem arayüzü hem API'yi taşır. Supabase Postgres + pgvector veriyi ve embedding'leri, Supabase Storage belge görsellerini tutar. Model çağrıları yalnızca `lib/ai/` altından yapılır; filtreler, skor formülleri ve tutarlılık kuralları `lib/match/` altında deterministik koddur.
-
-## Model Usage
-
-| Model | Sağlayıcı | Nerede | Nasıl |
-|---|---|---|---|
-| Muse Glimmer 30B (`meta/muse-glimmer-30b`) | Vercel AI Gateway (yedek: OpenRouter / Together) | RFQ ayrıştırma, HS kodu seçimi, keşif ajanı, belge görsel analizi, teklif karşılaştırma | Zod şemalarıyla structured output, tool calling ajanı, görsel girdi |
-| Embedding modeli (`EMBED_MODEL`) | Vercel AI Gateway | HS kodu getirme, üretici eşleştirme | pgvector kosinüs benzerliği, sonra kural + formül |
-
-Sağlayıcı tek ortam değişkeniyle değişir: `LLM_PROVIDER=gateway | openrouter | together` (`lib/ai/client.ts`).
-
-## Lisans
-
-MIT
+İlerleme ve yapılacaklar: [progress.md](progress.md)
