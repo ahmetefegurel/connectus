@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { TransparencyPanel } from "./transparency-panel";
 
 // Tüm demo ekranlarının kabuğu. Renkler burada sabit: sistem karanlık modda olsa da
 // zemin açık, yazı koyu kalır (globals.css'teki prefers-color-scheme ayarından etkilenmez).
@@ -22,7 +23,8 @@ export function Shell({ children, who, wide = false, nav = [] }: { children: Rea
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full px-6 py-10 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>{children}</main>
+      <main className={`mx-auto w-full px-6 py-10 pb-24 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>{children}</main>
+      <TransparencyPanel />
     </div>
   );
 }

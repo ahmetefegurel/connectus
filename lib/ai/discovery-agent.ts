@@ -269,6 +269,11 @@ async function ruleTurn(
   }
   messages.push({ role: "assistant", content: reply });
   await saveSession(sessionId, messages, state);
+  await logLlmCall({
+    task: "discovery", model: "kural-yedegi", promptVersion: "kural@1", ok: true, latencyMs: Math.round(performance.now() - t0),
+    input: { text: userText }, output: { text: reply }, refId: orgId,
+    toolCalls: Object.entries(parsed).map(([field, value]) => ({ name: "update_profile", input: { field, value } })),
+  });
   emit({ t: "text", v: reply });
   emit({ t: "done", mode: "kural", latencyMs: Math.round(performance.now() - t0), finished, error });
 }

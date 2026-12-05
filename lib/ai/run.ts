@@ -31,9 +31,15 @@ type StructuredOpts<S extends z.ZodType> = {
 export async function runStructured<S extends z.ZodType>(
   opts: StructuredOpts<S>,
 ): Promise<{ output: z.infer<S>; meta: CallMeta }> {
-  const blocked = modelBlocked();
-  if (blocked) throw new Error(blocked);
   const primary = modelIdFor(opts.task);
+  const blocked = modelBlocked();
+  if (blocked) {
+    await logLlmCall({
+      task: opts.task, model: primary, promptVersion: opts.promptVersion, ok: false,
+      error: `${blocked} → kural yedeği`, latencyMs: 0, input: opts.logInput ?? opts.prompt ?? null, refId: opts.refId,
+    });
+    throw new Error(blocked);
+  }
   const attempts = [primary, fallbackModelId(opts.task) ?? primary];
   let lastError: unknown;
 
