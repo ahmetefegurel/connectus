@@ -14,6 +14,7 @@
     "db:generate": "npm run db:generate -w @tedarikhub/api",
     "db:seed": "npm run db:seed -w @tedarikhub/api",
     "test": "npm test -w @tedarikhub/shared && npm test -w @tedarikhub/api",
+    "site-testi": "node scripts/site-testi.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "engines": {

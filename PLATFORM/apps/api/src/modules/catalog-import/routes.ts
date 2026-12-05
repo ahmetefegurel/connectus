@@ -4,8 +4,8 @@ import { requireOrgType } from "../../app";
 import { AppError, badRequest } from "../../lib/core";
 import { AiError } from "../ai/llm";
 import { safeFetch, tryJson } from "./fetch";
-import { dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
-import { crawlProducts, sitemapProductUrls } from "./crawl";
+import { blockedReason, dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
+import { crawlProducts, homepageCandidates, sitemapProductUrls } from "./crawl";
 import { saveJpeg } from "./media";
 import { layoutToProducts, readLayoutCatalog } from "./pdf-layout";
 import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, polishWithModel, publishImport, publishItem } from "./service";
@@ -33,6 +33,8 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     const { url } = z.object({ url: z.string().min(4).max(500) }).parse(req.body);
     const orgId = req.user.orgId;
     const page = await safeFetch(url);
+    const blocked = blockedReason(page.status, page.body);
+    if (blocked && /bot korumalı/.test(blocked)) throw badRequest("SITE_BLOCKED", blocked);
     if (page.status >= 400) throw badRequest("FETCH_FAILED", `Site ${page.status} döndü`);
     const origin = new URL(page.url).origin;
     let products: RawProduct[] = [];
@@ -73,7 +75,7 @@ export async function catalogImportRoutes(app: FastifyInstance) {
         let viaModel = 0;
         // Gömülü ürün verisi olmayan sayfaları model okur (en fazla 30 sayfa, 6'şar paralel)
         if (real && crawl.textOnly.length) {
-          const pages = crawl.textOnly.slice(0, 30);
+          const pages = crawl.textOnly.slice(0, 40);
           for (let k = 0; k < pages.length; k += 6) {
             const got = await Promise.all(
               pages.slice(k, k + 6).map((pg) =>
@@ -93,10 +95,15 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     if (!products.length && html.products.length > 1) (products = html.products), (method = html.method);
     // 5) Liste sayfası: ürün bağlantılarını gez
     if (!products.length) {
-      const links = productLinks(page.body, page.url, 60);
+      const links = [...new Set([...productLinks(page.body, page.url, 60), ...homepageCandidates(page.body, page.url)])].slice(0, 80);
       if (links.length >= 2) {
         const crawl = await crawlProducts(links);
-        if (crawl.products.length) (products = crawl.products), (method = `${crawl.visited} ürün sayfası tarandı (JSON-LD)`);
+        products = crawl.products;
+        if (real && crawl.textOnly.length) {
+          const got = await Promise.all(crawl.textOnly.slice(0, 20).map((pg) => extractFromText(db, real, orgId, pg.text, pg.url).then((r) => r.products.slice(0, 3).map((x) => ({ ...x, sourceUrl: pg.url }))).catch(() => [])));
+          products = dedupe([...products, ...got.flat()]);
+        }
+        if (products.length) method = `Ana sayfadaki ${crawl.visited} ürün sayfası tarandı${real ? `, metinler ${real.model} ile` : ""}`;
       }
     }
     if (!products.length && html.products.length) (products = html.products), (method = html.method);
@@ -115,7 +122,8 @@ export async function catalogImportRoutes(app: FastifyInstance) {
       products = await polishWithModel(db, real, orgId, products.slice(0, MAX_IMPORT)).catch(() => products);
       method += ` · başlıklar ${real.model} ile`;
     }
-    if (!products.length) throw badRequest("NO_PRODUCTS", "Bu sayfada ürün bulunamadı. Ürün listesi ya da kategori sayfasının adresini deneyin.");
+    if (!products.length)
+      throw badRequest("NO_PRODUCTS", blocked ?? (real ? "Bu sitede ürün bulunamadı. Bir kategori sayfasının adresini deneyin." : "Bu sitede gömülü ürün verisi bulunamadı. Muse bağlıyken sayfa metinleri de okunur; ya da bir kategori sayfasının adresini deneyin."));
     const items = await enrich(db, orgId, products, { vatIncluded: true, llm: app.ctx.llm });
     return { source: page.url, method, total: products.length, items };
   });

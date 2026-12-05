@@ -291,7 +291,30 @@ export function extractFromHtml(html: string, baseUrl: string): { products: RawP
       text,
     };
   }
+  // schema.org mikroveri (itemprop): IdeaSoft, Ticimax ve birçok yerli altyapı ürün sayfasında kullanır
+  const ip = (prop: string) =>
+    html.match(new RegExp(`itemprop=["']${prop}["'][^>]*content=["']([^"']+)["']`, "i"))?.[1] ??
+    html.match(new RegExp(`content=["']([^"']+)["'][^>]*itemprop=["']${prop}["']`, "i"))?.[1] ??
+    html.match(new RegExp(`itemprop=["']${prop}["'][^>]*>([^<]{2,200})<`, "i"))?.[1];
+  const mdName = /itemtype=["'][^"']*schema\.org\/Product["']/i.test(html) ? ip("name") : undefined;
+  if (mdName) {
+    const img = html.match(/itemprop=["']image["'][^>]*(?:content|src)=["']([^"']+)["']/i)?.[1];
+    return {
+      products: [{ title: decodeEntities(mdName).trim(), description: ip("description") ? decodeEntities(ip("description")!).slice(0, 1000) : undefined, price: parsePrice(ip("price") ?? ip("lowPrice")), imageUrl: abs(img, baseUrl), sku: ip("sku") || undefined, sourceUrl: baseUrl }],
+      method: "Mikroveri",
+      text,
+    };
+  }
   return { products: [], method: "none", text };
+}
+
+/** Bot koruması ya da yalnızca JavaScript ile dolan sayfa: sunucudan gelen HTML'de okunacak içerik yok */
+export function blockedReason(status: number, html: string): string | null {
+  if (/cf-chl|challenge-platform|Just a moment\.\.\.|Attention Required|cf_chl_opt/i.test(html) || ((status === 403 || status === 503) && /cloudflare/i.test(html)))
+    return "Site bot korumalı (Cloudflare). Tarayıcıda açılıyor ama otomatik okumaya izin vermiyor; kataloğu PDF ya da Excel olarak yükleyin.";
+  const bodyText = html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  if (bodyText.length < 120 && /<script/i.test(html)) return "Bu site içeriğini yalnızca tarayıcıda JavaScript ile yüklüyor; sunucudan gelen sayfa boş. Site haritası varsa ürün sayfaları denenir.";
+  return null;
 }
 
 /** Shopify /products.json */

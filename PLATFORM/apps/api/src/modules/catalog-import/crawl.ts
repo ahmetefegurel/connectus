@@ -1,5 +1,5 @@
 import { safeFetch } from "./fetch";
-import { dedupe, extractFromHtml, type RawProduct } from "./parse";
+import { dedupe, extractFromHtml, keywordCategory, type RawProduct } from "./parse";
 
 /**
  * Site haritasından tüm siteyi tarama: robots.txt'deki ve bilinen yerlerdeki sitemap'ler okunur,
@@ -26,6 +26,7 @@ export async function sitemapProductUrls(origin: string, limit = 150): Promise<s
   const host = new URL(origin).host;
   const roots = new Set<string>();
   const robots = await text(`${origin}/robots.txt`);
+  const disallow = robotsDisallow(robots ?? "");
   for (const m of robots?.matchAll(/^\s*sitemap:\s*(\S+)/gim) ?? []) roots.add(m[1]!);
   for (const p of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml", "/product-sitemap.xml"]) roots.add(`${origin}${p}`);
 
@@ -48,7 +49,7 @@ export async function sitemapProductUrls(origin: string, limit = 150): Promise<s
       for (const u of list) {
         try {
           const p = new URL(u);
-          if (p.host === host && !SKIP_PATH.test(p.pathname) && p.pathname !== "/") pages.add(`${p.origin}${p.pathname}`);
+          if (p.host === host && !SKIP_PATH.test(p.pathname) && p.pathname !== "/" && !disallow.some((d) => p.pathname.startsWith(d))) pages.add(`${p.origin}${p.pathname}`);
         } catch {
           /* bozuk adres */
         }
@@ -58,7 +59,44 @@ export async function sitemapProductUrls(origin: string, limit = 150): Promise<s
   }
   const all = [...pages];
   const productish = all.filter((u) => PRODUCT_PATH.test(new URL(u).pathname));
-  return (productish.length >= 3 ? productish : all).slice(0, limit);
+  if (productish.length >= 3) return productish.slice(0, limit);
+  // Kök adresli ürünler (AgeSoft vb.: /lorven-kose-takimi): adında mobilya kelimesi geçen ve daha uzun (model adı içeren) adresler önce
+  const score = (u: string) => {
+    const slug = new URL(u).pathname.split("/").filter(Boolean).pop() ?? "";
+    return (keywordCategory(slug.replace(/[-_]/g, " ")) ? 2 : 0) + (slug.split("-").length >= 3 ? 1 : 0) + (/\d{4,}/.test(slug) ? 1 : 0);
+  };
+  return all.sort((a, b) => score(b) - score(a)).slice(0, limit);
+}
+
+/** robots.txt'de herkese (User-agent: *) kapalı yollar: taramada atlanır */
+function robotsDisallow(robots: string): string[] {
+  const out: string[] = [];
+  let star = false;
+  for (const line of robots.split(/\r?\n/)) {
+    const [k, ...rest] = line.split(":");
+    const v = rest.join(":").trim();
+    if (/^user-agent$/i.test(k?.trim() ?? "")) star = v === "*";
+    else if (star && /^disallow$/i.test(k?.trim() ?? "") && v && v !== "/") out.push(v.replace(/\*.*$/, ""));
+  }
+  return out.filter(Boolean);
+}
+
+/** Sitemap yoksa: ana sayfadaki bağlantılardan ürün olabilecekler (kök adresli ürünler dahil) */
+export function homepageCandidates(html: string, baseUrl: string, limit = 60): string[] {
+  const base = new URL(baseUrl);
+  const out = new Set<string>();
+  for (const m of html.matchAll(/<a[^>]+href=["']([^"'#?]+)["']/gi)) {
+    try {
+      const u = new URL(m[1]!, base);
+      const slug = u.pathname.split("/").filter(Boolean).pop() ?? "";
+      if (u.host !== base.host || SKIP_PATH.test(u.pathname) || !slug) continue;
+      if (PRODUCT_PATH.test(u.pathname) || (keywordCategory(slug.replace(/[-_]/g, " ")) && slug.split("-").length >= 3)) out.add(`${u.origin}${u.pathname}`);
+    } catch {
+      /* bozuk bağlantı */
+    }
+    if (out.size >= limit) break;
+  }
+  return [...out];
 }
 
 /** Sayfaları sırayla (8'er) açıp gömülü ürün verisini çıkarır */
