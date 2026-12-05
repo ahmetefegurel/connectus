@@ -79,3 +79,41 @@
   body:has(.rail) main.container { padding-bottom: 96px; }
   .header .nav .nav-desktop { display: none; }
 }
+
+/* ── Alıcı AI asistan: sekmeler yatay ikonlu, ajana yaz kutusu başlığın içinde ── */
+.aimode-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.aimode-row .aimode-tab { min-width: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 14px 16px; }
+.aimode-row .aimode-ico { grid-row: 1 / span 2; margin: 0; width: 42px; height: 42px; }
+.aimode-row .aimode-tab strong { font-size: 14.5px; line-height: 1.2; }
+.aimode-row .aimode-tab .subtle { font-size: 12.5px; line-height: 1.35; }
+@media (max-width: 1200px) { .aimode-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .aimode-row { grid-template-columns: 1fr 1fr; } }
+
+.agent-head { display: flex; flex-direction: column; gap: 10px; padding: 30px 32px 30px; }
+.agent-head .eyebrow { margin: 0; }
+.agent-head h1 { margin: 0; }
+.agent-lead { margin: 0; max-width: 60ch; font-size: 15px; line-height: 1.5; color: rgba(251,243,232,.86); }
+.agent-head.slim { padding: 20px 26px; }
+.agent-head.slim h1 { font-size: clamp(24px, 2.4vw, 30px); }
+
+.composer-ico { display: inline-grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 999px; background: var(--copper-tint); color: var(--copper); }
+.composer input[type="text"] { flex: 1; min-width: 0; font-size: 15.5px; }
+.composer-hero { position: static; margin-top: 10px; padding: 8px 8px 8px 10px; background: #fffaf3; border: 2px solid rgba(251,243,232,.9); box-shadow: 0 18px 40px -18px rgba(0,0,0,.55), 0 0 0 6px rgba(251,243,232,.14); }
+.composer-hero .composer-ico { width: 46px; height: 46px; background: var(--copper-gradient); color: var(--copper-ink); }
+.composer-hero input[type="text"] { font-size: 17px; font-weight: 500; color: var(--ink); padding: 14px 10px; }
+.composer-hero input[type="text"]::placeholder { color: #9a8c7c; }
+.composer-hero .btn { white-space: nowrap; gap: 8px; font-weight: 700; }
+
+.agent-examples { display: flex; flex-direction: column; gap: 10px; }
+.agent-examples-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 0 4px; }
+.agent-ex-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.agent-ex { font: inherit; text-align: left; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; border: 1.5px solid var(--line); background-color: var(--stone); background-image: var(--grain-soft), var(--sheen); box-shadow: var(--lift); color: var(--ink); cursor: pointer; transition: border-color 160ms, transform 220ms var(--ease-pop); }
+.agent-ex:hover { border-color: var(--copper-glow); transform: translateY(-2px); }
+.agent-ex > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.agent-ex > svg { color: var(--copper); opacity: .55; flex-shrink: 0; transition: transform 200ms var(--ease-out), opacity 160ms; }
+.agent-ex:hover > svg { opacity: 1; transform: translateX(3px); }
+.agent-ex-ico { display: inline-grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 12px; background: var(--copper-tint); color: var(--copper-deep); }
+.agent-ex-tag { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--copper); }
+.agent-ex-text { font-size: 13.5px; line-height: 1.35; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 760px) { .agent-ex-grid { grid-template-columns: 1fr; } .composer-hero { flex-wrap: wrap; border-radius: 22px; } .composer-hero .btn { width: 100%; justify-content: center; } }
+.aimode-row .aimode-tab .subtle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

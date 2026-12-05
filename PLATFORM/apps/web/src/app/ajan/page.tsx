@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { AiModeTabs, type AiMod } from "./modes";
-import { Icon } from "@/components/icons";
+import { Icon, type IconName } from "@/components/icons";
 import { AiConsentPrompt } from "@/components/consents";
 import { Markdown } from "@/components/markdown";
-import { aiErrorText, downscaleImage, RequireBuyer, Thumb } from "@/components/ui";
+import { aiErrorText, RequireBuyer, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCart } from "@/lib/store";
 
@@ -61,13 +61,13 @@ interface Turn {
 }
 
 /** Alibaba AI Mode gibi: yazma kutusunun altında hazır görevler */
-const TEMPLATES = [
-  "Otel restoranı için 40 döşemeli ahşap sandalye, adet 2.000 TL altı, üretici olsun",
-  "Kafeme 30 istiflenebilir metal sandalye ve 8 masa",
-  "Atölyem için 10 kutu frenli menteşe ve 50 takım çekmece rayı",
-  "Mağazam için 10 adet 160x200 yaylı yatak, Kayseri'den",
-  "Nalbur rafım için akülü matkap ve şeffaf silikon, en uygun fiyat",
-  "Ofis kurulumu: 20 ergonomik ofis koltuğu ve 10 çalışma masası",
+const TEMPLATES: { icon: IconName; tag: string; text: string }[] = [
+  { icon: "sofa", tag: "Otel · restoran", text: "Otel restoranı için 40 döşemeli ahşap sandalye, adet 2.000 TL altı, üretici olsun" },
+  { icon: "sofa", tag: "Kafe", text: "Kafeme 30 istiflenebilir metal sandalye ve 8 masa" },
+  { icon: "tool", tag: "Atölye", text: "Atölyem için 10 kutu frenli menteşe ve 50 takım çekmece rayı" },
+  { icon: "box", tag: "Mağaza", text: "Mağazam için 10 adet 160x200 yaylı yatak, Kayseri'den" },
+  { icon: "tool", tag: "Nalbur", text: "Nalbur rafım için akülü matkap ve şeffaf silikon, en uygun fiyat" },
+  { icon: "factory", tag: "Ofis", text: "Ofis kurulumu: 20 ergonomik ofis koltuğu ve 10 çalışma masası" },
 ];
 
 /** Ajanın ne yaptığını teknik araç adları yerine sade dille: üstte kısa özet, ayrıntı açılır kutuda */
@@ -147,13 +147,40 @@ function ProductResult({ p }: { p: AgentProduct }) {
   );
 }
 
+/** Ajana yazma kutusu: ilk ekranda turuncu başlığın içinde büyük; sohbet başlayınca altta yapışık */
+function Composer({ text, setText, busy, onSend, hero }: { text: string; setText: (v: string) => void; busy: boolean; onSend: () => void; hero?: boolean }) {
+  return (
+    <form
+      className={`composer${hero ? " composer-hero" : ""}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim() && !busy) onSend();
+      }}
+    >
+      <span className="composer-ico" aria-hidden>
+        <Icon name="spark" size={hero ? 22 : 18} />
+      </span>
+      <input
+        type="text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={hero ? "Örn. otel restoranı için 40 döşemeli ahşap sandalye, adet 2.000 TL altı" : "Ajana yaz…"}
+        aria-label="Ajana yaz"
+        autoFocus={hero}
+      />
+      <button className={`btn ${hero ? "btn-accent btn-lg" : "btn-primary"}`} disabled={busy || !text.trim()}>
+        {hero ? <>Ajana gönder <Icon name="arrow" size={17} /></> : "Gönder"}
+      </button>
+    </form>
+  );
+}
+
 function Agent() {
   const params = useSearchParams();
   const router = useRouter();
   const { setPacks } = useCart();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
-  const [image, setImage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
@@ -168,7 +195,6 @@ function Agent() {
     const next: Turn[] = [...turns, { role: "user", content, image: img ?? undefined }];
     setTurns(next);
     setText("");
-    setImage(null);
     setBusy(true);
     setError(null);
     setAdded(false);
@@ -191,10 +217,7 @@ function Agent() {
     const q = params.get("q");
     if (q && !started.current) {
       started.current = true;
-      // Ana sayfadaki "Fotoğrafla ara" görseli oturum deposundan gelir
-      const photo = params.get("foto") ? sessionStorage.getItem("th_agent_photo") : null;
-      if (photo) sessionStorage.removeItem("th_agent_photo");
-      void send(q, photo);
+      void send(q, null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
@@ -214,25 +237,42 @@ function Agent() {
   return (
     <div className="agent-layout">
       <div className="stack">
-        <section className="copper agent-head">
-          <div className="eyebrow" style={{ marginBottom: 12 }}>Tedarik ajanı · araç kullanır, fiyatı motor hesaplar</div>
+        <section className={`copper agent-head${turns.length > 0 || busy ? " slim" : ""}`}>
+          <div className="eyebrow">Tedarik ajanı · araç kullanır, fiyatı motor hesaplar</div>
           <h1>
             Ne arıyorsan <span className="serif">söyle.</span>
           </h1>
-          <p className="subtle" style={{ maxWidth: 56 + "ch", fontSize: 14 }}>
-            Adet, bütçe, malzeme, ölçü, belge (E1, TSE) veya “bunun benzeri” diye fotoğraf. Ajan kataloğu tarar, minimum ve kademe fiyatını
-            kontrol eder, sepeti önerir. Satın alma kararı sende.
-          </p>
+          {turns.length === 0 && !busy && (
+            <p className="agent-lead">Adet, bütçe, malzeme, ölçü ya da belge (E1, TSE) yaz. Ajan kataloğu tarar, minimum ve kademe fiyatını kontrol eder, sepeti önerir. Karar sende.</p>
+          )}
+          {turns.length === 0 && !busy && <Composer text={text} setText={setText} busy={busy} onSend={() => void send(text.trim(), null)} hero />}
         </section>
 
+        {turns.length === 0 && !busy && (
+          <div className="agent-examples">
+            <div className="agent-examples-head">
+              <span className="eyebrow">Örnek talepler</span>
+              <span className="subtle">Birine bas, ajan hemen başlasın</span>
+            </div>
+            <div className="agent-ex-grid">
+              {TEMPLATES.map((t) => (
+                <button key={t.text} type="button" className="agent-ex" disabled={busy} onClick={() => void send(t.text, null)}>
+                  <span className="agent-ex-ico"><Icon name={t.icon} size={17} /></span>
+                  <span>
+                    <span className="agent-ex-tag">{t.tag}</span>
+                    <span className="agent-ex-text">{t.text}</span>
+                  </span>
+                  <Icon name="arrow" size={15} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="agent-thread">
-          {turns.length === 0 && !busy && (
-            <div className="card card-flat subtle">Örnek: “Otel restoranı için 40 döşemeli ahşap sandalye, adet 2.000 TL altı, üretici olsun.”</div>
-          )}
           {turns.map((t, idx) =>
             t.role === "user" ? (
               <div key={idx} className="agent-msg user">
-                {t.image && <img src={t.image} alt="" style={{ width: 96, borderRadius: 12, display: "block", marginBottom: 8 }} />}
                 {t.content}
               </div>
             ) : (
@@ -271,45 +311,7 @@ function Agent() {
           <div ref={endRef} />
         </div>
 
-        <form
-          className="composer"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim() && !busy) void send(text.trim(), image);
-          }}
-        >
-          <span className="btn btn-ghost btn-sm attach" title="Benzerini bulmak için fotoğraf ekle">
-            Fotoğraf
-            <input
-              type="file"
-              accept="image/*"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f) setImage(await downscaleImage(f));
-                e.target.value = "";
-              }}
-            />
-          </span>
-          {image && (
-            <span className="thumb-chip">
-              <img src={image} alt="" />
-              <button type="button" className="btn btn-ghost btn-sm" style={{ padding: 0 }} onClick={() => setImage(null)}>
-                Kaldır
-              </button>
-            </span>
-          )}
-          <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={image ? "Bu ürünün benzerini bul…" : "Ajana yaz…"} />
-          <button className="btn btn-primary" disabled={busy || !text.trim()}>
-            Gönder
-          </button>
-        </form>
-        <div className="template-qs">
-          {TEMPLATES.map((t) => (
-            <button key={t} type="button" className="chip" disabled={busy} onClick={() => void send(t, null)}>
-              {t}
-            </button>
-          ))}
-        </div>
+        {(turns.length > 0 || busy) && <Composer text={text} setText={setText} busy={busy} onSend={() => void send(text.trim(), null)} />}
       </div>
 
       <aside className="card proposal">

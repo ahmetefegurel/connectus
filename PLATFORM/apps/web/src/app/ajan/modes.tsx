@@ -11,17 +11,18 @@ import { useEffect, useState, type ReactNode } from "react";
 import { fmtDate, useLoad } from "@/components/dashboard";
 import { ComparisonView, NegotiationView, TrustBadge, VetView, type ComparisonResult, type NegotiationResult, type VetResult } from "@/components/connectus";
 import { aiErrorText, ErrorBox } from "@/components/ui";
+import { Icon, type IconName } from "@/components/icons";
 import { api } from "@/lib/api";
 import type { BuyerRfqDetail, MyRfq } from "../hesabim/teklifler/shared";
 
 export type AiMod = "sepet" | "eslestir" | "karsilastir" | "denetim" | "pazarlik";
 
-const MODS: { k: AiMod; title: string; text: string; qs: string[] }[] = [
-  { k: "sepet", title: "Ürün bul ve sepet", text: "Kataloğu tarar, fiyat motoruyla sepet önerir", qs: [] },
-  { k: "eslestir", title: "Satıcı eşleştir", text: "Satıcı karnesiyle nedenli sıralama ve ilk mesaj", qs: [] },
-  { k: "karsilastir", title: "Tedarikçi karşılaştır", text: "Teklifleri ve uygun üreticileri yan yana koyar", qs: ["Hangi tedarikçiyi seçmeliyim?", "En ucuz teklif neden önerilmedi?", "Belgesi doğrulanmış olan hangisi?"] },
-  { k: "denetim", title: "Tedarikçi denetimi", text: "Kimlik, belge, kapasite ve geçmişi kontrol eder", qs: ["Bu firma güvenilir mi?", "Belgeleri gerçekten doğrulanmış mı?", "Hangi riskler var?"] },
-  { k: "pazarlik", title: "AI pazarlık", text: "Karşı teklif ve satıcıya mesaj taslağı", qs: ["Bu teklifte ne kadar indirim isteyebilirim?", "Satıcıya karşı teklif mesajı yaz"] },
+const MODS: { k: AiMod; title: string; text: string; icon: IconName; qs: string[] }[] = [
+  { k: "sepet", icon: "cart", title: "Ürün bul ve sepet", text: "Kataloğu tarar, fiyat motoruyla sepet önerir", qs: [] },
+  { k: "eslestir", icon: "spark", title: "Satıcı eşleştir", text: "Satıcı karnesiyle nedenli sıralama ve ilk mesaj", qs: [] },
+  { k: "karsilastir", icon: "table", title: "Tedarikçi karşılaştır", text: "Teklifleri ve uygun üreticileri yan yana koyar", qs: ["Hangi tedarikçiyi seçmeliyim?", "En ucuz teklif neden önerilmedi?", "Belgesi doğrulanmış olan hangisi?"] },
+  { k: "denetim", icon: "shield", title: "Tedarikçi denetimi", text: "Kimlik, belge, kapasite ve geçmişi kontrol eder", qs: ["Bu firma güvenilir mi?", "Belgeleri gerçekten doğrulanmış mı?", "Hangi riskler var?"] },
+  { k: "pazarlik", icon: "chat", title: "AI pazarlık", text: "Karşı teklif ve satıcıya mesaj taslağı", qs: ["Bu teklifte ne kadar indirim isteyebilirim?", "Satıcıya karşı teklif mesajı yaz"] },
 ];
 
 export function AiModeTabs({ mod, onChange, cart }: { mod: AiMod; onChange: (m: AiMod) => void; cart: ReactNode }) {
@@ -29,9 +30,10 @@ export function AiModeTabs({ mod, onChange, cart }: { mod: AiMod; onChange: (m: 
   const active = MODS.find((m) => m.k === mod) ?? MODS[0]!;
   return (
     <div className="stack">
-      <div className="aimode-tabs" role="tablist" aria-label="AI Mod">
+      <div className="aimode-tabs aimode-row" role="tablist" aria-label="AI Mod">
         {MODS.map((m) => (
           <button key={m.k} role="tab" aria-selected={mod === m.k} className={`aimode-tab${mod === m.k ? " active" : ""}`} onClick={() => (m.k === "eslestir" ? router.push("/eslestir") : onChange(m.k))}>
+            <span className="aimode-ico"><Icon name={m.icon} size={19} /></span>
             <strong>{m.title}</strong>
             <span className="subtle">{m.text}</span>
           </button>
@@ -46,9 +48,10 @@ export function AiModeTabs({ mod, onChange, cart }: { mod: AiMod; onChange: (m: 
 export function AiModeNav({ current }: { current: AiMod }) {
   const router = useRouter();
   return (
-    <div className="aimode-tabs" role="tablist" aria-label="AI Mod" style={{ marginBottom: 20 }}>
+    <div className="aimode-tabs aimode-row" role="tablist" aria-label="AI Mod" style={{ marginBottom: 20 }}>
       {MODS.map((m) => (
         <button key={m.k} role="tab" aria-selected={current === m.k} className={`aimode-tab${current === m.k ? " active" : ""}`} onClick={() => router.push(m.k === "eslestir" ? "/eslestir" : m.k === "sepet" ? "/ajan" : `/ajan?mod=${m.k}`)}>
+          <span className="aimode-ico"><Icon name={m.icon} size={19} /></span>
           <strong>{m.title}</strong>
           <span className="subtle">{m.text}</span>
         </button>
