@@ -9,7 +9,11 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "db:schema": "tsx scripts/db-schema.ts",
+    "seed": "tsx scripts/seed.ts",
+    "embed": "tsx scripts/embed.ts",
+    "demo:rfq": "tsx scripts/demo-rfq.ts"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.163",

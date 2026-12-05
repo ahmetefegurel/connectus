@@ -9,7 +9,7 @@ import type { EmbeddingModel, LanguageModel } from "ai";
 export type Provider = "gateway" | "openrouter" | "together";
 
 /** Uygulamadaki model görevleri. llm_calls.amac alanına da bu yazılır. */
-export type Task = "rfq" | "hs" | "explain" | "discovery" | "summary" | "doc" | "offers" | "smoke";
+export type Task = "rfq" | "hs" | "explain" | "discovery" | "summary" | "doc" | "offers" | "embed" | "smoke";
 
 const DEFAULTS = {
   chat: "anthropic/claude-sonnet-5.5",

@@ -109,7 +109,7 @@ async function chatTests(modelId: string) {
           role: "user",
           content: [
             { type: "text", text: "Bu belgeden bilgileri çıkar." },
-            { type: "image", image, mediaType: "image/png" },
+            { type: "file", data: image, mediaType: "image/png" },
           ],
         },
       ],

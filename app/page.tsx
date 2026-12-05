@@ -1,13 +1,68 @@
-// S0 yer tutucu. S2'de rol seçim ekranı (Üretici / Alıcı / Operatör) buraya gelir.
+import Link from "next/link";
+
+const ROLES = [
+  {
+    href: "/uretici",
+    title: "Üretici",
+    who: "Ayşe · Bursa Limonlu Örme",
+    text: "Firmanı bir kez anlat, belgeni yükle; AI profilini doldursun ve doğrulasın.",
+    ready: false,
+  },
+  {
+    href: "/alici",
+    title: "Alıcı",
+    who: "Kerem · Kuzey Basic Giyim",
+    text: "Ne aradığını tek cümleyle yaz; doğrulanmış üreticileri ve neden uygun olduklarını gör.",
+    ready: true,
+  },
+  {
+    href: "/operator",
+    title: "Operatör",
+    who: "ConnectUs ekibi",
+    text: "AI kontrolünden geçen belgeleri incele, onayla ya da reddet.",
+    ready: false,
+  },
+];
+
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center gap-4 px-6">
+    <main className="mx-auto w-full max-w-5xl px-6 py-16">
       <p className="text-sm font-medium text-neutral-500">A3: Economy &amp; Productivity</p>
-      <h1 className="text-4xl font-semibold tracking-tight">ConnectUs</h1>
-      <p className="text-lg text-neutral-600">
-        Tekstil üreticileri bir kez anlatır ve kanıtlar; alıcı doğrulanmış üreticiyi tek cümleyle bulur.
+      <h1 className="mt-2 text-4xl font-semibold tracking-tight">ConnectUs</h1>
+      <p className="mt-3 max-w-2xl text-lg text-neutral-600">
+        Tekstil üreticisi kendini bir kez anlatır ve kanıtlar; alıcı doğrulanmış üreticiyi tek cümleyle bulur.
       </p>
-      <p className="text-sm text-neutral-400">Kurulum tamam · S1 model testi sırada</p>
+
+      <h2 className="mt-12 text-sm font-medium uppercase tracking-wide text-neutral-500">Demo rolünü seç</h2>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        {ROLES.map((r) =>
+          r.ready ? (
+            <Link
+              key={r.href}
+              href={r.href}
+              className="group rounded-xl border border-neutral-200 bg-white p-5 transition hover:border-neutral-900 hover:shadow-sm"
+            >
+              <RoleBody {...r} />
+              <span className="mt-4 inline-block text-sm font-medium text-neutral-900 group-hover:underline">Devam et →</span>
+            </Link>
+          ) : (
+            <div key={r.href} className="rounded-xl border border-dashed border-neutral-200 p-5 opacity-60">
+              <RoleBody {...r} />
+              <span className="mt-4 inline-block text-sm text-neutral-400">Yakında</span>
+            </div>
+          ),
+        )}
+      </div>
     </main>
+  );
+}
+
+function RoleBody({ title, who, text }: { title: string; who: string; text: string }) {
+  return (
+    <>
+      <h3 className="text-lg font-semibold">{title}</h3>
+      <p className="text-sm text-neutral-500">{who}</p>
+      <p className="mt-3 text-sm text-neutral-700">{text}</p>
+    </>
   );
 }

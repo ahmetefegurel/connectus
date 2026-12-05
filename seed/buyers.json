@@ -1,0 +1,41 @@
+{
+ "_not": "Tüm firmalar kurgusaldır; gerçek firmalarla ilgisi yoktur.",
+ "buyers": [
+  {
+   "slug": "kuzey-basic",
+   "name": "Kuzey Basic Giyim A.Ş.",
+   "city": "İstanbul",
+   "district": "Şişli",
+   "persona": "kerem",
+   "segment": "Hazır giyim markası"
+  },
+  {
+   "slug": "pera-perakende",
+   "name": "Pera Perakende Mağazacılık A.Ş.",
+   "city": "İstanbul",
+   "district": "Ataşehir",
+   "segment": "Perakendeci"
+  },
+  {
+   "slug": "anadolu-dis-ticaret",
+   "name": "Anadolu Köprü Dış Ticaret Ltd. Şti.",
+   "city": "İstanbul",
+   "district": "Kağıthane",
+   "segment": "İhracatçı"
+  },
+  {
+   "slug": "lale-otel-tedarik",
+   "name": "Lalezar Otel Tedarik Ltd. Şti.",
+   "city": "Antalya",
+   "district": "Muratpaşa",
+   "segment": "Otel tedarikçisi"
+  },
+  {
+   "slug": "rota-kurumsal",
+   "name": "Rota Kurumsal Giyim Ltd. Şti.",
+   "city": "Ankara",
+   "district": "Ostim",
+   "segment": "Kurumsal giyim"
+  }
+ ]
+}
