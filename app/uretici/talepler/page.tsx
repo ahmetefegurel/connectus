@@ -6,6 +6,7 @@ import type { ProducerRfq } from "@/lib/offers";
 import { cap, rfqChips, shortDate, tl } from "@/lib/rfq/format";
 
 const NAV = [
+  { href: "/uretici/ai", label: "AI Mod" },
   { href: "/uretici", label: "Profil" },
   { href: "/uretici/talepler", label: "Talepler" },
 ];

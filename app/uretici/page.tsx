@@ -47,7 +47,7 @@ export default function ProducerPage() {
   }, [applyProfile]);
 
   return (
-    <Shell wide who={`Ayşe · ${profile?.name ?? "üretici"} (üretici)`} nav={[{ href: "/uretici", label: "Profil" }, { href: "/uretici/talepler", label: "Talepler" }]}>
+    <Shell wide who={`Ayşe · ${profile?.name ?? "üretici"} (üretici)`} nav={[{ href: "/uretici/ai", label: "AI Mod" }, { href: "/uretici", label: "Profil" }, { href: "/uretici/talepler", label: "Talepler" }]}>
       <h1 className="text-2xl font-semibold tracking-tight">Firmanı bir kez anlat</h1>
       <p className="mt-1 text-neutral-600">Ürünlerini yaz, birkaç soruya cevap ver; profilin kendiliğinden dolsun.</p>
       {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

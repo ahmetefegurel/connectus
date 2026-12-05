@@ -15,3 +15,14 @@ describe("AI Mod kural yolu", () => {
     expect(compareCount("karşılaştır")).toBe(3);
   });
 });
+
+import { detectProducerIntent } from "./producer-agent";
+
+describe("üretici AI Mod niyeti", () => {
+  it("anahtar kelimeden", () => {
+    expect(detectProducerIntent("Bana uygun talepler var mı?", "auto")).toBe("firsat");
+    expect(detectProducerIntent("Güven skorumu nasıl yükseltirim?", "auto")).toBe("profil");
+    expect(detectProducerIntent("Bu talebe hangi fiyatı vereyim?", "auto")).toBe("teklif");
+    expect(detectProducerIntent("herhangi", "profil")).toBe("profil");
+  });
+});

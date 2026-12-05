@@ -34,7 +34,7 @@ export function museModelId(): string {
 }
 
 /** AI Mod görevleri her zaman Muse Glimmer ile başlar (yedeği Claude); MUSE_TASKS'tan bağımsız. */
-export const AIMODE_MUSE_TASKS: Task[] = ["aimode", "compare", "vet", "negotiate"];
+export const AIMODE_MUSE_TASKS: Task[] = ["aimode", "compare", "vet", "negotiate", "offers"];
 
 export function museTasks(): Task[] {
   const fromEnv = (process.env.MUSE_TASKS ?? DEFAULTS.museTasks)
@@ -114,7 +114,9 @@ export function noteModelError(err: unknown): boolean {
     blockedUntil = Date.now() + BLOCK_MS;
     blockReason = /credit card|customer_verification/i.test(msg)
       ? "Model erişimi yok: AI Gateway kredisi için kart gerekli"
-      : `Model erişimi yok: ${msg.slice(0, 120)}`;
+      : msg.startsWith("Model erişimi yok")
+        ? msg.slice(0, 160)
+        : `Model erişimi yok: ${msg.slice(0, 120)}`;
   }
   return access;
 }

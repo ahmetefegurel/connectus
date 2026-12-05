@@ -3,10 +3,10 @@ import { Shell } from "@/components/shell";
 
 const ROLES = [
   {
-    href: "/uretici",
+    href: "/uretici/ai",
     title: "Üretici",
     who: "Ayşe · Bursa Limonlu Örme",
-    text: "Firmanı bir kez anlat, belgeni yükle; AI profilini doldursun ve doğrulasın.",
+    text: "AI Mod: uygun talepleri bul, güven skorunu yükselt, doğru teklifi ver. Profil ve belgeler bir tık ötede.",
     ready: true,
   },
   {

@@ -40,3 +40,12 @@ describe("erişim kesici", () => {
     expect(modelBlocked()).toMatch(/kart gerekli/);
   });
 });
+
+describe("erişim kesici mesajı", () => {
+  it("kendini tekrar sarmaz", async () => {
+    const { modelBlocked, noteModelError } = await import("./client");
+    noteModelError(new Error("Model erişimi yok: AI_GATEWAY_API_KEY ortam değişkeni eksik (.env.local)"));
+    noteModelError(new Error(modelBlocked()!));
+    expect(modelBlocked()!.match(/Model erişimi yok/g)).toHaveLength(1);
+  });
+});

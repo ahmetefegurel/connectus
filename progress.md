@@ -1,6 +1,6 @@
 # ConnectUs · İlerleme
 
-_Son güncelleme: 5 Ara 17:05_
+_Son güncelleme: 5 Ara 17:40_
 
 **Ne:** Tekstil üreticilerini (İstanbul + Bursa) doğrulayıp alıcıyla eşleştiren B2B web uygulaması. Case **A3: Economy & Productivity**.
 **Demo:** Ayşe (üretici) ürünlerini yazar, sohbetle profilini doldurur, belge yükler → Kerem (alıcı) tek cümle talep yazar, Ayşe'yi uygun üreticiler arasında görür → teklif.
@@ -18,6 +18,8 @@ _Son güncelleme: 5 Ara 17:05_
 - S6 teklif akışı: Ayşe isimsiz talebi görür ve teklif verir (/uretici/talepler); Kerem teklifleri tabloda karşılaştırır (/alici/teklifler); 2 rakip teklif tohumdan, "örnek teklif" etiketli
 - S7 şeffaflık paneli: her ekranda sağ altta "AI paneli"; her çağrının amacı, modeli, tool çağrıları, dönen JSON, süre, token, maliyet; yedeğe düşüşler de kayıtlı
 - **AI Mod** (`/alici/ai`, Alibaba AI Mode benzeri, Muse Glimmer öncelikli): tek kutu + sekmeler + örnek görevler; ajan adımları ve kartlar canlı akar. Sekme 1 **Kaynak bulma ve karşılaştırma** hazır (en iyi 2-5 üretici yan yana, tavsiye, artı/eksi, sorulacaklar)
+- **Üretici AI Mod** (`/uretici/ai`, Muse öncelikli): Fırsatlar (uygun talepler), Profil ve güven (hangi adım kaç puan, elenme nedenleri), Teklif asistanı (anonim piyasa aralığı, fiyat aralığı, termin, not taslağı); üreticiye özel örnek sorular
+- AI Mod ekranı iki taraf için tek ortak bileşen (`components/aimode/ai-mode-view.tsx`)
 - **Demo döngüsü uçtan uca çalışıyor** (modelsiz, yedeklerle): sertifika sonrası Ayşe aramada 1. sırada
 
 ## Sırada
