@@ -49,7 +49,7 @@ export async function membershipRoutes(app: FastifyInstance) {
     ]);
     const gross30 = sales?.gross ?? 0;
     const net30 = sales?.net ?? 0;
-    // Son 30 günlük satışla her paketin aylık maliyeti: üyelik + hizmet bedeli (KDV hariç satış üzerinden)
+    // Son 30 günlük satışla her paketin aylık maliyeti: üyelik + güvenli ödeme bedeli (KDV hariç satış üzerinden)
     const compare = MEMBERSHIP_PLANS.map((p) => ({
       tier: p.tier,
       monthlyCost: p.monthlyPrice + Math.round((net30 * p.feeRateBps) / 10_000),

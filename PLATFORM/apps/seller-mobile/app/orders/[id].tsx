@@ -168,8 +168,8 @@ function SettlementCard({ s }: { s: Settlement }) {
     <Card>
       <Text style={styles.title}>{SETTLEMENT_LABELS[s.kind] ?? s.kind}</Text>
       <Row label="Mal bedeli (KDV dahil)" value={formatTL(s.goodsGross)} />
-      <Row label="Platform hizmet bedeli" value={`− ${formatTL(s.platformFee)}`} />
-      <Row label="Hizmet bedeli KDV" value={`− ${formatTL(s.platformFeeVat)}`} />
+      <Row label="Platform güvenli ödeme bedeli" value={`− ${formatTL(s.platformFee)}`} />
+      <Row label="Güvenli ödeme bedeli KDV" value={`− ${formatTL(s.platformFeeVat)}`} />
       <Row label="Ödeme işlem bedeli" value={`− ${formatTL(s.paymentFee)}`} />
       <Row label="Stopaj" value={`− ${formatTL(s.stopaj)}`} />
       <Row label="Hesabınıza geçen" value={formatTL(s.payout)} />

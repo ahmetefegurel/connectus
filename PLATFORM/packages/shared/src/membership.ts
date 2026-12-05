@@ -12,7 +12,7 @@ export interface MembershipPlan {
   monthlyPrice: number;
   /** Yıllık ödemede aylık karşılığı, kuruş */
   yearlyMonthlyPrice: number;
-  /** Hizmet bedeli (komisyon), bps */
+  /** Güvenli ödeme bedeli (komisyon), bps */
   feeRateBps: number;
   /** Aynı anda yayında olabilecek ürün sayısı (null = sınırsız) */
   maxActiveProducts: number | null;
@@ -41,18 +41,18 @@ export const MEMBERSHIP_PLANS: MembershipPlan[] = [
     badge: null,
     perks: [
       "25 ürüne kadar yayın",
-      "Ayda 10 teklif talebine teklif",
+      "Ayda 10 geri teklif (alıcı taleplerine)",
       "AI Ürün Stüdyosu ve AI cevap önerisi",
       "Teslim onaylı ödeme ve e-fatura entegrasyonu",
-      "%3 hizmet bedeli (KDV hariç tutardan)",
+      "%3 güvenli ödeme bedeli (KDV hariç tutardan)",
     ],
   },
   {
     tier: "GUMUS",
     name: "Gümüş Tedarikçi",
     tagline: "Düzenli satan toptancılar için",
-    monthlyPrice: 149_000,
-    yearlyMonthlyPrice: 119_000,
+    monthlyPrice: 99_900,
+    yearlyMonthlyPrice: 79_900,
     feeRateBps: 250,
     maxActiveProducts: 200,
     monthlyQuotes: 60,
@@ -61,18 +61,18 @@ export const MEMBERSHIP_PLANS: MembershipPlan[] = [
     badge: "Gümüş Tedarikçi",
     perks: [
       "200 ürüne kadar yayın",
-      "Ayda 60 teklif talebine teklif",
+      "Ayda 60 geri teklif (alıcı taleplerine)",
       "Aramada öne çıkma (+%15 sıralama ağırlığı)",
       "“Gümüş Tedarikçi” rozeti",
-      "%2,5 hizmet bedeli (KDV hariç tutardan)",
+      "%2,5 güvenli ödeme bedeli (KDV hariç tutardan)",
     ],
   },
   {
     tier: "ALTIN",
     name: "Altın Tedarikçi",
     tagline: "Üretici ve büyük toptancılar için",
-    monthlyPrice: 399_000,
-    yearlyMonthlyPrice: 319_000,
+    monthlyPrice: 249_900,
+    yearlyMonthlyPrice: 199_900,
     feeRateBps: 200,
     maxActiveProducts: null,
     monthlyQuotes: null,
@@ -80,11 +80,11 @@ export const MEMBERSHIP_PLANS: MembershipPlan[] = [
     homepageShowcase: true,
     badge: "Altın Tedarikçi",
     perks: [
-      "Sınırsız ürün ve teklif",
+      "Sınırsız ürün ve geri teklif",
       "Aramada en üst sıralar (+%30 sıralama ağırlığı)",
       "Ana sayfa “öne çıkanlar” vitrini",
       "“Altın Tedarikçi” rozeti",
-      "%2 hizmet bedeli (KDV hariç tutardan)",
+      "%2 güvenli ödeme bedeli (KDV hariç tutardan)",
     ],
   },
 ];

@@ -38,7 +38,39 @@ export interface Badge {
   earned: boolean;
   progress?: { cur: number; target: number; unit: string };
   action?: { label: string; href: string };
+  look: Look;
 }
+
+type Shape = "circle" | "octagon" | "gear" | "square" | "scallop" | "rosette" | "burst" | "hex" | "hexPoint";
+type Motif = "none" | "rays" | "rings" | "layers" | "grain" | "ticks" | "track" | "shelves";
+/** Her damganın kendine özgü görünüşü: şekil, renk, iç desen */
+interface Look {
+  shape: Shape;
+  from: string;
+  to: string;
+  /** Ortadaki disk */
+  core: string;
+  /** İkon ve desen rengi */
+  accent: string;
+  /** Çevre yazısı */
+  text: string;
+  motif: Motif;
+}
+const L = (shape: Shape, from: string, to: string, core: string, accent: string, text: string, motif: Motif = "none"): Look => ({ shape, from, to, core, accent, text, motif });
+const LOOKS: Record<string, Look> = {
+  saha: L("octagon", "#5866c4", "#1f2558", "#141836", "#f6d27a", "#e6e9ff", "rays"),
+  fabrika: L("gear", "#d1683a", "#5a2412", "#2a100a", "#ffb07a", "#ffe6d6"),
+  cinar: L("circle", "#b98448", "#4a2c14", "#2e1b0c", "#f2d3a0", "#fff0d8", "rings"),
+  e1: L("square", "#7fcf7a", "#1e6b3a", "#0e3a20", "#d4ffcc", "#f0fff0", "layers"),
+  fsc: L("scallop", "#3f9a6e", "#0f3a2a", "#0a2a1e", "#b9f0d2", "#e6fff2", "grain"),
+  iso: L("rosette", "#c2405c", "#4b0f20", "#2e0914", "#ffd0da", "#ffe8ee"),
+  sevk: L("circle", "#2aa3b8", "#0b3a4a", "#072a36", "#a8f2ff", "#e2fbff", "track"),
+  tez: L("circle", "#6b7dff", "#2414a0", "#140b5e", "#ffe66b", "#eef0ff", "ticks"),
+  usta: L("burst", "#ffd86b", "#b8780f", "#3a2506", "#ffe9a8", "#3a2506"),
+  zemin: L("hex", "#8a9bb2", "#2b3546", "#1a212d", "#e8eef7", "#f2f6fb"),
+  yol: L("hexPoint", "#ee8a3c", "#8a3410", "#3e1606", "#ffd2a8", "#fff1e6", "track"),
+  raf: L("square", "#9a5fb5", "#3a1c4c", "#24112f", "#f0d4ff", "#f8ecff", "shelves"),
+};
 
 const PROFILE = "/satici/profil-ai";
 
@@ -53,7 +85,7 @@ export function computeBadges(src: BadgeSource, trust: BadgeTrust | null): Badge
       : declared.has(code)
         ? `${label} beyan ettin; belgeyi yüklersen damga gelir`
         : `${label} belgesini yükle, AI kontrolünden geçsin`;
-  const list: Badge[] = [
+  const list: Omit<Badge, "look">[] = [
     {
       id: "saha",
       name: "Atölyesi görüldü",
@@ -166,39 +198,122 @@ export function computeBadges(src: BadgeSource, trust: BadgeTrust | null): Badge
       action: { label: "Katalog aktar", href: "/satici/urun-ekle?yol=katalog" },
     },
   ];
-  return list;
+  return list.map((b) => ({ ...b, look: LOOKS[b.id]! }));
 }
 
-/** Mühür: çevresinde dönen yazı, ortada ikon. Kazanılmamışsa kesik çizgi ve ilerleme yayı. */
+/** Şeklin dış çizgisi (100×100 kutu, merkez 50,50) */
+function shapePath(shape: Shape, R = 47): string {
+  const pts: [number, number][] = [];
+  const P = (r: number, t: number) => pts.push([50 + r * Math.cos(t), 50 + r * Math.sin(t)]);
+  const poly = () => "M" + pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join("L") + "Z";
+  switch (shape) {
+    case "octagon":
+      for (let i = 0; i < 8; i++) P(R + 1, (Math.PI / 4) * i + Math.PI / 8);
+      return poly();
+    case "hex":
+      for (let i = 0; i < 6; i++) P(R + 2, (Math.PI / 3) * i);
+      return poly();
+    case "hexPoint":
+      for (let i = 0; i < 6; i++) P(R + 2, (Math.PI / 3) * i + Math.PI / 6);
+      return poly();
+    case "gear": {
+      const n = 14;
+      for (let i = 0; i < n; i++) {
+        const t = (2 * Math.PI * i) / n;
+        const w = Math.PI / n;
+        P(R - 5, t - w * 0.62);
+        P(R + 1, t - w * 0.34);
+        P(R + 1, t + w * 0.34);
+        P(R - 5, t + w * 0.62);
+      }
+      return poly();
+    }
+    case "burst":
+      for (let i = 0; i < 48; i++) P(i % 2 ? R - 5 : R + 1, (Math.PI * i) / 24);
+      return poly();
+    case "scallop":
+    case "rosette": {
+      const n = shape === "scallop" ? 10 : 18;
+      const d = shape === "scallop" ? 5 : 3.2;
+      for (let i = 0; i < 360; i++) {
+        const t = (2 * Math.PI * i) / 360;
+        P(R - d + d * Math.abs(Math.cos((n * t) / 2)), t);
+      }
+      return poly();
+    }
+    case "square":
+      return "M18,4H82A14,14 0 0 1 96,18V82A14,14 0 0 1 82,96H18A14,14 0 0 1 4,82V18A14,14 0 0 1 18,4Z";
+    default:
+      return `M${50 - R},50a${R},${R} 0 1,0 ${2 * R},0a${R},${R} 0 1,0 ${-2 * R},0Z`;
+  }
+}
+
+/** Ortadaki diskin deseni */
+function MotifArt({ motif, color, clip }: { motif: Motif; color: string; clip: string }) {
+  const st = { stroke: color, fill: "none", opacity: 0.32 } as const;
+  switch (motif) {
+    case "rings":
+      return <g clipPath={`url(#${clip})`} style={st} strokeWidth={1}>{[5, 9.5, 14, 18.5, 23].map((r) => <circle key={r} cx={50.6} cy={49.4} r={r} />)}</g>;
+    case "layers":
+      return <g clipPath={`url(#${clip})`} style={st} strokeWidth={1.4}>{[28, 33, 38, 43, 57, 62, 67, 72].map((y) => <line key={y} x1={20} x2={80} y1={y} y2={y} />)}</g>;
+    case "shelves":
+      return <g clipPath={`url(#${clip})`} style={{ ...st, opacity: 0.4 }} strokeWidth={2}>{[33, 67].map((y) => <line key={y} x1={20} x2={80} y1={y} y2={y} />)}</g>;
+    case "grain":
+      return (
+        <g clipPath={`url(#${clip})`} style={st} strokeWidth={1}>
+          {[30, 36, 42, 58, 64, 70].map((y, i) => <path key={y} d={`M20,${y} C35,${y - 4 + i} 45,${y + 5} 60,${y} S75,${y - 3} 82,${y + 1}`} />)}
+        </g>
+      );
+    case "rays":
+      return <g clipPath={`url(#${clip})`} style={st} strokeWidth={1.1}>{Array.from({ length: 16 }, (_, i) => { const t = (Math.PI * i) / 8; return <line key={i} x1={50 + 15 * Math.cos(t)} y1={50 + 15 * Math.sin(t)} x2={50 + 27 * Math.cos(t)} y2={50 + 27 * Math.sin(t)} />; })}</g>;
+    case "ticks":
+      return <g style={{ ...st, opacity: 0.75 }} strokeWidth={1.6} strokeLinecap="round">{Array.from({ length: 12 }, (_, i) => { const t = (Math.PI * i) / 6; const r1 = i % 3 ? 23.5 : 21; return <line key={i} x1={50 + r1 * Math.cos(t)} y1={50 + r1 * Math.sin(t)} x2={50 + 25.5 * Math.cos(t)} y2={50 + 25.5 * Math.sin(t)} />; })}</g>;
+    case "track":
+      return <circle cx={50} cy={50} r={24} style={{ ...st, opacity: 0.6 }} strokeWidth={1.4} strokeDasharray="4 3" />;
+    default:
+      return null;
+  }
+}
+
+/** Mühür: kendine özgü şekil, renk ve desen; çevresinde dönen yazı. Kazanılmamışsa kesik çizgi ve ilerleme yayı. */
 export function Seal({ badge, size = 88, tilt = 0 }: { badge: Badge; size?: number; tilt?: number }) {
   const uid = useId().replace(/:/g, "");
+  const lk = badge.look;
+  const on = badge.earned;
   const ringText = `${badge.ring} · AL GÖTÜR · `;
   const p = badge.progress ? Math.max(0, Math.min(1, badge.progress.cur / badge.progress.target)) : 0;
-  const C = 2 * Math.PI * 46;
+  const C = 2 * Math.PI * 49;
+  const outline = shapePath(lk.shape);
   return (
-    <span className={`seal${badge.earned ? " on" : ""}`} style={{ width: size, height: size, transform: badge.earned && tilt ? `rotate(${tilt}deg)` : undefined }} aria-hidden>
+    <span className={`seal${on ? " on" : ""}`} style={{ width: size, height: size, transform: on && tilt ? `rotate(${tilt}deg)` : undefined }} aria-hidden>
       <svg viewBox="0 0 100 100" width={size} height={size}>
         <defs>
           <path id={`r${uid}`} d="M50,50 m-35,0 a35,35 0 1,1 70,0 a35,35 0 1,1 -70,0" />
-          <radialGradient id={`g${uid}`} cx="35%" cy="30%" r="80%">
-            <stop offset="0%" stopColor="#d38d5c" />
-            <stop offset="55%" stopColor="#a45630" />
-            <stop offset="100%" stopColor="#5d2e1c" />
+          <linearGradient id={`g${uid}`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={lk.from} />
+            <stop offset="100%" stopColor={lk.to} />
+          </linearGradient>
+          <radialGradient id={`h${uid}`} cx="30%" cy="22%" r="70%">
+            <stop offset="0%" stopColor="#fff" stopOpacity="0.38" />
+            <stop offset="60%" stopColor="#fff" stopOpacity="0" />
           </radialGradient>
+          <clipPath id={`c${uid}`}>
+            <circle cx="50" cy="50" r="26.5" />
+          </clipPath>
         </defs>
-        <circle cx="50" cy="50" r="46" className="seal-face" style={badge.earned ? { fill: `url(#g${uid})` } : undefined} />
-        <circle cx="50" cy="50" r="42.5" className="seal-teeth" />
-        <circle cx="50" cy="50" r="27" className="seal-inner" />
-        <text className="seal-ring">
+        <path d={outline} className="seal-face" style={on ? { fill: `url(#g${uid})` } : { stroke: lk.from }} />
+        {on && <path d={outline} style={{ fill: `url(#h${uid})` }} />}
+        <path d={shapePath(lk.shape, 41.5)} className="seal-teeth" style={on ? { stroke: lk.text, opacity: 0.35 } : undefined} />
+        <circle cx="50" cy="50" r="27" className="seal-inner" style={on ? { fill: lk.core, stroke: lk.accent, strokeOpacity: 0.55 } : undefined} />
+        {on && <MotifArt motif={lk.motif} color={lk.accent} clip={`c${uid}`} />}
+        <text className="seal-ring" style={on ? { fill: lk.text } : undefined}>
           <textPath href={`#r${uid}`} textLength={2 * Math.PI * 35 - 2} lengthAdjust="spacing">
             {ringText}
           </textPath>
         </text>
-        {!badge.earned && p > 0 && (
-          <circle cx="50" cy="50" r="46" className="seal-progress" strokeDasharray={`${p * C} ${C}`} transform="rotate(-90 50 50)" />
-        )}
+        {!on && p > 0 && <circle cx="50" cy="50" r="49" className="seal-progress" strokeDasharray={`${p * C} ${C}`} transform="rotate(-90 50 50)" />}
       </svg>
-      <span className="seal-ico">
+      <span className="seal-ico" style={on ? { color: lk.accent } : undefined}>
         <Icon name={badge.icon} size={Math.round(size * 0.27)} />
       </span>
     </span>

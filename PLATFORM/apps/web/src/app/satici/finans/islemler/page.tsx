@@ -22,7 +22,7 @@ export default function SellerTransactions() {
       <PageHead eyebrow="Firmam · Finans" title="İşlem" accent="geçmişi" />
       <p className="muted" style={{ maxWidth: "72ch" }}>
         Her satır, ödeme kuruluşunun hesabınıza yaptığı bir aktarımı veya itiraz sonucunda alıcıya yapılan iadeyi gösterir. Net aktarım = brüt
-        − hizmet bedeli − KDV − işlem bedeli − stopaj.
+        − güvenli ödeme bedeli − KDV − işlem bedeli − stopaj.
       </p>
       <ErrorBox error={error} />
       {!data && !error && <div className="empty">Yükleniyor…</div>}
@@ -37,7 +37,7 @@ export default function SellerTransactions() {
                   <th>İşlem</th>
                   <th>Sipariş</th>
                   <th className="r">Brüt</th>
-                  <th className="r">Hizmet bedeli</th>
+                  <th className="r">Güvenli ödeme bedeli</th>
                   <th className="r">KDV</th>
                   <th className="r">İşlem bedeli</th>
                   <th className="r">Stopaj</th>

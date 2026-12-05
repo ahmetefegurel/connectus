@@ -27,9 +27,9 @@ export function PeriodToggle({ period, setPeriod }: { period: Period; setPeriod:
 }
 
 const ROWS: { label: string; get: (p: MembershipPlan) => string }[] = [
-  { label: "Hizmet bedeli (komisyon)", get: (p) => `%${(p.feeRateBps / 100).toLocaleString("tr-TR")}` },
+  { label: "Güvenli ödeme bedeli (komisyon)", get: (p) => `%${(p.feeRateBps / 100).toLocaleString("tr-TR")}` },
   { label: "Yayındaki ürün", get: (p) => (p.maxActiveProducts == null ? "Sınırsız" : String(p.maxActiveProducts)) },
-  { label: "Aylık teklif hakkı", get: (p) => (p.monthlyQuotes == null ? "Sınırsız" : String(p.monthlyQuotes)) },
+  { label: "Aylık geri teklif hakkı", get: (p) => (p.monthlyQuotes == null ? "Sınırsız" : String(p.monthlyQuotes)) },
   { label: "Arama sıralaması", get: (p) => (p.searchBoost > 1 ? `+%${Math.round((p.searchBoost - 1) * 100)}` : "Standart") },
   { label: "Ana sayfa vitrini", get: (p) => (p.homepageShowcase ? "Var" : "—") },
   { label: "Rozet", get: (p) => p.badge ?? "—" },
@@ -141,7 +141,7 @@ export function PlanTable() {
 }
 
 export function usePeriod() {
-  return useState<Period>("YEARLY");
+  return useState<Period>("MONTHLY");
 }
 
 export { planFor };

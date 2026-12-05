@@ -267,7 +267,7 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
     expect(o.status).toBe("COMPLETED");
     expect(o.settlements).toHaveLength(1);
     const s = o.settlements[0];
-    // Demo satıcı Gümüş pakette: hizmet bedeli KDV hariç tutarın %2,5'i (Başlangıç %3)
+    // Demo satıcı Gümüş pakette: güvenli ödeme bedeli KDV hariç tutarın %2,5'i (Başlangıç %3)
     expect(s.platformFee).toBe(Math.round(o.net * 0.025));
     expect(s.stopaj).toBe(Math.round(o.net * 0.01));
     expect(s.payout).toBe(o.gross - s.platformFee - s.platformFeeVat - s.paymentFee - s.stopaj);

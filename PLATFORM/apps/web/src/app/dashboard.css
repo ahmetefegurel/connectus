@@ -34,7 +34,7 @@
 .kpi-top { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 .kpi-ico { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--copper-tint); color: var(--copper-deep); flex-shrink: 0; }
 .kpi-label { font-size: 14px; font-weight: 600; color: var(--ink-2); letter-spacing: -0.01em; line-height: 1.2; }
-.kpi-value { font-size: clamp(20px, 16cqi, 30px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1.05; color: var(--ink); }
+.kpi-value { font-size: clamp(20px, 16cqi, 30px); overflow-wrap: anywhere; font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1.05; color: var(--ink); }
 .kpi-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 20px; }
 .kpi-hint { font-size: 13px; color: var(--ink-3); line-height: 1.35; }
 .trend { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
@@ -168,18 +168,18 @@
 /* ── Al Götür damgaları (rozetler): mühür görünümü ── */
 .seal { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; transition: transform 300ms var(--ease-pop); }
 .seal svg { display: block; overflow: visible; }
-.seal-face { fill: var(--stone); stroke: var(--line-2); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.seal-teeth { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 1 2.6; }
-.seal-inner { fill: var(--paper); stroke: var(--line-2); stroke-width: 1; }
-.seal-ring { font-family: var(--font-mono, ui-monospace, monospace); font-size: 7.6px; font-weight: 600; letter-spacing: 0.5px; fill: var(--ink-3); }
+/* Kazanılmamış: renksiz, kesik çizgili taslak. Kazanılanın renkleri satır içi gelir (her damgaya özgü). */
+.seal:not(.on) .seal-face { fill: var(--stone); stroke: var(--line-2); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.seal-teeth { fill: none; stroke-width: 0.9; stroke-dasharray: 1 2.6; }
+.seal:not(.on) .seal-teeth { stroke: var(--line); }
+.seal:not(.on) .seal-inner { fill: var(--paper); stroke: var(--line-2); stroke-width: 1; }
+.seal.on .seal-inner { stroke-width: 1.2; }
+.seal-ring { font-family: var(--font-mono), ui-monospace, monospace; font-size: 7.6px; font-weight: 700; letter-spacing: 0.5px; }
+.seal:not(.on) .seal-ring { fill: var(--ink-3); }
 .seal-progress { fill: none; stroke: var(--copper); stroke-width: 3; stroke-linecap: round; }
-.seal-ico { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-3); }
-.seal.on .seal-face { stroke: none; }
-.seal.on .seal-teeth { stroke: rgba(251,243,232,.55); }
-.seal.on .seal-inner { fill: var(--ink); stroke: rgba(251,243,232,.5); stroke-width: 1.2; }
-.seal.on .seal-ring { fill: var(--copper-ink); }
-.seal.on .seal-ico { color: var(--copper-glow); }
-.seal.on { filter: drop-shadow(0 8px 12px rgba(93,46,28,.28)); }
+.seal-ico { position: absolute; inset: 0; display: grid; place-items: center; }
+.seal:not(.on) .seal-ico { color: var(--ink-3); }
+.seal.on { filter: drop-shadow(0 9px 12px rgba(30,26,23,.28)); }
 .badge-item:hover .seal.on { transform: rotate(0deg) scale(1.06) !important; }
 
 .badge-count { font-size: 14px; color: var(--ink-2); background: var(--paper-2); border-radius: 999px; padding: 6px 12px; }
@@ -210,11 +210,12 @@
 .rfq-score strong { font-size: 26px; line-height: 1; letter-spacing: -0.04em; }
 .rfq-score span { font-size: 11px; font-weight: 700; margin-top: 3px; }
 .rfq-specs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.rfq-spec { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 16px; background: var(--paper); border: 1px solid var(--line); min-width: 0; }
+.rfq-spec { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--paper); border: 1px solid var(--line); min-width: 0; }
 .rfq-spec.strong { background: var(--copper-tint); border-color: var(--copper-glow); }
-.rfq-spec-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.rfq-spec-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.rfq-spec-label svg { color: var(--copper); }
 .rfq-spec.strong .rfq-spec-label { color: var(--copper-deep); }
-.rfq-spec-value { font-size: 19px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rfq-spec-value { font-size: 21px; font-weight: 700; letter-spacing: -0.03em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rfq-spec-sub { font-size: 12px; color: var(--ink-3); }
 .rfq-desc { margin: 0; padding: 10px 14px; border-left: 3px solid var(--copper-glow); background: var(--paper); border-radius: 0 12px 12px 0; font-size: 14.5px; color: var(--ink-2); white-space: pre-wrap; }
 .rfq-fit { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; font-size: 14px; }
@@ -242,7 +243,8 @@
 .rfq-input-hint { font-size: 12.5px; color: var(--ink-3); }
 .rfq-sum { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 16px; background: var(--ink); color: var(--paper); }
 .rfq-sum > div:first-child { display: flex; flex-direction: column; gap: 2px; }
-.rfq-sum .rfq-spec-label, .rfq-sum .subtle { color: rgba(241,236,227,.7); }
+.rfq-sum .rfq-spec-label, .rfq-sum .subtle { color: rgba(241,236,227,.75); }
+.rfq-sum .rfq-spec-label svg { color: var(--copper-glow); }
 .rfq-sum-value { font-size: 26px; font-weight: 700; letter-spacing: -0.04em; }
 @media (max-width: 1000px) { .rfq-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .rfq-inputs { grid-template-columns: 1fr; } }

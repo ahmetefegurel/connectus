@@ -145,7 +145,7 @@ export async function pnlRoutes(app: FastifyInstance) {
         { key: "netSales", label: "Net satış", amount: netSales, total: true, bps: 10_000 },
         { key: "cogs", label: "Satılan malın maliyeti (SMM)", amount: -cogs, bps: -pct(cogs), note: estimatedLines ? `${estimatedLines} kalemde maliyet girilmemiş, %${DEFAULT_COST_RATIO * 100} varsayıldı` : undefined },
         { key: "grossProfit", label: "Brüt kâr", amount: grossProfit, total: true, bps: pct(grossProfit) },
-        { key: "platformFee", label: `Platform hizmet bedeli (%${(feeRate / 100).toLocaleString("tr-TR")})`, amount: -platformFee, bps: -pct(platformFee) },
+        { key: "platformFee", label: `Platform güvenli ödeme bedeli (%${(feeRate / 100).toLocaleString("tr-TR")})`, amount: -platformFee, bps: -pct(platformFee) },
         { key: "paymentFee", label: "Ödeme işlem bedeli", amount: -paymentFee, bps: -pct(paymentFee) },
         { key: "membership", label: `Üyelik (${plan.name})`, amount: -membership, bps: -pct(membership) },
         { key: "logistics", label: `Kargo ve ambalaj (net satışın %${(fin.logisticsBps / 100).toLocaleString("tr-TR")}'i)`, amount: -logistics, bps: -pct(logistics) },
@@ -188,7 +188,7 @@ export async function pnlRoutes(app: FastifyInstance) {
         stopajWithheld: stopaj,
         deductible: [
           { label: "Satılan malın maliyeti (alış faturaları)", amount: cogs },
-          { label: "Platform hizmet bedeli (Al Götür faturası)", amount: platformFee },
+          { label: "Platform güvenli ödeme bedeli (Al Götür faturası)", amount: platformFee },
           { label: "Ödeme işlem bedeli (PSP faturası)", amount: paymentFee },
           { label: "Üyelik ücreti (Al Götür faturası)", amount: membership },
           { label: "Kargo ve ambalaj", amount: logistics },

@@ -319,7 +319,7 @@ export async function rfqRoutes(app: FastifyInstance) {
       })
       .onConflictDoNothing()
       .returning();
-    if (!created) throw conflict("DUPLICATE_QUOTE", "Bu talebe zaten teklif verdiniz");
+    if (!created) throw conflict("DUPLICATE_QUOTE", "Bu talebe zaten geri teklif verdiniz");
     return reply.status(201).send(created);
   });
 }

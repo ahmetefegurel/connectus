@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { planFor } from "@tedarikhub/shared";
 import { buildApp } from "./app";
 import { createDb, type DbHandle } from "./db/client";
 import { mockIntegrations } from "./integrations";
@@ -53,7 +54,7 @@ describe("satıcı üyelik paketleri", () => {
   it("yükseltme komisyonu düşürür, rozet ürün listesinde görünür", async () => {
     const r = await call("POST", "/membership/subscribe", "s1", { tier: "ALTIN", period: "YEARLY" });
     expect(r.status).toBe(200);
-    expect(r.body.charged).toBe(319_000 * 12);
+    expect(r.body.charged).toBe(planFor("ALTIN").yearlyMonthlyPrice * 12);
     const me = await call("GET", "/membership/me", "s1");
     expect(me.body.tier).toBe("ALTIN");
     expect(me.body.feeRateBps).toBe(200);

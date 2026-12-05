@@ -71,8 +71,8 @@ export default function MyPlan() {
       {data && plan && (
         <>
           <div className="kpi-grid">
-            <Kpi accent label="Mevcut paket" value={plan.name} hint={<TierBadge tier={data.tier} /> } />
-            <Kpi label="Hizmet bedeli" value={`%${(data.feeRateBps / 100).toLocaleString("tr-TR")}`} hint="tamamlanan siparişin mal bedelinden" />
+            <Kpi accent label="Mevcut paket" value={plan.name.replace(" Tedarikçi", "")} hint={data.tier === "BASLANGIC" ? "Ücretsiz paket" : <TierBadge tier={data.tier} />} />
+            <Kpi label="Güvenli ödeme bedeli" value={`%${(data.feeRateBps / 100).toLocaleString("tr-TR")}`} hint="tamamlanan siparişin mal bedelinden" />
             <Kpi label="Yenileme" value={data.renewsAt ? fmtDate(data.renewsAt) : "—"} hint={data.period === "YEARLY" ? "Yıllık ödeme" : data.period === "MONTHLY" ? "Aylık ödeme" : "Ücretsiz paket"} />
             <Kpi label="Son 30 gün satış" value={formatTL(data.last30DaysGross)} hint="maliyet karşılaştırmasında kullanılır" />
           </div>
@@ -81,12 +81,12 @@ export default function MyPlan() {
             <div className="card stack">
               <h3 style={{ margin: 0 }}>Kullanım</h3>
               <Usage label="Yayındaki ürün" used={data.usage.activeProducts} max={data.usage.maxActiveProducts} />
-              <Usage label="Bu ay verilen teklif" used={data.usage.quotesThisMonth} max={data.usage.monthlyQuotes} />
-              <p className="subtle" style={{ margin: 0 }}>Limit dolunca yeni ürün yayınlanamaz ve teklif verilemez; paket yükseltince hemen açılır.</p>
+              <Usage label="Bu ay verilen geri teklif" used={data.usage.quotesThisMonth} max={data.usage.monthlyQuotes} />
+              <p className="subtle" style={{ margin: 0 }}>Limit dolunca yeni ürün yayınlanamaz ve geri teklif verilemez; paket yükseltince hemen açılır.</p>
             </div>
             <div className="card stack">
               <h3 style={{ margin: 0 }}>Senin satışınla aylık maliyet</h3>
-              <p className="subtle" style={{ margin: 0 }}>Üyelik ücreti (aylık) + son 30 günlük KDV hariç satışına göre hizmet bedeli</p>
+              <p className="subtle" style={{ margin: 0 }}>Üyelik ücreti (aylık) + son 30 günlük KDV hariç satışına göre güvenli ödeme bedeli</p>
               {data.compare.map((c) => {
                 const p = planFor(c.tier);
                 const max = Math.max(...data.compare.map((x) => x.monthlyCost), 1);
@@ -138,7 +138,7 @@ export default function MyPlan() {
                   </td>
                 </tr>
                 <tr>
-                  <td className="muted">Yeni hizmet bedeli</td>
+                  <td className="muted">Yeni güvenli ödeme bedeli</td>
                   <td className="r num">%{(pendingPlan.feeRateBps / 100).toLocaleString("tr-TR")}</td>
                 </tr>
               </tbody>

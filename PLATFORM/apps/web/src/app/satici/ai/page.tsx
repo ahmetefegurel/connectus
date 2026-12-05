@@ -55,7 +55,7 @@ type Tab = "firsat" | "profil" | "teklif";
 const TABS: { k: Tab; title: string; text: string; qs: string[] }[] = [
   { k: "firsat", title: "Fırsatlar", text: "Şartlarına uyduğun açık talepler", qs: ["Bana uygun hangi talepler var?", "Hangi taleplere neden giremiyorum?"] },
   { k: "profil", title: "Profil ve güven", text: "Güven skorunu artıracak adımlar", qs: ["Güven skorumu nasıl artırırım?", "Hangi belgeyi yüklemeliyim?"] },
-  { k: "teklif", title: "Teklif asistanı", text: "Fiyat aralığı, termin ve not", qs: ["Bu talebe ne fiyat vermeliyim?", "Teklif notumu yaz"] },
+  { k: "teklif", title: "Geri teklif asistanı", text: "Fiyat aralığı, termin ve not", qs: ["Bu talebe ne fiyat vermeliyim?", "Teklif notumu yaz"] },
 ];
 
 export default function SellerAi() {
@@ -132,13 +132,13 @@ export default function SellerAi() {
                       </div>
                       <div className="row" style={{ gap: 6 }}>
                         {o.certifications.map((c) => <span key={c} className="badge badge-brand">{cert(c)}</span>)}
-                        {o.quoted ? <span className="badge badge-info">Teklif verdiniz</span> : null}
+                        {o.quoted ? <span className="badge badge-info">Geri teklif verdiniz</span> : null}
                       </div>
                     </div>
                     <div className="subtle">{o.fit.facts.join(" · ")}</div>
                     <div className="row" style={{ flexWrap: "wrap" }}>
                       <button className="btn btn-sm" onClick={() => suggest(o.id)} disabled={sugFor !== null}>{sugFor === o.id ? "Hesaplanıyor…" : "Fiyat öner"}</button>
-                      {!o.quoted && <Link className="btn btn-sm btn-accent" href={`/satici/teklifler?q=${encodeURIComponent(o.title.split(" ").slice(0, 3).join(" "))}`}>Teklif ver</Link>}
+                      {!o.quoted && <Link className="btn btn-sm btn-accent" href={`/satici/teklifler?q=${encodeURIComponent(o.title.split(" ").slice(0, 3).join(" "))}`}>Geri teklif ver</Link>}
                     </div>
                   </div>
                 </div>
@@ -215,18 +215,18 @@ export default function SellerAi() {
                 </div>
                 <div className="breakdown">
                   <span className="subtle">Kataloğunuzdaki kademe</span><span>{sug.catalog ? `${formatTL(sug.catalog.unitPrice)} (${sug.catalog.title})` : "—"}</span>
-                  <span className="subtle">Benzer taleplere verilen</span><span>{sug.band ? `${formatTL(sug.band.min)} – ${formatTL(sug.band.max)} (${sug.band.n} teklif)` : "—"}</span>
+                  <span className="subtle">Benzer taleplere verilen</span><span>{sug.band ? `${formatTL(sug.band.min)} – ${formatTL(sug.band.max)} (${sug.band.n} geri teklif)` : "—"}</span>
                   <span className="subtle">Termin</span><span>{sug.leadNote}</span>
                   <span className="subtle">Kapasite</span><span>{sug.capacityNote}</span>
                 </div>
-                {sug.alreadyQuoted && <div className="alert alert-info">Bu talebe {formatTL(sug.alreadyQuoted.unitPrice)} / {sug.alreadyQuoted.leadTimeDays} gün teklif verdiniz.</div>}
+                {sug.alreadyQuoted && <div className="alert alert-info">Bu talebe {formatTL(sug.alreadyQuoted.unitPrice)} / {sug.alreadyQuoted.leadTimeDays} gün geri teklif verdiniz.</div>}
               </div>
               <div className="card stack">
-                <div className="eyebrow">Teklif notu taslağı</div>
+                <div className="eyebrow">Geri teklif notu taslağı</div>
                 <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{sug.note}</p>
                 <SourceTag source={sug.source} what="Not" />
                 {!sug.alreadyQuoted && (
-                  <Link className="btn btn-accent" href={`/satici/teklifler?q=${encodeURIComponent(sug.rfq.title.split(" ").slice(0, 3).join(" "))}`}>Talepler sayfasında teklif ver</Link>
+                  <Link className="btn btn-accent" href={`/satici/teklifler?q=${encodeURIComponent(sug.rfq.title.split(" ").slice(0, 3).join(" "))}`}>Talepler sayfasında geri teklif ver</Link>
                 )}
                 <span className="subtle">Talepler sayfasındaki “AI ile öner” düğmesi aynı öneriyi forma doldurur.</span>
               </div>

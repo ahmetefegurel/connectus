@@ -128,7 +128,7 @@ function QuoteForm({ rfq, products, onSent, onCancel }: { rfq: SellerRfq; produc
     <form className="rfq-quote" onSubmit={submit}>
       <div className="rfq-quote-head">
         <div>
-          <div className="eyebrow">Teklifin</div>
+          <div className="eyebrow">Geri teklifin</div>
           <strong>Fiyatı ve termini yaz, gönder</strong>
         </div>
         <button type="button" className="btn btn-sm" onClick={suggest} disabled={sugBusy}>
@@ -201,7 +201,7 @@ function QuoteForm({ rfq, products, onSent, onCancel }: { rfq: SellerRfq; produc
       <div className="row" style={{ gap: 10, justifyContent: "flex-end" }}>
         <button type="button" className="btn" onClick={onCancel} disabled={busy}>Vazgeç</button>
         <button className="btn btn-accent btn-lg" disabled={busy}>
-          {busy ? "Gönderiliyor…" : <>Teklifi gönder <Icon name="arrow" size={17} /></>}
+          {busy ? "Gönderiliyor…" : <>Geri teklifi gönder <Icon name="arrow" size={17} /></>}
         </button>
       </div>
     </form>
@@ -260,7 +260,7 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
       {q ? (
         <div className="alert alert-ok">
           <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
-            <strong>Teklifiniz gönderildi</strong>
+            <strong>Geri teklifiniz gönderildi</strong>
             <span className={`badge ${QUOTE_STATUS[q.status].tone}`}>{QUOTE_STATUS[q.status].label}</span>
           </div>
           <div style={{ marginTop: 6 }}>
@@ -275,13 +275,13 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
         <div className="rfq-foot">
           <span className="rfq-compete">
             {rfq.quoteCount === 0 ? (
-              <><strong>Henüz teklif yok</strong> · ilk teklifi sen ver</>
+              <><strong>Henüz geri teklif yok</strong> · ilk geri teklifi sen ver</>
             ) : (
-              <><strong className="num">{rfq.quoteCount} teklif</strong> verildi · rakip fiyatlar gizli</>
+              <><strong className="num">{rfq.quoteCount} geri teklif</strong> verildi · rakip fiyatlar gizli</>
             )}
           </span>
           <button className={`btn btn-lg ${fails ? "" : "btn-accent"}`} onClick={() => setOpen(true)}>
-            {fails ? "Yine de teklif ver" : "Teklif ver"} <Icon name="arrow" size={17} />
+            {fails ? "Yine de geri teklif ver" : "Geri teklif ver"} <Icon name="arrow" size={17} />
           </button>
         </div>
       )}
@@ -317,7 +317,7 @@ function SellerRfqs() {
         <button className={`chip${filter === "all" ? " active" : ""}`} onClick={() => setFilter("all")}>Tümü</button>
         <button className={`chip${filter === "match" ? " active" : ""}`} onClick={() => setFilter("match")}>Sektörüme uygun</button>
         <button className={`chip${filter === "ai" ? " active" : ""}`} onClick={() => setFilter("ai")}>Şartlarına uyduklarım (AI)</button>
-        <button className={`chip${filter === "pending" ? " active" : ""}`} onClick={() => setFilter("pending")}>Teklif vermediklerim</button>
+        <button className={`chip${filter === "pending" ? " active" : ""}`} onClick={() => setFilter("pending")}>Geri teklif vermediklerim</button>
       </div>
       <ErrorBox error={error} />
       {!data && !error && <div className="empty">Yükleniyor…</div>}

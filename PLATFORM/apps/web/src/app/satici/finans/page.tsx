@@ -28,7 +28,7 @@ export default function SellerBalance() {
         <Kpi icon="shield" label="Teslim onayı bekleyen" value={s ? formatTL(s.pendingInEscrow) : "…"} hint={s ? `${s.pendingOrderCount} sipariş · brüt, KDV dahil` : undefined} accent />
         <Kpi icon="wallet" label="Aktarılan (toplam)" value={s ? formatTL(s.releasedToDate) : "…"} hint={s ? `Brüt ${formatTL(s.releasedGrossToDate)} üzerinden` : undefined} />
         <Kpi icon="bolt" label="Bu ay satış" value={s ? formatTL(s.thisMonthGross) : "…"} hint={s ? `${s.thisMonthOrders} ödenmiş sipariş` : undefined} />
-        <Kpi icon="table" label="Kesintiler (toplam)" value={s ? formatTL(fees) : "…"} hint="Hizmet bedeli, KDV, işlem bedeli, stopaj" />
+        <Kpi icon="table" label="Kesintiler (toplam)" value={s ? formatTL(fees) : "…"} hint="Güvenli ödeme bedeli, KDV, işlem bedeli, stopaj" />
       </div>
 
       <div className="grid-2" style={{ alignItems: "start" }}>
@@ -56,9 +56,9 @@ export default function SellerBalance() {
           <h3 style={{ margin: 0 }}>Kesinti dökümü</h3>
           {s && (
             <div className="breakdown">
-              <span className="muted">Platform hizmet bedeli ({fmtBps(s.feeRates.platformFeeRate)}{s.feeRates.promotional ? ", promosyon" : ""})</span>
+              <span className="muted">Platform güvenli ödeme bedeli ({fmtBps(s.feeRates.platformFeeRate)}{s.feeRates.promotional ? ", promosyon" : ""})</span>
               <span className="num">{formatTL(s.feesBreakdown.platformFee)}</span>
-              <span className="muted">Hizmet bedeli KDV’si ({fmtBps(s.feeRates.platformFeeVatRate)})</span>
+              <span className="muted">Güvenli ödeme bedeli KDV’si ({fmtBps(s.feeRates.platformFeeVatRate)})</span>
               <span className="num">{formatTL(s.feesBreakdown.platformFeeVat)}</span>
               <span className="muted">Ödeme işlem bedeli (kartta {fmtBps(s.feeRates.cardFeeRate)}, havalede yok)</span>
               <span className="num">{formatTL(s.feesBreakdown.paymentFee)}</span>
@@ -74,7 +74,7 @@ export default function SellerBalance() {
               )}
             </div>
           )}
-          <p className="subtle">Hizmet bedeli faturası aylık kesilir. Stopaj platform tarafından beyan edilir; muhtasar dökümü işlem geçmişindedir. Taksit vade farkını alıcı öder, hakedişinizden düşülmez.</p>
+          <p className="subtle">Güvenli ödeme bedeli faturası aylık kesilir. Stopaj platform tarafından beyan edilir; muhtasar dökümü işlem geçmişindedir. Taksit vade farkını alıcı öder, hakedişinizden düşülmez.</p>
         </div>
       </div>
 
