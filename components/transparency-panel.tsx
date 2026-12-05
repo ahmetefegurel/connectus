@@ -87,7 +87,7 @@ export function TransparencyPanel() {
           setOpen(true);
           setFresh(0);
         }}
-        className="fixed bottom-5 left-5 z-40 flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white shadow-lg hover:bg-indigo-700"
+        className="flex items-center gap-2 rounded-full bg-indigo-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
       >
         <span className="relative flex h-2 w-2">
           {fresh > 0 && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />}

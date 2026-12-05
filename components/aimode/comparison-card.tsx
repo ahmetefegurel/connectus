@@ -27,15 +27,15 @@ export function ComparisonCard({ data }: { data: ComparisonResult }) {
   ];
 
   return (
-    <section className="rounded-2xl border border-neutral-200 bg-white p-4">
+    <section className="rounded-2xl border border-neutral-200 bg-white p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Karşılaştırma</h3>
+        <h3 className="text-lg font-semibold">Karşılaştırma</h3>
         <span className="rounded-full bg-orange-50 px-2.5 py-0.5 text-xs text-orange-700">Tavsiye: {modelLabel(data.meta)}</span>
       </div>
-      <p className="mt-1 text-sm text-neutral-700">{report.ozet}</p>
+      <p className="mt-1 text-base text-neutral-800">{report.ozet}</p>
 
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[680px] text-[15px]">
           <thead>
             <tr>
               <th className="w-36" />
@@ -43,7 +43,7 @@ export function ComparisonCard({ data }: { data: ComparisonResult }) {
                 <th key={r.id} className={`px-3 pb-2 text-left align-bottom font-medium ${r.id === best ? "rounded-t-xl bg-orange-50" : ""}`}>
                   {r.id === best && <span className="mb-1 inline-block rounded-full bg-orange-500 px-2 py-0.5 text-[11px] text-white">Önerilen</span>}
                   <p className="leading-snug">{r.name}</p>
-                  <p className="text-xs font-normal text-neutral-500">{r.city}</p>
+                  <p className="text-sm font-normal text-neutral-500">{r.city}</p>
                 </th>
               ))}
             </tr>
@@ -51,20 +51,20 @@ export function ComparisonCard({ data }: { data: ComparisonResult }) {
           <tbody>
             {metric.map(([label, cell]) => (
               <tr key={label} className="border-t border-neutral-100">
-                <td className="py-2 pr-3 text-xs text-neutral-500">{label}</td>
+                <td className="py-2.5 pr-3 text-sm text-neutral-600">{label}</td>
                 {rows.map((r) => (
-                  <td key={r.id} className={`px-3 py-2 ${r.id === best ? "bg-orange-50" : ""}`}>
+                  <td key={r.id} className={`px-3 py-2.5 ${r.id === best ? "bg-orange-50" : ""}`}>
                     {cell(r)}
                   </td>
                 ))}
               </tr>
             ))}
             <tr className="border-t border-neutral-100 align-top">
-              <td className="py-2 pr-3 text-xs text-neutral-500">Artı / eksi</td>
+              <td className="py-2.5 pr-3 text-sm text-neutral-600">Artı / eksi</td>
               {rows.map((r) => {
                 const pe = pros.get(r.id);
                 return (
-                  <td key={r.id} className={`px-3 py-2 text-xs ${r.id === best ? "rounded-b-xl bg-orange-50" : ""}`}>
+                  <td key={r.id} className={`px-3 py-2.5 text-sm ${r.id === best ? "rounded-b-xl bg-orange-50" : ""}`}>
                     {pe?.artilar.map((a) => (
                       <p key={a} className="text-emerald-700">+ {a}</p>
                     ))}
@@ -79,7 +79,7 @@ export function ComparisonCard({ data }: { data: ComparisonResult }) {
         </table>
       </div>
 
-      <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-sm">
+      <div className="mt-4 rounded-xl bg-neutral-50 p-4 text-[15px]">
         <p>
           <span className="font-medium">Neden önerilen: </span>
           {report.oneri.gerekce}
