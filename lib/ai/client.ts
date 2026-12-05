@@ -1,5 +1,6 @@
-// Tek model giriş noktası. Uygulamanın geri kalanı sağlayıcıyı bilmez;
-// LLM_PROVIDER değiştirmek yeterli (gateway | openrouter | together).
+// Tek model giriş noktası. Uygulamanın geri kalanı sağlayıcıyı ve model adını bilmez.
+// Model göreve göre seçilir: MUSE_TASKS listesindeki görevler Muse Glimmer'a,
+// diğerleri CHAT_MODEL'e (Claude) gider. Muse düşerse çağıran taraf fallbackModelId()'ye geçer.
 import { createGateway } from "@ai-sdk/gateway";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createTogetherAI } from "@ai-sdk/togetherai";
@@ -7,16 +8,14 @@ import type { EmbeddingModel, LanguageModel } from "ai";
 
 export type Provider = "gateway" | "openrouter" | "together";
 
-const DEFAULT_CHAT_MODEL: Record<Provider, string> = {
-  gateway: "meta/muse-glimmer-30b",
-  openrouter: "meta/muse-glimmer-30b",
-  together: "meta/muse-glimmer-30b",
-};
+/** Uygulamadaki model görevleri. llm_calls.amac alanına da bu yazılır. */
+export type Task = "rfq" | "hs" | "explain" | "discovery" | "summary" | "doc" | "offers" | "smoke";
 
-const DEFAULT_EMBED_MODEL: Record<Provider, string> = {
-  gateway: "openai/text-embedding-3-small",
-  openrouter: "openai/text-embedding-3-small",
-  together: "intfloat/multilingual-e5-large-instruct",
+const DEFAULTS = {
+  chat: "anthropic/claude-sonnet-5.5",
+  muse: "meta/muse-glimmer-30b",
+  embed: "openai/text-embedding-3-small",
+  museTasks: "rfq,hs,explain",
 };
 
 export function provider(): Provider {
@@ -25,12 +24,35 @@ export function provider(): Provider {
   throw new Error(`Bilinmeyen LLM_PROVIDER: ${p}`);
 }
 
+/** Ana model (Claude). Muse'a atanmamış görevler ve Muse'un yedeği. */
 export function chatModelId(): string {
-  return process.env.CHAT_MODEL || DEFAULT_CHAT_MODEL[provider()];
+  return process.env.CHAT_MODEL || DEFAULTS.chat;
+}
+
+export function museModelId(): string {
+  return process.env.MUSE_MODEL || DEFAULTS.muse;
+}
+
+export function museTasks(): Task[] {
+  return (process.env.MUSE_TASKS ?? DEFAULTS.museTasks)
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean) as Task[];
+}
+
+/** Bir görev için birincil model. */
+export function modelIdFor(task: Task): string {
+  return museTasks().includes(task) ? museModelId() : chatModelId();
+}
+
+/** Birincil model düşerse kullanılacak model; yedek yoksa null. */
+export function fallbackModelId(task: Task): string | null {
+  const primary = modelIdFor(task);
+  return primary === chatModelId() ? null : chatModelId();
 }
 
 export function embedModelId(): string {
-  return process.env.EMBED_MODEL || DEFAULT_EMBED_MODEL[provider()];
+  return process.env.EMBED_MODEL || DEFAULTS.embed;
 }
 
 function requireKey(name: string): string {
@@ -39,7 +61,7 @@ function requireKey(name: string): string {
   return v;
 }
 
-export function chatModel(modelId = chatModelId()): LanguageModel {
+export function chatModel(modelId: string): LanguageModel {
   switch (provider()) {
     case "gateway":
       return createGateway({ apiKey: requireKey("AI_GATEWAY_API_KEY") }).languageModel(modelId);
@@ -61,7 +83,7 @@ export function embedModel(modelId = embedModelId()): EmbeddingModel {
   }
 }
 
-/** Embedding boyutu. Şema (vector(N)) bununla oluşturulur; S1 smoke testi gerçek değeri yazdırır. */
+/** Embedding boyutu. Şema (vector(N)) bununla oluşturulur; smoke testi gerçek değeri yazdırır. */
 export function embedDim(): number {
   return Number(process.env.EMBED_DIM || 1536);
 }

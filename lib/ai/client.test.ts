@@ -1,0 +1,23 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fallbackModelId, modelIdFor } from "./client";
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("görev → model yönlendirmesi", () => {
+  it("varsayılan: rfq, hs, explain Muse'a; ajan ve belge Claude'a", () => {
+    expect(modelIdFor("rfq")).toBe("meta/muse-glimmer-30b");
+    expect(modelIdFor("hs")).toBe("meta/muse-glimmer-30b");
+    expect(modelIdFor("discovery")).toMatch(/^anthropic\//);
+    expect(modelIdFor("doc")).toMatch(/^anthropic\//);
+  });
+
+  it("Muse görevlerinin yedeği Claude, Claude görevlerinin yedeği yok", () => {
+    expect(fallbackModelId("rfq")).toMatch(/^anthropic\//);
+    expect(fallbackModelId("discovery")).toBeNull();
+  });
+
+  it("MUSE_TASKS ile belge analizi de Muse'a alınabilir", () => {
+    vi.stubEnv("MUSE_TASKS", "rfq,hs,explain,doc");
+    expect(modelIdFor("doc")).toBe("meta/muse-glimmer-30b");
+  });
+});

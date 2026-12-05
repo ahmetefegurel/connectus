@@ -1,47 +1,46 @@
 // S1 · Model smoke testi: npm run smoke
-// (1) Türkçe cevap (2) zod şemalı structured output (3) tool çağrısı (4) embedding + kosinüs (5) görselden DocExtract
-// Her test için gecikme, token ve maliyet yazdırılır. Tek bir test düşse de diğerleri koşar.
+// Kullanılan her sohbet modeli (Claude ve Muse Glimmer) için:
+//   (1) Türkçe cevap (2) zod şemalı structured output (3) tool çağrısı (5) görselden DocExtract
+// Bir kez: (4) embedding + kosinüs.
+// Her test için gecikme, token ve maliyet yazdırılır. Bir test düşse de diğerleri koşar.
+// Sonuç, hangi görevin hangi modele güvenle verilebileceğini gösterir (MUSE_TASKS ayarı).
 import "./_env";
 import { readFileSync } from "node:fs";
 import { cosineSimilarity, embedMany, generateText, Output, stepCountIs, tool } from "ai";
 import { z } from "zod";
-import { chatModel, chatModelId, embedModel, embedModelId, provider } from "@/lib/ai/client";
-import { costUsd, formatUsd } from "@/lib/ai/cost";
+import { chatModel, chatModelId, embedModel, embedModelId, museModelId, museTasks, provider } from "@/lib/ai/client";
+import { costUsd, formatUsd, priceFor } from "@/lib/ai/cost";
 import { DocExtract } from "@/lib/ai/schemas";
 
-type Row = { test: string; ok: boolean; ms: number; inTok?: number; outTok?: number; cost?: number; note: string };
+type Usage = { inputTokens?: number; outputTokens?: number };
+type Row = { model: string; test: string; ok: boolean; ms: number; inTok?: number; outTok?: number; cost?: number; note: string };
 const rows: Row[] = [];
 
-async function run(
-  test: string,
-  fn: () => Promise<{ ok: boolean; note: string; usage?: { inputTokens?: number; outputTokens?: number } }>,
-) {
+async function run(model: string, test: string, fn: () => Promise<{ ok: boolean; note: string; usage?: Usage }>) {
   const t0 = performance.now();
   try {
     const r = await fn();
-    const ms = Math.round(performance.now() - t0);
     rows.push({
+      model,
       test,
       ok: r.ok,
-      ms,
+      ms: Math.round(performance.now() - t0),
       inTok: r.usage?.inputTokens,
       outTok: r.usage?.outputTokens,
-      cost: r.usage ? costUsd(r.usage) : undefined,
+      cost: r.usage ? costUsd(r.usage, priceFor(model)) : undefined,
       note: r.note,
     });
   } catch (e) {
-    rows.push({ test, ok: false, ms: Math.round(performance.now() - t0), note: String((e as Error).message ?? e).slice(0, 300) });
+    rows.push({ model, test, ok: false, ms: Math.round(performance.now() - t0), note: String((e as Error).message ?? e).slice(0, 300) });
   }
   const last = rows[rows.length - 1];
-  console.log(`${last.ok ? "✅" : "❌"} ${test} (${last.ms} ms) — ${last.note}`);
+  console.log(`${last.ok ? "✅" : "❌"} [${model}] ${test} (${last.ms} ms) — ${last.note}`);
 }
 
-async function main() {
-  console.log(`Sağlayıcı: ${provider()} · sohbet: ${chatModelId()} · embedding: ${embedModelId()}\n`);
-  const model = chatModel();
+async function chatTests(modelId: string) {
+  const model = chatModel(modelId);
 
-  // 1) Türkçe cevap
-  await run("1 Türkçe cevap", async () => {
+  await run(modelId, "1 Türkçe cevap", async () => {
     const r = await generateText({
       model,
       temperature: 0,
@@ -51,8 +50,7 @@ async function main() {
     return { ok: turkish && r.text.length > 20, note: r.text.trim().slice(0, 160), usage: r.usage };
   });
 
-  // 2) Structured output (zod)
-  await run("2 Structured output", async () => {
+  await run(modelId, "2 Structured output", async () => {
     const Rfq = z.object({
       urun: z.string(),
       miktar: z.number(),
@@ -73,8 +71,7 @@ async function main() {
     return { ok, note: JSON.stringify(o), usage: r.usage };
   });
 
-  // 3) Tool çağrısı
-  await run("3 Tool calling", async () => {
+  await run(modelId, "3 Tool calling", async () => {
     const calls: unknown[] = [];
     const r = await generateText({
       model,
@@ -96,29 +93,10 @@ async function main() {
       prompt:
         "Üretici şöyle dedi: \"Ayda 40 bin adet tişört çıkarıyoruz, en az 1.000 adet sipariş alıyoruz.\" Bu bilgileri update_profile ile profile yaz, sonra tek cümleyle onayla.",
     });
-    const ok = calls.length >= 2;
-    return { ok, note: `${calls.length} tool çağrısı: ${JSON.stringify(calls)}`, usage: r.totalUsage };
+    return { ok: calls.length >= 2, note: `${calls.length} tool çağrısı: ${JSON.stringify(calls)}`, usage: r.totalUsage };
   });
 
-  // 4) Embedding + kosinüs
-  await run("4 Embedding", async () => {
-    const texts = [
-      "pamuklu örme tişört, kısa kollu",
-      "penye t-shirt üretimi",
-      "çelik vida ve somun",
-    ];
-    const r = await embedMany({ model: embedModel(), values: texts });
-    const [a, b, c] = r.embeddings;
-    const near = cosineSimilarity(a, b);
-    const far = cosineSimilarity(a, c);
-    return {
-      ok: near > far,
-      note: `boyut=${a.length} · tişört~tişört ${near.toFixed(3)} > tişört~vida ${far.toFixed(3)} → EMBED_DIM=${a.length}`,
-    };
-  });
-
-  // 5) Görselden DocExtract
-  await run("5 Görsel → DocExtract", async () => {
+  await run(modelId, "5 Görsel → DocExtract", async () => {
     const image = readFileSync("seed/docs/smoke-sertifika.png");
     const r = await generateText({
       model,
@@ -143,11 +121,31 @@ async function main() {
       /L[İI]MONLU/i.test(o.companyName ?? "");
     return { ok, note: `${JSON.stringify(o)} · giriş token (görsel dahil)=${r.usage.inputTokens}`, usage: r.usage };
   });
+}
 
-  console.log("\n| Test | Sonuç | ms | giriş | çıkış | maliyet |\n|---|---|---|---|---|---|");
+async function main() {
+  const models = [...new Set([chatModelId(), museModelId()])];
+  console.log(`Sağlayıcı: ${provider()} · ana model: ${chatModelId()} · Muse: ${museModelId()}`);
+  console.log(`Muse'a giden görevler (MUSE_TASKS): ${museTasks().join(", ")} · embedding: ${embedModelId()}\n`);
+
+  for (const m of models) await chatTests(m);
+
+  await run(embedModelId(), "4 Embedding", async () => {
+    const texts = ["pamuklu örme tişört, kısa kollu", "penye t-shirt üretimi", "çelik vida ve somun"];
+    const r = await embedMany({ model: embedModel(), values: texts });
+    const [a, b, c] = r.embeddings;
+    const near = cosineSimilarity(a, b);
+    const far = cosineSimilarity(a, c);
+    return {
+      ok: near > far,
+      note: `boyut=${a.length} · tişört~tişört ${near.toFixed(3)} > tişört~vida ${far.toFixed(3)} → EMBED_DIM=${a.length}`,
+    };
+  });
+
+  console.log("\n| Model | Test | Sonuç | ms | giriş | çıkış | maliyet |\n|---|---|---|---|---|---|---|");
   for (const r of rows) {
     console.log(
-      `| ${r.test} | ${r.ok ? "geçti" : "KALDI"} | ${r.ms} | ${r.inTok ?? "-"} | ${r.outTok ?? "-"} | ${r.cost !== undefined ? formatUsd(r.cost) : "-"} |`,
+      `| ${r.model} | ${r.test} | ${r.ok ? "geçti" : "KALDI"} | ${r.ms} | ${r.inTok ?? "-"} | ${r.outTok ?? "-"} | ${r.cost !== undefined ? formatUsd(r.cost) : "-"} |`,
     );
   }
   const passed = rows.filter((r) => r.ok).length;
