@@ -18,6 +18,7 @@ import { reviewRoutes } from "./modules/reviews/routes";
 import { rfqRoutes } from "./modules/rfq/routes";
 import { financeRoutes } from "./modules/finance/routes";
 import { pnlRoutes } from "./modules/finance/pnl";
+import { mediaRoutes } from "./modules/catalog-import/media";
 import { catalogImportRoutes } from "./modules/catalog-import/routes";
 import { karneRoutes } from "./modules/karne/routes";
 import { devRoutes } from "./modules/trade/dev-routes";
@@ -106,6 +107,7 @@ export async function buildApp(opts: {
   await app.register(financeRoutes);
   await app.register(pnlRoutes);
   await app.register(catalogImportRoutes);
+  await app.register(mediaRoutes);
   await app.register(karneRoutes);
   await app.register(rfqRoutes);
   await app.register(membershipRoutes);

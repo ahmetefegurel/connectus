@@ -28,9 +28,10 @@ interface Draft {
   stockPacks: number;
   sku?: string;
   imageUrl?: string;
+  images?: string[];
   sourceUrl?: string;
   attributes: Record<string, string>;
-  market: { min: number; max: number; n: number } | null;
+  market: { min: number; max: number; n: number; scope?: "benzer" | "kategori" } | null;
   duplicateOf: { id: string; title: string } | null;
   warnings: string[];
 }
@@ -72,7 +73,7 @@ const FIELD_LABEL: Record<string, string> = {
 };
 const STEPS: Record<Source, string[]> = {
   url: ["Site okunuyor", "Ürün sayfaları taranıyor", "Kategoriler eşleştiriliyor"],
-  file: ["Dosya okunuyor", "Model ürünleri çıkarıyor", "Kategoriler eşleştiriliyor"],
+  file: ["Dosya okunuyor", "Ürünler, ölçüler ve fotoğraflar çıkarılıyor", "Kategoriler eşleştiriliyor"],
   sheet: ["Tablo okunuyor", "Sütunlar eşleştiriliyor", "Kategoriler eşleştiriliyor"],
 };
 
@@ -88,6 +89,13 @@ function parseTl(s: string): number | null {
   if (!t) return null;
   const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}
+
+/** Katalogdan okunan ölçüler: "G 65 × D 50 × Y 50 cm · Panemera" */
+function dimsText(a: Record<string, string>) {
+  const n = (k: string) => a[k]?.replace(/\s*cm$/, "");
+  const size = [n("Genişlik") && `G ${n("Genişlik")}`, n("Derinlik") && `D ${n("Derinlik")}`, n("Yükseklik") && `Y ${n("Yükseklik")}`].filter(Boolean).join(" × ");
+  return [size && `${size} cm`, a.Koleksiyon, a.Takım].filter(Boolean).join(" · ");
 }
 
 /** Basit CSV ayrıştırıcı: tırnaklı alanlar, ; veya , ayırıcı (Türkçe Excel ; kullanır) */
@@ -216,6 +224,13 @@ export default function CatalogImportPage() {
     });
   };
 
+  /** Fiyatı boş satırlara piyasa/kategori aralığının ortasını yazar (10 TL'ye yuvarlı). Uydurma değil, öneri: satıcı düzeltir. */
+  const fillSuggested = () =>
+    setRows((rs) =>
+      rs.map((r) =>
+        parseTl(r.priceText) == null && r.market ? { ...r, priceText: tl(Math.round((r.market.min + r.market.max) / 2 / 1000) * 1000), warnings: [...r.warnings.filter((w) => w !== "Önerilen fiyat"), "Önerilen fiyat"] } : r,
+      ),
+    );
   const update = (key: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const selected = rows.filter((r) => r.selected);
   const invalid = (r: Row) => !r.categoryId || r.title.trim().length < 5 || parseTl(r.priceText) == null;
@@ -250,6 +265,7 @@ export default function CatalogImportPage() {
         stockPacks: r.stockPacks,
         sku: r.sku?.slice(0, 60) || undefined,
         imageUrl: r.imageUrl,
+        images: r.images,
         attributes: r.attributes,
         autoTiers,
       }));
@@ -358,8 +374,9 @@ export default function CatalogImportPage() {
               <Icon name="upload" size={26} />
               <strong>PDF katalog ya da fiyat listesi fotoğrafı seç</strong>
               <span className="subtle">
-                Görseller {ai?.enabled && !ai.mock ? `${ai.visionModel ?? ai.model} ile okunur` : "Türkçe OCR ile okunur"}; PDF metni modele gider. En
-                fazla 9 MB.
+                Ölçü tablolu PDF kataloglarda ürün adı, ölçüler ve koleksiyon fotoğrafı sayfadan okunur
+                {ai?.enabled && !ai.mock ? `, ${ai.provider ?? "model"} başlık ve açıklamaları yazar` : ""}. Fiyat listesi fotoğrafları{" "}
+                {ai?.enabled && !ai.mock ? `${ai.visionModel ?? ai.model} ile` : "Türkçe OCR ile"} okunur. En fazla 70 MB; büyük kataloglar 20-30 saniye sürer.
               </span>
             </label>
             <span className="subtle">
@@ -447,6 +464,16 @@ export default function CatalogImportPage() {
                     <strong className="num">{stats.noPrice}</strong> fiyat eksik
                   </span>
                 )}
+                {stats.noPrice > 0 && (
+                  <span className="row" style={{ gap: 6 }}>
+                    <button type="button" className="btn btn-sm" onClick={fillSuggested} title="Benzer ilanların ya da kategorinin orta fiyatını yazar; yayından önce kontrol edin">
+                      Boş fiyatlara öneri yaz
+                    </button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setRows((rs) => rs.map((r) => (parseTl(r.priceText) == null ? { ...r, selected: false } : r)))}>
+                      Fiyatsızları seçme
+                    </button>
+                  </span>
+                )}
                 {stats.dupes > 0 && (
                   <span className="warn">
                     <strong className="num">{stats.dupes}</strong> mağazanda benzeri var
@@ -528,6 +555,7 @@ export default function CatalogImportPage() {
                               onChange={(e) => update(r.key, { title: e.target.value })}
                               aria-label="Ürün adı"
                             />
+                            {dimsText(r.attributes) && <span className="import-dims num">{dimsText(r.attributes)}</span>}
                             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                               {r.sku && <span className="subtle num">#{r.sku}</span>}
                               {r.duplicateOf && (
@@ -610,9 +638,13 @@ export default function CatalogImportPage() {
                           <div
                             className={`subtle num ${price != null && price > r.market.max * 1.5 ? "warn" : ""}`}
                             style={{ marginTop: 4 }}
-                            title={`Bu kategorideki ${r.market.n} benzer ilanın en iyi adet fiyatı`}
+                            title={
+                              r.market.scope === "kategori"
+                                ? `Benzer ilan bulunamadı; kategorideki ${r.market.n} ilanın orta fiyat aralığı`
+                                : `Bu kategorideki ${r.market.n} benzer ilanın en iyi adet fiyatı`
+                            }
                           >
-                            Piyasa {formatTL(r.market.min)}
+                            {r.market.scope === "kategori" ? "Kategori" : "Piyasa"} {formatTL(r.market.min)}
                             {r.market.max !== r.market.min && `–${formatTL(r.market.max)}`}
                           </div>
                         )}

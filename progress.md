@@ -17,6 +17,7 @@ _Son güncelleme: 5 Ara 19:50_
 - Gezinme sadeleşti: sol menü tek ana menü (alıcı: Keşfet, AI Asistan, Taleplerim, Mesajlar, Firmam · satıcı: Firmam, Alıcı talepleri, AI Asistan, Mesajlar); siparişler, ürünler, ürün ekleme, katalog aktarma ve finans "Firmam" içinde; üst menüde tekrar yok; dar ekranda alt çubuk; `/eslestir` AI Asistan sekmelerinden açılıyor; AI Asistan'da yazma kutusunun altında hazır görevler
 - Satıcı Firmam: ürün ekleme öne çıktı (sol menü tepesinde bakır "Ürün ekle / Katalog aktar" kartı, genel bakışın başında iki büyük seçenek). Ana sayfa arama: "AI ile sor" sekmesi kalktı, arama satırında belirgin AI Asistan butonu
 - Okunurluk: küçük başlıklar (eyebrow) ve tablo başlıkları koyu, kalın, sans; KPI kartları ikonlu, büyük değerli, trend rozetli; alıcı ve satıcı genel bakışında "Kontrol paneli" kutusu (canlı saat)
+- **Katalog aktarma canlı:** PDF ölçü tablolu kataloglar (Muzaffer 63 MB, 25 sayfa → 68 koleksiyon grubu, 265 ürün, 20 sn): ad + G/D/Y ölçü + koleksiyon fotoğrafı konumdan okunur, fotoğraflar `/media` altında; Muse (gerçek model varsa) başlık/açıklama yazar, ürün olmayanı eler; fiyat uydurulmaz ("Boş fiyatlara öneri yaz" piyasa/kategori ortası). WooCommerce siteleri (okankoltuk.com) mağaza API'siyle tüm sayfalar + 6 görsel. Mobilya anahtar kelimeleriyle kategori, "3'lü koltuk" koli sayılmaz. Sınır 70 MB, 400 ürün
 - Gereksizler silindi: eski katalog fotoğrafları (398 dosya, ~42 MB), tekstil/gıda tohum dosyaları, eski kök uygulama
 
 ## Sırada

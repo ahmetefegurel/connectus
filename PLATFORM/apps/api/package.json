@@ -20,6 +20,7 @@
     "@tedarikhub/shared": "0.1.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
+    "jpeg-js": "^0.4.4",
     "pg": "^8.23.1",
     "tesseract.js": "^7.0.0",
     "unpdf": "^2.2.3",

@@ -18,6 +18,10 @@ export interface RawProduct {
   packText?: string;
   attributes?: Record<string, string>;
   sourceUrl?: string;
+  /** Ek görseller (galeri) */
+  images?: string[];
+  /** Tek parça satılan ürün (mobilya): "3'lü koltuk" gibi ifadeler koli içi adet sayılmaz */
+  single?: boolean;
 }
 
 /* ───────────── Fiyat ───────────── */
@@ -88,7 +92,8 @@ export function parsePack(title: string, packText = ""): PackInfo {
   }
   const koli =
     t.match(/(?:koli|paket|kutu|duzine)\s*(?:ici)?\s*(\d{1,4})/) ??
-    t.match(/(\d{1,4})\s*(?:'|’)?\s*(?:li|lu)\b/) ??
+    // "3'lü koltuk", "2'li kollu modül" kişi/oturum sayısıdır, koli içi değil
+    t.match(/(\d{1,4})\s*(?:'|’)?\s*(?:li|lu)\b(?!\s*(?:koltuk|kanepe|kollu|modul|oturum|kisilik|sedir|cekyat))/) ??
     t.match(/\bx\s*(\d{1,4})\b/) ??
     t.match(/(\d{1,4})\s*(?:adet|ad\.?)\s*(?:\/|x)?\s*(?:koli|paket|kutu)/);
   if (/\bduzine\b/.test(t) && !koli) return { packType: "KOLI", piecesPerPack: 12, packName: "düzine", unit: "adet" };
@@ -315,6 +320,7 @@ export function fromWoo(json: unknown): RawProduct[] {
       description: String(p.short_description || p.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1000) || undefined,
       price: Number.isFinite(raw) && raw > 0 ? Math.round((raw / 10 ** minor) * 100) : null,
       imageUrl: p.images?.[0]?.src,
+      images: (p.images ?? []).map((i: { src?: string }) => i.src).filter(Boolean).slice(0, 6),
       sku: p.sku || undefined,
       category: p.categories?.[0]?.name,
       sourceUrl: p.permalink,
@@ -361,4 +367,25 @@ export function categoryQuery(title: string): string {
     .replace(/\d+\s*['’]?\s*(li|lı|lu|lü)(?![\p{L}])/giu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/* ───────────── Mobilya anahtar kelimeleri → kategori ───────────── */
+
+/** Sıra önemli: önce özel ifadeler ("orta sehpa", "tv ünitesi"), sonra genel ("koltuk") */
+const KEYWORD_CATEGORY: [RegExp, string][] = [
+  [/\b(yatak|baza|yastik|yorgan)\b(?!\s*odasi)/, "yatak"],
+  // "Sehpalı kanepe" bir kanepedir: oturma ürünleri sehpadan önce
+  [/\b(kanepe|koltu[gk]|berjer|cekyat)/, "oturma-grubu"],
+  [/\b(sehpa|tv|unite|kitaplik|vitrin|somine|duvar panel|raf\w*)/, "salon-depolama"],
+  [/\b(komodin|sifonyer|karyola|gardirop|dolap|boy aynasi|yan pano|dilsiz usak|yatak odasi\w*)/, "yatak-odasi"],
+  [/\b(masa|sandalye|tabure|bar sandalyesi|yemek odasi\w*)/, "masa-sandalye"],
+  [/\b(konsol\w*)/, "salon-depolama"],
+  [/\b(koltu[gk]|kanepe|berjer|kose|modul|puf|cekyat|sedir|oturma|relax|dinlenme|kollu|tek kol|oturum\w*)/, "oturma-grubu"],
+  [/\b(ofis|calisma masasi|dosya dolabi\w*)/, "ofis-mobilyasi"],
+];
+
+export function keywordCategory(text: string): string | null {
+  const t = foldTr(text);
+  for (const [re, slug] of KEYWORD_CATEGORY) if (re.test(t)) return slug;
+  return null;
 }

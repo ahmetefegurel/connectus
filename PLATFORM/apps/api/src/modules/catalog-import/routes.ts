@@ -5,9 +5,12 @@ import { AppError, badRequest } from "../../lib/core";
 import { AiError } from "../ai/llm";
 import { safeFetch, tryJson } from "./fetch";
 import { dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
-import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, publishImport, publishItem } from "./service";
+import { saveJpeg } from "./media";
+import { layoutToProducts, readLayoutCatalog } from "./pdf-layout";
+import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, polishWithModel, publishImport, publishItem } from "./service";
 
-const FILE_LIMIT = 12 * 1024 * 1024;
+/** Base64 dahil; basılı kataloglar (InDesign PDF) 60-70 MB olabiliyor */
+const FILE_LIMIT = 100 * 1024 * 1024;
 
 /**
  * Katalog içe aktarma: satıcı web sitesini, PDF/fotoğraf kataloğunu ya da Excel listesini verir;
@@ -46,8 +49,14 @@ export async function catalogImportRoutes(app: FastifyInstance) {
       if (j) (products = fromShopify(j, origin)), (method = "Shopify ürün akışı");
     }
     if (!products.length && /woocommerce|wp-content/i.test(page.body)) {
-      const j = await tryJson(`${origin}/wp-json/wc/store/v1/products?per_page=100`);
-      if (j) (products = fromWoo(j)), (method = "WooCommerce API");
+      // Store API sayfa başına en çok 100 ürün verir: boş sayfa gelene kadar sırayla
+      for (let p = 1; p <= 4; p++) {
+        const j = await tryJson(`${origin}/wp-json/wc/store/v1/products?per_page=100&page=${p}`);
+        const got = fromWoo(j);
+        products.push(...got);
+        if (got.length < 100) break;
+      }
+      if (products.length) method = "WooCommerce mağaza API'si";
     }
     // 3) Sayfadaki yapılandırılmış veri (schema.org JSON-LD / Open Graph)
     const html = extractFromHtml(page.body, page.url);
@@ -93,7 +102,7 @@ export async function catalogImportRoutes(app: FastifyInstance) {
         data: z
           .string()
           .regex(/^data:(application\/pdf|image\/(jpeg|png|webp)|text\/(plain|csv));base64,/, "PDF, JPG, PNG veya TXT yükleyin")
-          .max(FILE_LIMIT, "Dosya 9 MB'tan küçük olmalı"),
+          .max(FILE_LIMIT, "Dosya 70 MB'tan küçük olmalı"),
       })
       .parse(req.body);
     const orgId = req.user.orgId;
@@ -101,10 +110,25 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     const buf = Buffer.from(body.data.slice(body.data.indexOf(",") + 1), "base64");
     let products: RawProduct[];
     let method: string;
+    let layout: Awaited<ReturnType<typeof readLayoutCatalog>> = [];
     if (mime.startsWith("image/")) {
       const r = await wrap(() => extractFromImage(db, app.ctx.llm, orgId, body.data));
       products = r.products;
       method = r.method;
+    } else if (mime === "application/pdf" && (layout = await readLayoutCatalog(buf).catch(() => [])).reduce((a, g) => a + g.items.length, 0) >= 3) {
+      // Ölçü tablolu katalog: ad, ölçü ve fotoğraf konumdan okunur; model yalnızca başlık/açıklama dilini düzenler
+      const base = `${req.protocol}://${req.headers.host}`;
+      const urls = new Map<number, string>();
+      await Promise.all(layout.map(async (g, i) => g.image && urls.set(i, `${base}/media/${await saveJpeg(g.image.jpeg)}`)));
+      products = layoutToProducts(layout, (g) => urls.get(layout.indexOf(g)));
+      const groups = layout.length;
+      if (app.ctx.llm && !("isMock" in app.ctx.llm)) {
+        const llm = app.ctx.llm;
+        products = await wrap(() => polishWithModel(db, llm, orgId, products));
+        method = `PDF katalog: ${groups} koleksiyon grubu, ölçü + fotoğraf; başlıklar ${llm.model} ile`;
+      } else {
+        method = `PDF katalog: ${groups} koleksiyon grubu, ölçü + fotoğraf (kurallı okuma)`;
+      }
     } else {
       const text = mime === "application/pdf" ? await pdfText(buf) : buf.toString("utf8");
       if (text.replace(/\s/g, "").length < 30) throw badRequest("SCANNED_PDF", "PDF'te metin yok (taranmış olabilir). Sayfaların fotoğrafını ya da ekran görüntüsünü yükleyin.");

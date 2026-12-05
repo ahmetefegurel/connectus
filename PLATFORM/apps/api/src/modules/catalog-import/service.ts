@@ -9,10 +9,10 @@ import { audit, type DbOrTx } from "../../lib/core";
 import { track } from "../ai/features";
 import { chatJson, type ChatMessage, type Llm } from "../ai/llm";
 import { fold, search, type SearchDoc } from "../catalog/search-engine";
-import { categoryQuery, parsePack, parsePrice, parseTextCatalog, type RawProduct } from "./parse";
+import { categoryQuery, keywordCategory, parsePack, parsePrice, parseTextCatalog, type RawProduct } from "./parse";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const MAX_IMPORT = 200;
+export const MAX_IMPORT = 400;
 
 /* ───────────── Model ile yapılandırma (Muse) ───────────── */
 
@@ -39,7 +39,7 @@ veya web sitesi metni verilecek. İçindeki SATILAN ÜRÜNLERİ eksiksiz listele
 - Paket bilgisini (koli içi adet, seri, kg) packText'e aynen kopyala; uydurma.
 - Okuyamadığın değeri boş bırak, tahmin etme.`;
 
-function chunks(text: string, size = 7000, max = 4): string[] {
+function chunks(text: string, size = 7000, max = 12): string[] {
   const lines = text.split("\n");
   const out: string[] = [];
   let cur = "";
@@ -79,6 +79,56 @@ export async function extractFromText(db: DbOrTx, llm: Llm, orgId: string, text:
     );
     return { products: results.flatMap((r) => r.products.map(fromModel)) };
   });
+}
+
+const polishSchema = z.object({
+  items: z.array(
+    z.object({
+      i: z.number().int(),
+      title: z.string().describe("Pazaryeri ilan başlığı: koleksiyon + ürün + belirleyici özellik. En fazla 90 karakter"),
+      description: z.string().describe("2-3 cümle, toptan alıcıya yönelik; ölçüleri aynen kullan"),
+      skip: z.boolean().optional().describe("Satılan bir ürün değilse (malzeme örneği, kumaş kartelası, sayfa başlığı) true"),
+    }),
+  ),
+});
+
+/**
+ * Kurallı okunan katalog satırlarını model (Muse) düzenler: ilan başlığı, açıklama, ürün olmayan satırları eleme.
+ * Ölçü, fiyat ve kategori modele bırakılmaz; model yalnızca dili düzenler. Hata olursa satırlar olduğu gibi kalır.
+ */
+export async function polishWithModel(db: DbOrTx, llm: Llm, orgId: string, raws: RawProduct[]): Promise<RawProduct[]> {
+  const batches: { i: number; p: RawProduct }[][] = [];
+  raws.forEach((p, i) => {
+    if (!batches.length || batches[batches.length - 1]!.length >= 40) batches.push([]);
+    batches[batches.length - 1]!.push({ i, p });
+  });
+  const out = raws.map((p) => ({ ...p }));
+  const drop = new Set<number>();
+  await track(db, llm, "CATALOG_IMPORT", orgId, async () => {
+    for (let b = 0; b < batches.length; b += 4) {
+      const results = await Promise.all(
+        batches.slice(b, b + 4).map((batch) =>
+          chatJson(llm, polishSchema, "catalog_polish", [
+            {
+              role: "system",
+              content:
+                "Toptan mobilya pazaryeri editörüsün. Üretici kataloğundan okunmuş satırları ilan başlığı ve kısa açıklamaya çevir. Ölçüleri, koleksiyon adını ve ürün türünü değiştirme; fiyat, malzeme ya da renk uydurma. Türkçe yaz.",
+            },
+            { role: "user", content: batch.map(({ i, p }) => `${i}: ${p.title} | ${p.description ?? ""} | ${Object.entries(p.attributes ?? {}).map(([k, v]) => `${k}: ${v}`).join(", ")}`).join("\n") },
+          ]).catch(() => ({ items: [] })),
+        ),
+      );
+      for (const r of results.flatMap((x) => x.items)) {
+        const t = out[r.i];
+        if (!t) continue;
+        if (r.skip) drop.add(r.i);
+        if (r.title?.trim().length >= 5) t.title = r.title.trim().slice(0, 140);
+        if (r.description?.trim()) t.description = r.description.trim().slice(0, 1000);
+      }
+    }
+    return { batches: batches.length };
+  });
+  return out.filter((_, i) => !drop.has(i));
 }
 
 /** Katalog fotoğrafı: gerçek modelde görsel doğrudan modele gider; test modunda önce OCR yapılır */
@@ -153,9 +203,11 @@ export interface ImportDraft {
   stockPacks: number;
   sku?: string;
   imageUrl?: string;
+  images?: string[];
   sourceUrl?: string;
   attributes: Record<string, string>;
-  market: { min: number; max: number; n: number } | null;
+  /** n=0: benzer ilan yok, kategori geneli aralığı (yalnızca öneri) */
+  market: { min: number; max: number; n: number; scope?: "benzer" | "kategori" } | null;
   duplicateOf: { id: string; title: string } | null;
   warnings: string[];
 }
@@ -274,9 +326,15 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
     });
     const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
     const total = ranked.reduce((s, [, v]) => s + v, 0);
+    // Mobilya anahtar kelimesi (komodin, berjer, orta sehpa…): önce başlık, sonra kaynaktaki bölüm adı
+    const kwSlug = keywordCategory(title) ?? (raw.category ? keywordCategory(raw.category) : null);
+    const kw = kwSlug ? cats.find((c) => c.slug === kwSlug) : undefined;
     if (direct) {
       categoryId = direct.id;
       confidence = 1;
+    } else if (kw) {
+      categoryId = kw.id;
+      confidence = 0.9;
     } else if (ranked.length) {
       categoryId = ranked[0]![0];
       confidence = Math.round((ranked[0]![1] / total) * 100) / 100;
@@ -291,9 +349,14 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
 
     // Piyasa: aynı kategorideki benzer ilanların en iyi adet fiyatı aralığı
     const peer = top.filter((id) => byId.get(id)!.categoryId === categoryId && byId.get(id)!.sellerOrgId !== orgId).map((id) => minPrice.get(id)).filter((x): x is number => x != null).slice(0, 6);
-    const market = peer.length ? { min: Math.min(...peer), max: Math.max(...peer), n: peer.length } : null;
+    let market: ImportDraft["market"] = peer.length ? { min: Math.min(...peer), max: Math.max(...peer), n: peer.length, scope: "benzer" } : null;
+    if (!market && categoryId) {
+      // Benzer ilan yoksa kategorideki tüm ilanların fiyat aralığı (yalnızca öneri; satıcı fiyatını kendisi girer)
+      const all = rows.filter((r) => r.categoryId === categoryId && r.sellerOrgId !== orgId).map((r) => minPrice.get(r.id)).filter((x): x is number => x != null).sort((a, b) => a - b);
+      if (all.length >= 2) market = { min: all[Math.floor(all.length * 0.25)]!, max: all[Math.floor(all.length * 0.75)]!, n: all.length, scope: "kategori" };
+    }
 
-    const pack = parsePack(title, raw.packText);
+    const pack: ReturnType<typeof parsePack> = raw.single ? { packType: "KOLI", piecesPerPack: 1, packName: "adet", unit: "adet" } : parsePack(title, raw.packText);
     const piecesPerPack = pack.piecesPerPack;
     // Kg/litre/metre ambalajlarda listedeki fiyat paketindir ("25 kg çuval 1.625 TL"); pazaryeri birim (kg) fiyatı ister
     let price = raw.price ?? null;
@@ -309,7 +372,7 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
       ownTok.find((o) => similar(o.tok, tok));
     if (dupe) warnings.push("Mağazanızda benzeri var");
     if (price == null) warnings.push("Fiyat girin");
-    else if (market && price > market.max * 2.5) warnings.push("Fiyat piyasanın çok üstünde (perakende fiyat olabilir)");
+    else if (market?.scope === "benzer" && price > market.max * 2.5) warnings.push("Fiyat piyasanın çok üstünde (perakende fiyat olabilir)");
 
     const category = categoryId ? catById.get(categoryId)! : null;
     const attributes = { ...(raw.attributes ?? {}) };
@@ -333,6 +396,7 @@ async function enrichDeterministic(db: DbOrTx, orgId: string, raws: (RawProduct 
       stockPacks,
       sku: raw.sku,
       imageUrl: raw.imageUrl,
+      images: raw.images?.length ? raw.images : raw.imageUrl ? [raw.imageUrl] : undefined,
       sourceUrl: raw.sourceUrl,
       attributes,
       market,
@@ -359,6 +423,7 @@ export const publishItem = z.object({
   stockPacks: z.number().int().min(0).max(1_000_000),
   sku: z.string().max(60).optional(),
   imageUrl: z.url().optional(),
+  images: z.array(z.url()).max(8).optional(),
   attributes: z.record(z.string(), z.string()).default({}),
   autoTiers: z.boolean().default(true),
 });
@@ -400,7 +465,7 @@ export async function publishImport(db: DbOrTx, orgId: string, userId: string, i
           vatRate: cat.defaultVatRate,
           vatIncluded: it.vatIncluded,
           attributes: it.attributes,
-          images: it.imageUrl ? [it.imageUrl] : [],
+          images: it.images?.length ? it.images : it.imageUrl ? [it.imageUrl] : [],
           unit: it.unit,
           packName: it.packName,
           status,
