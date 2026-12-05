@@ -4,7 +4,7 @@
 .dash-org { padding: 0 12px 4px; }
 .dash-org strong { display: block; font-size: 14px; letter-spacing: -0.015em; line-height: 1.3; margin: 4px 0 6px; }
 .dash-group { display: flex; flex-direction: column; gap: 2px; }
-.dash-group > .eyebrow { padding: 0 12px 6px; }
+.dash-group > .eyebrow { padding: 0 12px 6px; font-size: 11.5px; }
 .dash-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink-2); padding: 8px 12px; border-radius: 999px; transition: background 200ms, color 200ms; }
 .dash-link:hover { background: var(--paper-2); color: var(--ink); }
 .dash-link.active { background: var(--ink); color: var(--paper); font-weight: 600; }
@@ -15,11 +15,30 @@
 .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .dash-head h1 { margin-bottom: 4px; }
 
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
-.kpi { background: var(--stone); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
-.kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.kpi-accent { background: var(--copper-tint); border-color: transparent; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.kpi { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 22px; padding: 18px 20px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 10px 24px -22px rgba(30,26,23,.45); }
+.kpi-top { display: flex; align-items: center; gap: 10px; }
+.kpi-ico { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--copper-tint); color: var(--copper-deep); flex-shrink: 0; }
+.kpi-label { font-size: 14px; font-weight: 600; color: var(--ink-2); letter-spacing: -0.01em; line-height: 1.2; }
+.kpi-value { font-size: clamp(22px, 2.1vw, 30px); font-weight: 700; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; line-height: 1.05; color: var(--ink); }
+.kpi-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 20px; }
+.kpi-hint { font-size: 13px; color: var(--ink-3); line-height: 1.35; }
+.trend { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.trend.up { background: var(--ok-tint); color: var(--ok); }
+.trend.down { background: var(--danger-tint, #f6dcd6); color: var(--danger, #a3352a); }
+.kpi-accent { background: var(--copper-tint); border-color: var(--copper-glow); }
+.kpi-accent .kpi-ico { background: var(--copper); color: var(--copper-ink); }
 .kpi-accent .kpi-value { color: var(--copper-deep); }
+.kpi-accent .kpi-label { color: var(--copper-deep); }
+
+/* Kontrol paneli: dashboard olduğu ilk bakışta anlaşılsın */
+.board { background: var(--stone); border: 1px solid var(--line); border-radius: var(--r-card); padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 18px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
+.board-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.board-title { display: flex; align-items: center; gap: 12px; }
+.board-title h2 { margin: 0; font-size: 21px; letter-spacing: -0.03em; }
+.board-ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ink); color: var(--paper); }
+.board-meta { font-size: 13px; color: var(--ink-3); }
+.board-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
 
 .list-plain { list-style: none; margin: 0; padding: 0; }
 .list-plain > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }

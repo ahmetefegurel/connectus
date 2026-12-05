@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "@/components/icons";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/lib/store";
 
@@ -111,13 +112,52 @@ export function PageHead({ eyebrow, title, accent, children }: { eyebrow: string
   );
 }
 
-export function Kpi({ label, value, hint, accent }: { label: string; value: ReactNode; hint?: ReactNode; accent?: boolean }) {
+export function Kpi({ label, value, hint, accent, icon, trend }: { label: string; value: ReactNode; hint?: ReactNode; accent?: boolean; icon?: IconName; trend?: number | null }) {
   return (
     <div className={`kpi ${accent ? "kpi-accent" : ""}`}>
-      <span className="eyebrow">{label}</span>
+      <div className="kpi-top">
+        {icon && (
+          <span className="kpi-ico" aria-hidden>
+            <Icon name={icon} size={17} />
+          </span>
+        )}
+        <span className="kpi-label">{label}</span>
+      </div>
       <span className="kpi-value">{value}</span>
-      {hint && <span className="subtle">{hint}</span>}
+      <div className="kpi-foot">
+        {trend != null && (
+          <span className={`trend ${trend >= 0 ? "up" : "down"}`}>
+            {trend >= 0 ? "▲" : "▼"} %{Math.abs(trend).toLocaleString("tr-TR")}
+          </span>
+        )}
+        {hint && <span className="kpi-hint">{hint}</span>}
+      </div>
     </div>
+  );
+}
+
+/** Kontrol paneli kutusu: başlık + canlı işaret + içerik (KPI'lar) */
+export function DashBoard({ title = "Kontrol paneli", meta, children }: { title?: string; meta?: ReactNode; children: ReactNode }) {
+  const [now, setNow] = useState<string>("");
+  useEffect(() => setNow(new Date().toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })), []);
+  return (
+    <section className="board" aria-label={title}>
+      <header className="board-head">
+        <div className="board-title">
+          <span className="board-ico" aria-hidden>
+            <Icon name="table" size={18} />
+          </span>
+          <div>
+            <h2>{title}</h2>
+            <span className="board-meta">{meta ?? "Son 30 gün"}</span>
+          </div>
+        </div>
+        <span className="board-live">
+          <span className="status-dot" /> Canlı{now ? ` · ${now}` : ""}
+        </span>
+      </header>
+      {children}
+    </section>
   );
 }
 

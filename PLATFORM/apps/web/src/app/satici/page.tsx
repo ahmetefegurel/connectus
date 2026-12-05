@@ -3,7 +3,7 @@
 import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
 import { AddProductsHero } from "@/components/add-products";
-import { fmtDate, hoursLabel, Kpi, useLoad } from "@/components/dashboard";
+import { DashBoard, fmtDate, hoursLabel, Kpi, useLoad } from "@/components/dashboard";
 import { fmtRating } from "@/components/reviews";
 import { ErrorBox, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/lib/store";
@@ -34,20 +34,18 @@ function Scorecard({ orgId, holdHours }: { orgId: string; holdHours?: number }) 
         </div>
       </div>
       <div className="kpi-grid">
-        <Kpi label="Puan" value={st.ratingAvg != null ? fmtRating(st.ratingAvg) : "—"} hint={`${st.reviewCount} değerlendirme`} />
-        <Kpi label="Yanıt oranı" value={pct(st.responseRate)} hint={`Ortalama yanıt ${minutes(st.avgResponseMinutes)}`} />
-        <Kpi label="Zamanında sevk" value={pct(st.onTimeRate)} />
-        <Kpi label="Tamamlanan sipariş" value={<span className="num">{st.completedOrderCount}</span>} hint={holdHours ? `Teslim sonrası onay süresi: ${hoursLabel(holdHours)}` : undefined} />
+        <Kpi icon="check" label="Puan" value={st.ratingAvg != null ? fmtRating(st.ratingAvg) : "—"} hint={`${st.reviewCount} değerlendirme`} />
+        <Kpi icon="chat" label="Yanıt oranı" value={pct(st.responseRate)} hint={`Ortalama yanıt ${minutes(st.avgResponseMinutes)}`} />
+        <Kpi icon="truck" label="Zamanında sevk" value={pct(st.onTimeRate)} />
+        <Kpi icon="package" label="Tamamlanan sipariş" value={<span className="num">{st.completedOrderCount}</span>} hint={holdHours ? `Teslim sonrası onay süresi: ${hoursLabel(holdHours)}` : undefined} />
       </div>
       <p className="subtle">Bu karne mağaza sayfanızda alıcılara gösterilir. Hızlı yanıt ve zamanında sevk aramada üst sıralara çıkarır.</p>
     </div>
   );
 }
 
-function delta(cur: number, prev: number) {
-  if (!prev) return cur ? "Önceki 30 günde satış yok" : "—";
-  const p = Math.round(((cur - prev) / prev) * 100);
-  return `Önceki 30 güne göre ${p >= 0 ? "+" : ""}%${p}`;
+function trendPct(cur: number, prev: number) {
+  return prev ? Math.round(((cur - prev) / prev) * 100) : null;
 }
 
 function ActionGroup({ title, hint, rows, cta }: { title: string; hint: string; rows: BriefOrder[]; cta: string }) {
@@ -89,12 +87,14 @@ export default function SellerOverview() {
       <AddProductsHero total={s?.products.total} />
       <ErrorBox error={stats.error ?? fin.error} />
 
-      <div className="kpi-grid">
-        <Kpi label="Son 30 gün ciro" value={s ? formatTL(s.last30Days.gross) : "…"} hint={s ? delta(s.last30Days.gross, s.previous30Days.gross) : undefined} />
-        <Kpi label="Son 30 gün sipariş" value={s ? <span className="num">{s.last30Days.orders}</span> : "…"} hint={s ? `Ortalama sepet ${formatTL(s.last30Days.avgOrderValue)}` : undefined} />
-        <Kpi label="Güvencede bekleyen" value={f ? formatTL(f.pendingInEscrow) : "…"} hint={f ? `${f.pendingOrderCount} sipariş, onayla aktarılır` : undefined} accent />
-        <Kpi label="Aktif ürün" value={s ? <span className="num">{s.products.active}</span> : "…"} hint={s ? `${s.products.total} üründen` : undefined} />
-      </div>
+      <DashBoard meta="Son 30 gün · satış, para ve vitrin">
+        <div className="kpi-grid">
+          <Kpi icon="wallet" label="Ciro" value={s ? formatTL(s.last30Days.gross) : "…"} trend={s ? trendPct(s.last30Days.gross, s.previous30Days.gross) : null} hint={s ? (s.previous30Days.gross ? "önceki 30 güne göre" : "Önceki dönemde satış yok") : undefined} />
+          <Kpi icon="box" label="Sipariş" value={s ? <span className="num">{s.last30Days.orders}</span> : "…"} hint={s ? `Ortalama sepet ${formatTL(s.last30Days.avgOrderValue)}` : undefined} />
+          <Kpi icon="shield" label="Güvencede bekleyen" value={f ? formatTL(f.pendingInEscrow) : "…"} hint={f ? `${f.pendingOrderCount} sipariş, onayla aktarılır` : undefined} accent />
+          <Kpi icon="store" label="Aktif ürün" value={s ? <span className="num">{s.products.active}</span> : "…"} hint={s ? `${s.products.total} üründen` : undefined} />
+        </div>
+      </DashBoard>
 
       {s && s.products.stalePrices > 0 && (
         <div className="alert alert-warn row-between" style={{ flexWrap: "wrap" }}>

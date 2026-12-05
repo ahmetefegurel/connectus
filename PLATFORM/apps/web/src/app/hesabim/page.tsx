@@ -2,7 +2,7 @@
 
 import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
-import { fmtDate, Kpi, PageHead, useLoad } from "@/components/dashboard";
+import { DashBoard, fmtDate, Kpi, PageHead, useLoad } from "@/components/dashboard";
 import { ErrorBox, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/lib/store";
 import type { BuyerSummary, OrderRow } from "./types";
@@ -19,12 +19,14 @@ export default function BuyerOverview() {
       <PageHead eyebrow="Firmam · Genel bakış" title="Hoş geldiniz," accent={me?.user.fullName.split(" ")[0]} />
       <ErrorBox error={sum.error ?? orders.error} />
 
-      <div className="kpi-grid">
-        <Kpi label="Toplam alım" value={s ? formatTL(s.totalSpent) : "…"} hint={s ? `${s.paymentCount} ödeme, iadeler düşülmüş` : undefined} />
-        <Kpi label="Güvencede bekleyen" value={s ? formatTL(s.inEscrow) : "…"} hint="Onayınıza kadar satıcıya geçmez" accent />
-        <Kpi label="İade edilen" value={s ? formatTL(s.refunded) : "…"} hint="Kartınıza / hesabınıza dönen" />
-        <Kpi label="Aktif sipariş" value={s ? <span className="num">{s.activeOrders}</span> : "…"} hint="Ödendi, kargoda veya teslim edildi" />
-      </div>
+      <DashBoard meta="Alımların, ödemelerin ve siparişlerin">
+        <div className="kpi-grid">
+          <Kpi icon="wallet" label="Toplam alım" value={s ? formatTL(s.totalSpent) : "…"} hint={s ? `${s.paymentCount} ödeme, iadeler düşülmüş` : undefined} />
+          <Kpi icon="shield" label="Güvencede bekleyen" value={s ? formatTL(s.inEscrow) : "…"} hint="Onayınıza kadar satıcıya geçmez" accent />
+          <Kpi icon="swap" label="İade edilen" value={s ? formatTL(s.refunded) : "…"} hint="Kartınıza / hesabınıza dönen" />
+          <Kpi icon="truck" label="Aktif sipariş" value={s ? <span className="num">{s.activeOrders}</span> : "…"} hint="Ödendi, kargoda veya teslim edildi" />
+        </div>
+      </DashBoard>
 
       {s && s.awaitingAcceptance.length > 0 && (
         <div className="alert alert-info">

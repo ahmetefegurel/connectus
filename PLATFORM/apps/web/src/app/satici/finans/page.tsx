@@ -25,10 +25,10 @@ export default function SellerBalance() {
       )}
 
       <div className="kpi-grid">
-        <Kpi label="Güvencede bekleyen" value={s ? formatTL(s.pendingInEscrow) : "…"} hint={s ? `${s.pendingOrderCount} sipariş · brüt, KDV dahil` : undefined} accent />
-        <Kpi label="Aktarılan (toplam)" value={s ? formatTL(s.releasedToDate) : "…"} hint={s ? `Brüt ${formatTL(s.releasedGrossToDate)} üzerinden` : undefined} />
-        <Kpi label="Bu ay satış" value={s ? formatTL(s.thisMonthGross) : "…"} hint={s ? `${s.thisMonthOrders} ödenmiş sipariş` : undefined} />
-        <Kpi label="Kesintiler (toplam)" value={s ? formatTL(fees) : "…"} hint="Hizmet bedeli, KDV, işlem bedeli, stopaj" />
+        <Kpi icon="shield" label="Güvencede bekleyen" value={s ? formatTL(s.pendingInEscrow) : "…"} hint={s ? `${s.pendingOrderCount} sipariş · brüt, KDV dahil` : undefined} accent />
+        <Kpi icon="wallet" label="Aktarılan (toplam)" value={s ? formatTL(s.releasedToDate) : "…"} hint={s ? `Brüt ${formatTL(s.releasedGrossToDate)} üzerinden` : undefined} />
+        <Kpi icon="bolt" label="Bu ay satış" value={s ? formatTL(s.thisMonthGross) : "…"} hint={s ? `${s.thisMonthOrders} ödenmiş sipariş` : undefined} />
+        <Kpi icon="table" label="Kesintiler (toplam)" value={s ? formatTL(fees) : "…"} hint="Hizmet bedeli, KDV, işlem bedeli, stopaj" />
       </div>
 
       <div className="grid-2" style={{ alignItems: "start" }}>

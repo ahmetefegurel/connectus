@@ -25,10 +25,10 @@ export default function SellerAnalytics() {
       <PageHead eyebrow="Firmam · Mağaza" title="Satış" accent="analizi" />
       <ErrorBox error={error} />
       <div className="kpi-grid">
-        <Kpi label="Ciro (30 gün)" value={s ? formatTL(s.last30Days.gross) : "…"} hint={s ? change(s.last30Days.gross, s.previous30Days.gross) : undefined} />
-        <Kpi label="Sipariş (30 gün)" value={s ? <span className="num">{s.last30Days.orders}</span> : "…"} hint={s ? change(s.last30Days.orders, s.previous30Days.orders) : undefined} />
-        <Kpi label="Ortalama sepet" value={s ? formatTL(s.last30Days.avgOrderValue) : "…"} />
-        <Kpi label="Tamamlanan" value={s ? <span className="num">{s.last30Days.completed}</span> : "…"} hint="Son 30 günde verilen siparişlerden" />
+        <Kpi icon="wallet" label="Ciro (30 gün)" value={s ? formatTL(s.last30Days.gross) : "…"} hint={s ? change(s.last30Days.gross, s.previous30Days.gross) : undefined} />
+        <Kpi icon="box" label="Sipariş (30 gün)" value={s ? <span className="num">{s.last30Days.orders}</span> : "…"} hint={s ? change(s.last30Days.orders, s.previous30Days.orders) : undefined} />
+        <Kpi icon="cart" label="Ortalama sepet" value={s ? formatTL(s.last30Days.avgOrderValue) : "…"} />
+        <Kpi icon="check" label="Tamamlanan" value={s ? <span className="num">{s.last30Days.completed}</span> : "…"} hint="Son 30 günde verilen siparişlerden" />
       </div>
 
       <div className="card stack">
