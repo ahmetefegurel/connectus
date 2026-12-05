@@ -310,8 +310,11 @@ export function extractFromHtml(html: string, baseUrl: string): { products: RawP
 
 /** Bot koruması ya da yalnızca JavaScript ile dolan sayfa: sunucudan gelen HTML'de okunacak içerik yok */
 export function blockedReason(status: number, html: string): string | null {
-  if (/cf-chl|challenge-platform|Just a moment\.\.\.|Attention Required|cf_chl_opt/i.test(html) || ((status === 403 || status === 503) && /cloudflare/i.test(html)))
-    return "Site bot korumalı (Cloudflare). Tarayıcıda açılıyor ama otomatik okumaya izin vermiyor; kataloğu PDF ya da Excel olarak yükleyin.";
+  // Not: Cloudflare normal sayfalara da "/cdn-cgi/challenge-platform/.../jsd" betiği ekler; o tek başına engel değildir.
+  // Engel: doğrulama sayfasının başlığı/değişkeni ya da 403/429/503 + Cloudflare
+  const challengeTitle = /<title>\s*(Just a moment|Attention Required|Bir dakika|Lütfen bekleyin)/i.test(html) || /window\._cf_chl_opt|cf-chl-widget|cf_chl_prog/i.test(html);
+  if (challengeTitle || ([403, 429, 503].includes(status) && /cloudflare|cf-ray/i.test(html)))
+    return `Site bot korumalı (Cloudflare, HTTP ${status}). Tarayıcıda açılıyor ama otomatik okumaya izin vermiyor; kataloğu PDF ya da Excel olarak yükleyin.`;
   const bodyText = html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   if (bodyText.length < 120 && /<script/i.test(html)) return "Bu site içeriğini yalnızca tarayıcıda JavaScript ile yüklüyor; sunucudan gelen sayfa boş. Site haritası varsa ürün sayfaları denenir.";
   return null;

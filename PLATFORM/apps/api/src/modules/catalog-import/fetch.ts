@@ -5,7 +5,8 @@ import { badRequest } from "../../lib/core";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
-const UA = "AlGoturKatalogAktarici/1.0 (+toptan katalog içe aktarma)";
+/** Standart bot biçimi (Mozilla uyumlu + kimliğimiz): kendimizi gizlemiyoruz, ama "Mozilla" içermeyen istekleri reddeden güvenlik duvarlarına takılmıyoruz */
+const UA = "Mozilla/5.0 (compatible; AlGoturKatalogAktarici/1.0; +https://github.com/ahmetefegurel/connectus)";
 
 function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
