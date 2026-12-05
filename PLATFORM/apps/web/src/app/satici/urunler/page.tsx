@@ -102,7 +102,8 @@ export default function SellerProducts() {
         <button className="btn" disabled={busy || !data?.length} onClick={confirm}>
           {busy ? "Teyit ediliyor…" : "Fiyatları ve stokları teyit et"}
         </button>
-        <Link className="btn btn-primary" href="/satici/urun-ekle">Yeni ürün (AI)</Link>
+        <Link className="btn btn-primary" href="/satici/urun-ekle">Ürün ekle</Link>
+        <Link className="btn" href="/satici/katalog-aktar">Katalog aktar</Link>
       </PageHead>
       <p className="muted" style={{ maxWidth: "72ch" }}>
         30 gün boyunca teyit edilmeyen ürünler aramada geriye düşer, 60 günde pasife alınır. Fiyatlarınız değişmediyse tek tıkla teyit edin;

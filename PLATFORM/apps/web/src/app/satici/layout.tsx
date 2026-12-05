@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { DashboardShell, SubTabs, useLoad, type DashGroup } from "@/components/dashboard";
+import { AddProductsCta } from "@/components/add-products";
 import { RequireRole } from "@/components/ui";
 import { useAuth } from "@/lib/store";
 import "../dashboard.css";
@@ -34,18 +35,18 @@ function SellerShell({ children }: { children: ReactNode }) {
   const orderCount = data ? data.actions.shipNeeded + data.actions.disputes : 0;
   const groups: DashGroup[] = [
     {
-      label: "Satışlar",
+      label: "Ürünler",
       items: [
         { href: "/satici", label: "Genel bakış", exact: true },
-        { href: "/satici/siparisler", label: "Siparişler", count: orderCount },
-        { href: "/satici/degerlendirmeler", label: "Değerlendirmeler" },
+        { href: "/satici/urunler", label: "Ürünlerim", count: data?.lowStock.length },
+        { href: "/satici/urun-ekle", label: "Ürün ekle", also: ["/satici/katalog-aktar"] },
       ],
     },
     {
-      label: "Ürünler",
+      label: "Satışlar",
       items: [
-        { href: "/satici/urunler", label: "Ürünlerim", count: data?.lowStock.length },
-        { href: "/satici/urun-ekle", label: "Ürün ekle", also: ["/satici/katalog-aktar"] },
+        { href: "/satici/siparisler", label: "Siparişler", count: orderCount },
+        { href: "/satici/degerlendirmeler", label: "Değerlendirmeler" },
       ],
     },
     {
@@ -67,7 +68,7 @@ function SellerShell({ children }: { children: ReactNode }) {
   ];
   const tabs = path.startsWith("/satici/finans") ? FINANCE_TABS : PRODUCT_TABS.some((t) => path.startsWith(t.href)) ? PRODUCT_TABS : null;
   return (
-    <DashboardShell title="Firmam" groups={groups}>
+    <DashboardShell title="Firmam" groups={groups} cta={<AddProductsCta />}>
       {tabs && <SubTabs items={tabs} />}
       {children}
     </DashboardShell>

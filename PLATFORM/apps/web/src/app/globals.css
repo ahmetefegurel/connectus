@@ -329,6 +329,11 @@ td.r, th.r { text-align: right; }
 .compact .big-search .btn { padding: 9px 20px; }
 .photo-search { font: inherit; display: inline-flex; align-items: center; gap: 8px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--copper-glow); background: var(--copper-tint); color: var(--copper-deep); font-weight: 600; cursor: pointer; white-space: nowrap; transition: background 180ms; }
 .photo-search:hover { background: #efd6b8; }
+.ai-cta { position: relative; overflow: hidden; isolation: isolate; display: inline-flex; align-items: center; gap: 8px; padding: 0 24px; border-radius: 999px; background: var(--copper-gradient); color: var(--copper-ink); font-weight: 700; font-size: 15.5px; letter-spacing: -0.015em; white-space: nowrap; box-shadow: 0 10px 26px -12px rgba(93, 46, 28, .75); transition: transform 250ms var(--ease-pop), box-shadow 200ms; }
+.ai-cta::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 240, 220, .28) 50%, transparent 70%); transform: translateX(-100%); animation: ai-shine 4.5s var(--ease-out) infinite; }
+.ai-cta:hover { transform: translateY(-1px); box-shadow: 0 14px 30px -12px rgba(93, 46, 28, .85); }
+@keyframes ai-shine { 0%, 60% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .ai-cta::after { animation: none; } }
 .hot-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; font-size: 13px; }
 .hot-words button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ink-2); }
 .hot-words button:hover { color: var(--copper); text-decoration: underline; }
@@ -385,7 +390,7 @@ td.r, th.r { text-align: right; }
 @media (max-width: 720px) {
   .home-top { grid-template-columns: 1fr; }
   .search-row { flex-direction: column; }
-  .photo-search { justify-content: center; padding: 12px; }
+  .photo-search, .ai-cta { justify-content: center; padding: 12px; }
   .services { grid-template-columns: 1fr 1fr; }
   .deal-grid { grid-template-columns: 1fr; }
 }

@@ -34,7 +34,7 @@ export function VerificationBadge({ status }: { status: string }) {
 }
 
 /** Alibaba "My Alibaba" tarzı sol menülü panel iskeleti. 900px altında menü yatay çiplere döner. */
-export function DashboardShell({ title, groups, children }: { title: string; groups: DashGroup[]; children: ReactNode }) {
+export function DashboardShell({ title, groups, children, cta }: { title: string; groups: DashGroup[]; children: ReactNode; cta?: ReactNode }) {
   const path = usePathname();
   const { me } = useAuth();
   // En uzun eşleşen bağlantı aktif olur (ör. /satici/finans/islemler, /satici/finans'ı ezmesin)
@@ -56,6 +56,7 @@ export function DashboardShell({ title, groups, children }: { title: string; gro
             </>
           )}
         </div>
+        {cta}
         {groups.map((g) => (
           <nav className="dash-group" key={g.label} aria-label={g.label}>
             <div className="eyebrow">{g.label}</div>

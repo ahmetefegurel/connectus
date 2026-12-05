@@ -44,11 +44,10 @@ const HOT = ["ahşap sandalye", "ofis koltuğu", "yaylı yatak", "menteşe", "su
 
 /* ───────────────────────── Arama bloğu (1688 tarzı sekmeli) ───────────────────────── */
 
-type Mode = "urun" | "uretici" | "ajan";
+type Mode = "urun" | "uretici";
 const MODES: { k: Mode; label: string; placeholder: string }[] = [
   { k: "urun", label: "Ürün bul", placeholder: "Ürün, kategori, şehir veya satıcı: “sandalye İnegöl”, “sunta vidası”" },
   { k: "uretici", label: "Üretici bul", placeholder: "Doğrulanmış üreticilerde ara: “koltuk”, “yatak”, “menteşe”" },
-  { k: "ajan", label: "AI ile sor", placeholder: "İhtiyacını yaz: “Kafem için 40 istiflenebilir sandalye, adet 800 TL altı”" },
 ];
 
 function SearchBlock({ compact }: { compact: boolean }) {
@@ -63,7 +62,7 @@ function SearchBlock({ compact }: { compact: boolean }) {
   useEffect(() => setText(params.get("q") ?? ""), [params]);
   // Yazarken öneri (150 ms gecikmeli)
   useEffect(() => {
-    if (mode === "ajan" || text.trim().length < 2) return setSug(null);
+    if (text.trim().length < 2) return setSug(null);
     const t = setTimeout(() => {
       api<Suggest>(`/search/suggest?q=${encodeURIComponent(text)}`).then(setSug).catch(() => setSug(null));
     }, 150);
@@ -73,7 +72,6 @@ function SearchBlock({ compact }: { compact: boolean }) {
   const go = (t: string) => {
     const v = t.trim();
     setOpen(false);
-    if (mode === "ajan") return v && router.push(`/ajan?q=${encodeURIComponent(v)}`);
     const sp = new URLSearchParams();
     if (v) sp.set("q", v);
     if (mode === "uretici") sp.set("manufacturerOnly", "1");
@@ -96,7 +94,6 @@ function SearchBlock({ compact }: { compact: boolean }) {
       <div className="search-tabs" role="tablist">
         {MODES.map((x) => (
           <button key={x.k} role="tab" aria-selected={mode === x.k} className={mode === x.k ? "active" : ""} onClick={() => setMode(x.k)}>
-            {x.k === "ajan" && <Icon name="spark" size={15} />}
             {x.label}
           </button>
         ))}
@@ -155,9 +152,13 @@ function SearchBlock({ compact }: { compact: boolean }) {
             </div>
           )}
           <button className="btn btn-primary" type="submit">
-            {mode === "ajan" ? "Sepeti hazırla" : "Ara"}
+            Ara
           </button>
         </form>
+        <Link href="/ajan" className="ai-cta" title="İhtiyacını yaz; AI ürünleri, satıcıları ve sepeti hazırlasın">
+          <Icon name="spark" size={20} />
+          <span>AI Asistan</span>
+        </Link>
         <button className="photo-search" onClick={() => file.current?.click()} disabled={busy} title="Fotoğrafı yükle, ajan benzer ürünleri bulsun">
           <Icon name="camera" size={20} />
           <span>{busy ? "Hazırlanıyor…" : "Fotoğrafla ara"}</span>

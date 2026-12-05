@@ -2,7 +2,8 @@
 
 import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
-import { fmtDate, hoursLabel, Kpi, PageHead, useLoad } from "@/components/dashboard";
+import { AddProductsHero } from "@/components/add-products";
+import { fmtDate, hoursLabel, Kpi, useLoad } from "@/components/dashboard";
 import { fmtRating } from "@/components/reviews";
 import { ErrorBox, StatusBadge } from "@/components/ui";
 import { useAuth } from "@/lib/store";
@@ -85,9 +86,7 @@ export default function SellerOverview() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Firmam · Genel bakış" title="Mağazanız" accent="bugün">
-        <Link className="btn btn-primary" href="/satici/urun-ekle">Fotoğraftan ürün ekle</Link>
-      </PageHead>
+      <AddProductsHero total={s?.products.total} />
       <ErrorBox error={stats.error ?? fin.error} />
 
       <div className="kpi-grid">
