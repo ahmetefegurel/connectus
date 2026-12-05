@@ -36,7 +36,7 @@ export const DEMO_ACCOUNTS = {
 
 /**
  * Var olan demo veritabanını (içe aktarılan katalogları silmeden) güncel paket kurallarına getirir:
- * satıcıların güvenli ödeme bedeli paketinin oranı olur, demo alıcı Gümüş Alıcı paketinde başlar.
+ * satıcıların güvenli ödeme bedeli paketinin oranı olur, demo alıcı Gümüş Paket paketinde başlar.
  */
 async function syncDemoMembership(db: Db) {
   const sellers = await db.query.organizations.findMany({ where: eq(organizations.type, "SELLER") });
@@ -110,7 +110,7 @@ export async function seed(db: Db) {
     verificationStatus: "VERIFIED",
     verifiedAt: now,
   });
-  // Demo alıcı Gümüş Alıcı paketinde (Altın Alıcı'ya yükseltme gösterilebilsin)
+  // Demo alıcı Gümüş Paket paketinde (Altın Paket'ya yükseltme gösterilebilsin)
   await db
     .update(organizations)
     .set({ membershipTier: "GUMUS", membershipPeriod: "YEARLY", membershipRenewsAt: new Date(now.getTime() + 200 * 86_400_000) })

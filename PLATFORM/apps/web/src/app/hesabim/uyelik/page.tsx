@@ -14,7 +14,7 @@ interface Me {
   usage: { activeRfqs: number; maxActiveRfqs: number | null; teamUsers: number | null; maxQuotesPerRfq: number | null };
 }
 
-/** Alıcı üyelik paketi: Başlangıç, Gümüş Alıcı, Altın Alıcı */
+/** Alıcı üyelik paketi: Başlangıç, Gümüş Paket, Altın Paket */
 export default function BuyerPlan() {
   const { data, error, reload } = useLoad<Me>("/buyer-membership/me");
   const [pending, setPending] = useState<MembershipTier | null>(null);
@@ -50,7 +50,7 @@ export default function BuyerPlan() {
 
       {data && plan && u && (
         <div className="kpi-grid">
-          <Kpi accent label="Mevcut paket" value={plan.name.replace(" Alıcı", "")} hint={data.tier === "BASLANGIC" ? "Ücretsiz paket" : <BuyerTierBadge tier={data.tier} />} />
+          <Kpi accent label="Mevcut paket" value={plan.name.replace(" Paket", "")} hint={data.tier === "BASLANGIC" ? "Ücretsiz paket" : <BuyerTierBadge tier={data.tier} />} />
           <Kpi label="Açık teklif talebi" value={<span className="num">{u.activeRfqs} / {u.maxActiveRfqs ?? "∞"}</span>} hint="aynı anda açık tutabileceğin talep" />
           <Kpi label="Talep başına teklif" value={u.maxQuotesPerRfq == null ? "Sınırsız" : String(u.maxQuotesPerRfq)} hint={`Ekip kullanıcısı: ${u.teamUsers ?? "sınırsız"}`} />
           <Kpi label="Yenileme" value={data.renewsAt ? fmtDate(data.renewsAt) : "—"} hint={data.period === "YEARLY" ? "Yıllık ödeme" : data.period === "MONTHLY" ? "Aylık ödeme" : "Ücretsiz paket"} />

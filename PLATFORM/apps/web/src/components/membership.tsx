@@ -147,8 +147,8 @@ export function usePeriod() {
 export { planFor };
 
 export function BuyerTierBadge({ tier }: { tier?: string | null }) {
-  if (tier === "ALTIN") return <span className="badge tier-gold">★ Altın Alıcı</span>;
-  if (tier === "GUMUS") return <span className="badge tier-silver">◆ Gümüş Alıcı</span>;
+  if (tier === "ALTIN") return <span className="badge tier-gold">★ Altın Paket</span>;
+  if (tier === "GUMUS") return <span className="badge tier-silver">◆ Gümüş Paket</span>;
   return null;
 }
 
