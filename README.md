@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ConnectUs
 
-## Getting Started
+**Case: A3: Economy & Productivity** · Meta & YTU Startup House Student Hackathon 2026
 
-First, run the development server:
+Tekstil üreticisi (İstanbul + Bursa) kendini bir kez AI'a anlatır ve belgeleriyle kanıtlar; alıcı tek cümlelik talep yazar, doğrulanmış üreticileri ve neden uygun olduklarını görür, teklifleri tek ekranda alır.
+
+> Bu README hackathon boyunca doldurulur. Ekran görüntüleri, mimari ve ölçülen maliyetler S10'da eklenecek.
+
+## Çalıştırma
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # anahtarları doldur
+npm install
+npm run smoke                # model erişim testi (5 test)
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Komut | İş |
+|---|---|
+| `npm run dev` | Yerel geliştirme |
+| `npm run smoke` | Model: Türkçe metin, structured output, tool calling, embedding, görsel girdi |
+| `npm test` | Birim testleri (vitest) |
+| `npm run typecheck` | TypeScript kontrolü |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Mimari
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js (App Router, TypeScript, Tailwind) hem arayüzü hem API'yi taşır. Supabase Postgres + pgvector veriyi ve embedding'leri, Supabase Storage belge görsellerini tutar. Model çağrıları yalnızca `lib/ai/` altından yapılır; filtreler, skor formülleri ve tutarlılık kuralları `lib/match/` altında deterministik koddur.
 
-## Learn More
+## Model Usage
 
-To learn more about Next.js, take a look at the following resources:
+| Model | Sağlayıcı | Nerede | Nasıl |
+|---|---|---|---|
+| Muse Glimmer 30B (`meta/muse-glimmer-30b`) | Vercel AI Gateway (yedek: OpenRouter / Together) | RFQ ayrıştırma, HS kodu seçimi, keşif ajanı, belge görsel analizi, teklif karşılaştırma | Zod şemalarıyla structured output, tool calling ajanı, görsel girdi |
+| Embedding modeli (`EMBED_MODEL`) | Vercel AI Gateway | HS kodu getirme, üretici eşleştirme | pgvector kosinüs benzerliği, sonra kural + formül |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Sağlayıcı tek ortam değişkeniyle değişir: `LLM_PROVIDER=gateway | openrouter | together` (`lib/ai/client.ts`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Lisans
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+MIT
