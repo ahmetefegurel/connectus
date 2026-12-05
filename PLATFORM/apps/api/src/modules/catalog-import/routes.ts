@@ -5,7 +5,7 @@ import { AppError, badRequest } from "../../lib/core";
 import { AiError } from "../ai/llm";
 import { safeFetch, tryJson } from "./fetch";
 import { blockedReason, dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
-import { crawlProducts, homepageCandidates, sitemapProductUrls } from "./crawl";
+import { crawlProducts, homepageCandidates, sitemapProductUrls, titleFromUrl } from "./crawl";
 import { saveJpeg } from "./media";
 import { layoutToProducts, readLayoutCatalog } from "./pdf-layout";
 import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, polishWithModel, publishImport, publishItem } from "./service";
@@ -66,29 +66,41 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     }
     const html = extractFromHtml(page.body, page.url);
     const real = app.ctx.llm && !("isMock" in app.ctx.llm) ? app.ctx.llm : null;
-    // 3) Tüm site: sitemap'teki ürün sayfaları (ana sayfadaki birkaç ürünle yetinmemek için önce bu)
+    // 3) Tüm site: site haritasındaki TÜM ürünler. Sayfalar süre elverdiğince açılıp fiyat/açıklama okunur;
+    //    açılamayanlar site haritasındaki ad + görselle listeye girer (fiyatı satıcı tamamlar)
     if (!products.length) {
-      const urls = await sitemapProductUrls(origin);
-      if (urls.length >= 3) {
-        const crawl = await crawlProducts(urls);
+      const sm = await sitemapProductUrls(origin);
+      if (sm.entries.length >= 3) {
+        const urls = sm.entries.map((e) => e.url);
+        const crawl = await crawlProducts(urls, { parallel: sm.crawlDelay ? 4 : 8, budgetMs: 100_000, maxPages: 800, firstOnly: true });
         products = crawl.products;
         let viaModel = 0;
-        // Gömülü ürün verisi olmayan sayfaları model okur (en fazla 30 sayfa, 6'şar paralel)
+        // Gömülü ürün verisi olmayan sayfaları model okur (en fazla 40 sayfa, 6'şar paralel)
         if (real && crawl.textOnly.length) {
           const pages = crawl.textOnly.slice(0, 40);
           for (let k = 0; k < pages.length; k += 6) {
             const got = await Promise.all(
               pages.slice(k, k + 6).map((pg) =>
                 extractFromText(db, real, orgId, pg.text, pg.url)
-                  .then((r) => r.products.slice(0, 3).map((x) => ({ ...x, sourceUrl: pg.url })))
+                  .then((r) => r.products.slice(0, 1).map((x) => ({ ...x, sourceUrl: pg.url })))
                   .catch(() => []),
               ),
             );
-            for (const g of got) (viaModel += g.length ? 1 : 0), products.push(...g);
+            got.forEach((g, n) => g.length && (viaModel++, crawl.done.add(pages[k + n]!.url), products.push(...g)));
           }
-          products = dedupe(products);
         }
-        if (products.length) method = `Tüm site tarandı: ${crawl.visited} sayfa (site haritası)${viaModel ? `, ${viaModel} sayfa ${real!.model} ile okundu` : ""}`;
+        // Açılamayan / okunamayan ürün sayfaları: site haritasındaki bilgiyle (fiyatsız)
+        let fromMap = 0;
+        for (const e of sm.entries) {
+          if (crawl.done.has(e.url)) continue;
+          const title = e.title || titleFromUrl(e.url);
+          if (title.length < 4) continue;
+          products.push({ title, imageUrl: e.image, sourceUrl: e.url, price: null });
+          fromMap++;
+        }
+        products = dedupe(products);
+        if (products.length)
+          method = `Tüm site: ${sm.entries.length} ürün adresi (site haritası), ${crawl.done.size} sayfa ayrıntılı okundu${viaModel ? ` (${viaModel}'i ${real!.model} ile)` : ""}${fromMap ? `, ${fromMap} ürün yalnızca ad + görselle` : ""}`;
       }
     }
     // 4) Sayfadaki yapılandırılmış veri (schema.org JSON-LD / Open Graph)
@@ -119,7 +131,9 @@ export async function catalogImportRoutes(app: FastifyInstance) {
     }
     // Muse ilan dilini düzenler (başlık, açıklama, ürün olmayanı eleme); fiyat ve ölçüye dokunmaz
     if (real && products.length) {
-      products = await polishWithModel(db, real, orgId, products.slice(0, MAX_IMPORT)).catch(() => products);
+      // İlk 200 ürün (süre): kalanlar kaynak başlığıyla
+      const head = await polishWithModel(db, real, orgId, products.slice(0, 200)).catch(() => products.slice(0, 200));
+      products = [...head, ...products.slice(200)];
       method += ` · başlıklar ${real.model} ile`;
     }
     if (!products.length)

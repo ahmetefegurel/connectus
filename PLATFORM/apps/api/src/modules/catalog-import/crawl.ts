@@ -21,51 +21,108 @@ async function text(url: string): Promise<string | null> {
   }
 }
 
-/** Sitedeki ürün sayfası adresleri (en fazla `limit`) */
-export async function sitemapProductUrls(origin: string, limit = 150): Promise<string[]> {
+export interface SitemapEntry {
+  url: string;
+  /** Site haritasındaki görsel ve başlık (image:image), sayfa açılmadan ürün listesi için */
+  image?: string;
+  title?: string;
+}
+export interface SitemapResult {
+  entries: SitemapEntry[];
+  /** robots.txt Crawl-delay: varsa daha az paralel istek */
+  crawlDelay: number;
+}
+
+const tagVal = (block: string, tag: string) => block.match(new RegExp(`<${tag}>\\s*(?:<!\\[CDATA\\[)?\\s*([\\s\\S]*?)\\s*(?:\\]\\]>)?\\s*</${tag}>`, "i"))?.[1]?.replace(/&amp;/g, "&").trim();
+
+/**
+ * Sitedeki ürün sayfaları. Sitemap index'te ürün sitemap'lerinin hepsi okunur (IdeaSoft: sitemap_product_1..N);
+ * ürün sitemap'i yoksa görsel sitemap'leri (sayfa + görsel + başlık) de kullanılır. En fazla `limit` adres.
+ */
+export async function sitemapProductUrls(origin: string, limit = 1500): Promise<SitemapResult> {
   const host = new URL(origin).host;
   const roots = new Set<string>();
   const robots = await text(`${origin}/robots.txt`);
   const disallow = robotsDisallow(robots ?? "");
+  const crawlDelay = Number(robots?.match(/crawl-delay:\s*([\d.]+)/i)?.[1] ?? 0);
   for (const m of robots?.matchAll(/^\s*sitemap:\s*(\S+)/gim) ?? []) roots.add(m[1]!);
   for (const p of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml", "/product-sitemap.xml"]) roots.add(`${origin}${p}`);
 
-  const pages = new Set<string>();
+  const pages = new Map<string, SitemapEntry>();
+  const imageMeta = new Map<string, { image?: string; title?: string }>();
   const seen = new Set<string>();
-  const queue = [...roots];
-  while (queue.length && seen.size < 25 && pages.size < limit * 3) {
-    const sm = queue.shift()!;
-    if (seen.has(sm)) continue;
-    seen.add(sm);
-    const xml = await text(sm);
-    if (!xml || !/<(urlset|sitemapindex)/i.test(xml)) continue;
-    const list = locs(xml);
-    if (/<sitemapindex/i.test(xml)) {
-      // Ürün sitemap'leri önce ("sitemap_products_1.xml", "product-sitemap.xml", "wp-sitemap-posts-product-1.xml")
-      const kids = list.sort((a, b) => Number(/product|urun/i.test(b)) - Number(/product|urun/i.test(a)));
-      queue.unshift(...kids.filter((k) => /product|urun/i.test(k)));
-      queue.push(...kids.filter((k) => !/product|urun/i.test(k) && !/post|blog|page|tag|author|categor|collection|image|video/i.test(k)));
-    } else {
-      for (const u of list) {
-        try {
-          const p = new URL(u);
-          if (p.host === host && !SKIP_PATH.test(p.pathname) && p.pathname !== "/" && !disallow.some((d) => p.pathname.startsWith(d))) pages.add(`${p.origin}${p.pathname}`);
-        } catch {
-          /* bozuk adres */
-        }
+  const productMaps: string[] = [];
+  const imageMaps: string[] = [];
+  const otherMaps: string[] = [];
+  const isProductMap = (u: string) => /product|urun/i.test(u);
+  const isImageMap = (u: string) => /image|gorsel/i.test(u);
+
+  const addUrls = (xml: string, imagesOnly: boolean) => {
+    for (const block of xml.split(/<\/url>/i)) {
+      const loc = tagVal(block, "loc");
+      if (!loc) continue;
+      let p: URL;
+      try {
+        p = new URL(loc);
+      } catch {
+        continue;
       }
+      if (p.host !== host || SKIP_PATH.test(p.pathname) || p.pathname === "/" || disallow.some((d) => p.pathname.startsWith(d))) continue;
+      const key = `${p.origin}${p.pathname}`;
+      const meta = { image: tagVal(block, "image:loc"), title: tagVal(block, "image:title") ?? tagVal(block, "image:caption") };
+      if (imagesOnly) {
+        if (meta.image && !imageMeta.has(key)) imageMeta.set(key, meta);
+      } else if (!pages.has(key)) pages.set(key, { url: key, ...meta });
     }
-    if (pages.size && [...seen].some((s) => /product|urun/i.test(s)) && pages.size >= limit) break;
+  };
+
+  // 1) Kök sitemap'ler: index ise çocukları türlerine ayır
+  for (const root of roots) {
+    if (seen.has(root)) continue;
+    seen.add(root);
+    const xml = await text(root);
+    if (!xml) continue;
+    if (/<sitemapindex/i.test(xml)) {
+      for (const k of locs(xml)) {
+        if (isProductMap(k)) productMaps.push(k);
+        else if (isImageMap(k)) imageMaps.push(k);
+        else if (!/post|blog|page|tag|author|categor|collection|video|brand|static|marka/i.test(k)) otherMaps.push(k);
+      }
+    } else if (/<urlset/i.test(xml)) addUrls(xml, false);
   }
-  const all = [...pages];
-  const productish = all.filter((u) => PRODUCT_PATH.test(new URL(u).pathname));
-  if (productish.length >= 3) return productish.slice(0, limit);
+  // 2) Ürün sitemap'lerinin hepsi (4'er paralel); yoksa genel sitemap'ler
+  const read = async (list: string[], imagesOnly: boolean, max: number) => {
+    const todo = list.filter((u) => !seen.has(u)).slice(0, max);
+    for (let i = 0; i < todo.length && pages.size < limit; i += 4) {
+      const xmls = await Promise.all(todo.slice(i, i + 4).map((u) => (seen.add(u), text(u))));
+      for (const x of xmls) if (x && /<urlset/i.test(x)) addUrls(x, imagesOnly);
+    }
+  };
+  await read(productMaps, false, 30);
+  if (!productMaps.length) await read(otherMaps, false, 10);
+  // 3) Ürün sayfası adı/görseli eksikse görsel sitemap'lerinden tamamla (sayfa açmadan liste için)
+  const needMeta = [...pages.values()].filter((e) => !e.image).length;
+  if (imageMaps.length && needMeta > 20) await read(imageMaps, true, 40);
+  for (const [k, m] of imageMeta) {
+    const e = pages.get(k);
+    if (e) (e.image ??= m.image), (e.title ??= m.title);
+  }
+
+  const all = [...pages.values()];
+  const productish = all.filter((e) => PRODUCT_PATH.test(new URL(e.url).pathname));
+  if (productMaps.length || productish.length >= 3) return { entries: (productMaps.length ? all : productish).slice(0, limit), crawlDelay };
   // Kök adresli ürünler (AgeSoft vb.: /lorven-kose-takimi): adında mobilya kelimesi geçen ve daha uzun (model adı içeren) adresler önce
   const score = (u: string) => {
     const slug = new URL(u).pathname.split("/").filter(Boolean).pop() ?? "";
     return (keywordCategory(slug.replace(/[-_]/g, " ")) ? 2 : 0) + (slug.split("-").length >= 3 ? 1 : 0) + (/\d{4,}/.test(slug) ? 1 : 0);
   };
-  return all.sort((a, b) => score(b) - score(a)).slice(0, limit);
+  return { entries: all.sort((a, b) => score(b.url) - score(a.url)).slice(0, Math.min(limit, 300)), crawlDelay };
+}
+
+/** Adresten okunur ürün adı: /urun/lilya-uclu-koltuk-gri → "Lilya Uclu Koltuk Gri" (Muse varsa düzeltir) */
+export function titleFromUrl(u: string): string {
+  const slug = decodeURIComponent(new URL(u).pathname.split("/").filter(Boolean).pop() ?? "").replace(/\.html?$/, "").replace(/[-_]?p-?\d+$/, "").replace(/[-_]+/g, " ").replace(/\b[a-z]{0,3}\d{5,}\w*\b/gi, "").trim();
+  return slug.replace(/\b\p{L}/gu, (c) => c.toLocaleUpperCase("tr"));
 }
 
 /** robots.txt'de herkese (User-agent: *) kapalı yollar: taramada atlanır */
@@ -99,27 +156,41 @@ export function homepageCandidates(html: string, baseUrl: string, limit = 60): s
   return [...out];
 }
 
-/** Sayfaları sırayla (8'er) açıp gömülü ürün verisini çıkarır */
-export async function crawlProducts(urls: string[]): Promise<{ products: RawProduct[]; textOnly: { url: string; text: string }[]; visited: number }> {
+/**
+ * Sayfaları açıp gömülü ürün verisini çıkarır. Süre sınırı dolunca durur; açılamayan sayfalar
+ * çağıran tarafından site haritası bilgisiyle (ad + görsel) listeye eklenir.
+ */
+export async function crawlProducts(
+  urls: string[],
+  opts: { parallel?: number; budgetMs?: number; maxPages?: number; firstOnly?: boolean } = {},
+): Promise<{ products: RawProduct[]; textOnly: { url: string; text: string }[]; visited: number; done: Set<string> }> {
+  const parallel = opts.parallel ?? 8;
+  const budget = opts.budgetMs ?? 75_000;
+  const list = urls.slice(0, opts.maxPages ?? 600);
   const found: RawProduct[] = [];
   const textOnly: { url: string; text: string }[] = [];
+  const done = new Set<string>();
   const started = Date.now();
   let visited = 0;
-  for (let i = 0; i < urls.length; i += 8) {
-    if (Date.now() - started > 75_000) break; // istek süresini sınırla: ilk 75 saniyede taranan sayfalar
+  for (let i = 0; i < list.length; i += parallel) {
+    if (Date.now() - started > budget) break;
     const batch = await Promise.all(
-      urls.slice(i, i + 8).map((u) =>
+      list.slice(i, i + parallel).map((u) =>
         safeFetch(u)
-          .then((r) => ({ u: r.url, ex: r.status === 200 ? extractFromHtml(r.body, r.url) : null }))
+          .then((r) => ({ u, ex: r.status === 200 ? extractFromHtml(r.body, r.url) : null }))
           .catch(() => ({ u, ex: null })),
       ),
     );
     for (const { u, ex } of batch) {
       visited++;
       if (!ex) continue;
-      if (ex.products.length) found.push(...ex.products.map((p) => ({ ...p, sourceUrl: p.sourceUrl ?? u })));
-      else if (ex.text.length > 80) textOnly.push({ url: u, text: ex.text.slice(0, 4000) });
+      if (ex.products.length) {
+        done.add(u);
+        // Ürün sayfasında ilk ürün o sayfanındır (benzer ürün listeleri de JSON-LD taşıyabilir)
+        const got = opts.firstOnly ? ex.products.slice(0, 1) : ex.products;
+        found.push(...got.map((p) => ({ ...p, sourceUrl: p.sourceUrl ?? u })));
+      } else if (ex.text.length > 80) textOnly.push({ url: u, text: ex.text.slice(0, 4000) });
     }
   }
-  return { products: dedupe(found), textOnly, visited };
+  return { products: dedupe(found), textOnly, visited, done };
 }

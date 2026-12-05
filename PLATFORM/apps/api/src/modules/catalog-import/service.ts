@@ -12,7 +12,7 @@ import { fold, search, type SearchDoc } from "../catalog/search-engine";
 import { categoryQuery, keywordCategory, parsePack, parsePrice, parseTextCatalog, type RawProduct } from "./parse";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const MAX_IMPORT = 400;
+export const MAX_IMPORT = 1500;
 
 /* ───────────── Model ile yapılandırma (Muse) ───────────── */
 
