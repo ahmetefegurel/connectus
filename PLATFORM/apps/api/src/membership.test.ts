@@ -59,7 +59,7 @@ describe("satıcı üyelik paketleri", () => {
     expect(me.body.feeRateBps).toBe(200);
     expect(me.body.usage.maxActiveProducts).toBeNull();
     const list = await call("GET", "/products?pageSize=60");
-    const mine = await call("GET", `/products?q=${encodeURIComponent("Demir Tekstil")}&pageSize=60`);
+    const mine = await call("GET", `/products?q=${encodeURIComponent("Demir Ahşap")}&pageSize=60`);
     expect(mine.body.items.find((i: any) => i.seller.legalName.startsWith("Demir")).seller.membershipTier).toBe("ALTIN");
     // Aramasız vitrinde Altın paket satıcılar önce
     expect(list.body.items[0].seller.membershipTier).toBe("ALTIN");
@@ -71,7 +71,7 @@ describe("satıcı üyelik paketleri", () => {
     const left = usage.monthlyQuotes - usage.quotesThisMonth; // seed'de verilmiş teklifler de sayılır
     const ids: string[] = [];
     for (let i = 0; i <= left; i++) {
-      const r = await call("POST", "/rfqs", "buyer", { title: `Test talebi ${i + 1} pamuklu ürün`, quantity: 100, unit: "adet" });
+      const r = await call("POST", "/rfqs", "buyer", { title: `Test talebi ${i + 1} ahşap sandalye`, quantity: 100, unit: "adet" });
       ids.push(r.body.id);
     }
     for (let i = 0; i < left; i++) {

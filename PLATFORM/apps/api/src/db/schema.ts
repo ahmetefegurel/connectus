@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -58,6 +59,8 @@ export const organizations = pgTable(
     membershipPeriod: text("membership_period"), // MONTHLY | YEARLY
     membershipRenewsAt: timestamp("membership_renews_at", { withTimezone: true }),
     /** Kârlılık tablosu varsayımları (satıcı girer): aylık sabit gider, lojistik oranı, amortisman, vergi tipi */
+    /** Üretim kabiliyeti (ConnectUs eşleştirmesi): aylık kapasite, MOQ, termin, sertifika kodları, teslim şehirleri… */
+    capability: jsonb("capability").$type<Capability>(),
     financeSettings: jsonb("finance_settings").$type<{ monthlyOpex?: number; logisticsBps?: number; monthlyDepreciation?: number; taxType?: "SAHIS" | "LTD" }>(),
     // Doğrulama
     verificationStatus: verificationStatusEnum("verification_status").notNull().default("PENDING"),
@@ -112,8 +115,8 @@ export const categories = pgTable("categories", {
   name: text("name").notNull(),
   parentId: uuid("parent_id"),
   defaultVatRate: integer("default_vat_rate").notNull().default(1000),
-  /** Vitrin gruplaması: Tekstil, Gıda, Kırtasiye, Ev & Yaşam, Kozmetik & Temizlik, Elektronik, Ambalaj, Yapı & Hırdavat, Oyuncak */
-  sector: text("sector").notNull().default("Tekstil"),
+  /** Vitrin gruplaması: Mobilya, Hırdavat */
+  sector: text("sector").notNull().default("Mobilya"),
 });
 
 export const products = pgTable(
@@ -136,6 +139,8 @@ export const products = pgTable(
     vatRate: integer("vat_rate").notNull(),
     vatIncluded: boolean("vat_included").notNull().default(false),
     attributes: jsonb("attributes").$type<Record<string, string>>().notNull().default({}),
+    /** Gümrük HS kodu (6 hane). Eşleştirmede ürün grubu filtresi buna bakar. */
+    hs6: text("hs6"),
     images: jsonb("images").$type<string[]>().notNull().default([]),
     /** Özgür lisanslı görsellerde atıf (CC BY / CC BY-SA zorunluluğu) */
     imageCredit: jsonb("image_credit").$type<{ artist: string; license: string; page: string }>(),
@@ -453,6 +458,15 @@ export const aiRuns = pgTable("ai_runs", {
   ok: boolean("ok").notNull(),
   toolCalls: integer("tool_calls").notNull().default(0),
   error: text("error"),
+  /** Şeffaflık: cevap veren sağlayıcı, token, tahmini maliyet, yedek model kullanıldı mı, kaynak (model|kural|mock) */
+  provider: text("provider"),
+  tokensIn: integer("tokens_in"),
+  tokensOut: integer("tokens_out"),
+  costUsd: real("cost_usd"),
+  fallback: boolean("fallback").notNull().default(false),
+  source: text("source").notNull().default("model"),
+  input: text("input"),
+  output: text("output"),
   createdAt: createdAt(),
 });
 
@@ -493,6 +507,9 @@ export const rfqs = pgTable("rfqs", {
   targetUnitPrice: integer("target_unit_price"),
   deliveryCity: text("delivery_city"),
   neededBy: timestamp("needed_by", { withTimezone: true }),
+  /** AI ile ayrıştırılan talep: HS kodu ve eşleştirme ayrıntıları (sertifika, periyot, termin) */
+  hs6: text("hs6"),
+  specs: jsonb("specs").$type<RfqSpecs>(),
   status: rfqStatusEnum("status").notNull().default("OPEN"),
   createdAt: createdAt(),
 });
@@ -513,3 +530,55 @@ export const rfqQuotes = pgTable(
   },
   (t) => [uniqueIndex("rfq_quote_seller_uq").on(t.rfqId, t.sellerOrgId)],
 );
+
+// ───────────────────────── ConnectUs: HS kodları, AI belge kontrolü ─────────────────────────
+/** Mobilya ve hırdavatta aranan belgeler. E1: düşük formaldehit emisyonu (levha/mobilya), FSC: sürdürülebilir ahşap. */
+export type CertCode = "ISO_9001" | "CE" | "TSE" | "FSC" | "E1" | "ISO_14001" | "DIGER";
+
+/** Üreticinin beyan ettiği kabiliyet. Boş alanlar ürün/profil verisinden türetilir (bkz. modules/match/load.ts). */
+export interface Capability {
+  aylik_kapasite?: number;
+  moq?: number;
+  termin_gun?: number;
+  calisan_sayisi?: number;
+  makine_parki?: string;
+  sertifikalar?: CertCode[];
+  ihracat_ulkeleri?: string[];
+  teslim_sehirleri?: string[];
+  reddedilen_isler?: string;
+}
+
+export interface RfqSpecs {
+  period?: "tek_seferlik" | "aylik" | "yillik";
+  certifications?: CertCode[];
+  leadTimeDays?: number | null;
+  detail?: string | null;
+  /** Serbest metinle yazıldıysa orijinal metin */
+  sourceText?: string | null;
+  hsTitle?: string | null;
+  /** model | kural */
+  parsedBy?: string;
+}
+
+export const hsCodes = pgTable("hs_codes", {
+  code: text("code").primaryKey(),
+  title: text("title").notNull(),
+  chapter: text("chapter").notNull(),
+  keywords: jsonb("keywords").$type<string[]>().notNull().default([]),
+});
+
+/** Üreticinin yüklediği sertifika / kapasite raporu: AI çıkarımı + kodla verilen tutarlılık kararı */
+export const orgAiDocuments = pgTable("org_ai_documents", {
+  id: id(),
+  orgId: uuid("org_id")
+    .notNull()
+    .references(() => organizations.id),
+  fileName: text("file_name").notNull(),
+  sha256: text("sha256").notNull(),
+  docType: text("doc_type").notNull(),
+  extract: jsonb("extract").$type<Record<string, unknown>>().notNull(),
+  consistency: jsonb("consistency").$type<{ verdict: string; passRate: number; rules: { key: string; label: string; status: string; detail: string }[] }>().notNull(),
+  /** model | kayit (model yoksa demo belgesinin kayıtlı çıkarımı) */
+  source: text("source").notNull().default("model"),
+  createdAt: createdAt(),
+});

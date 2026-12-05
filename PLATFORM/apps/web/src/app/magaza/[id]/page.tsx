@@ -8,6 +8,7 @@ import { fmtDate, Kpi, Stars } from "@/components/dashboard";
 import "../../dashboard.css";
 import { fmtRating, RATING_LABELS, ReviewCard, type Review } from "@/components/reviews";
 import { ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
+import { TrustBadge, TrustCard, type TrustView } from "@/components/connectus";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/lib/store";
 
@@ -63,8 +64,10 @@ export default function StorePage() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [tab, setTab] = useState<"urunler" | "degerlendirmeler" | "firma">("urunler");
   const [error, setError] = useState<string | null>(null);
+  const [trust, setTrust] = useState<TrustView | null>(null);
 
   useEffect(() => {
+    api<TrustView>(`/orgs/${id}/trust`).then(setTrust).catch(() => setTrust(null));
     Promise.all([
       api<StoreProfile>(`/sellers/${id}/profile`),
       api<{ items: Item[] }>(`/products?sellerId=${id}&pageSize=60`),
@@ -105,6 +108,7 @@ export default function StorePage() {
           <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
             <SellerBadges seller={s} />
             {s.profile.foundedYear && <span className="badge">{years} yıllık firma</span>}
+            {trust && <TrustBadge score={trust.score} docs={trust.verifiedDocs} />}
             {st.ratingAvg != null && (
               <span className="badge badge-brand">
                 ★ {fmtRating(st.ratingAvg)} · {st.reviewCount} değerlendirme
@@ -230,6 +234,13 @@ export default function StorePage() {
               </tbody>
             </table>
           </div>
+          {trust && (
+            <TrustCard trust={trust} title="Güven skoru (AI belge kontrolü)">
+              <p className="subtle" style={{ margin: 0 }}>
+                Kimlik doğrulama, yüklenen belgelerin AI ile okunup profille tutarlılık kontrolü, belge geçerliliği ve profil doluluğundan hesaplanır.
+              </p>
+            </TrustCard>
+          )}
         </div>
       )}
     </div>

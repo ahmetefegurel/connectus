@@ -29,6 +29,7 @@ const SELLER: Item[] = [
   { href: "/satici/urun-ekle", label: "Stüdyo", icon: "camera" },
   { href: "/satici/siparisler", label: "Siparişler", icon: "box" },
   { href: "/satici/teklifler", label: "Talepler", icon: "quote" },
+  { href: "/satici/ai", label: "AI", icon: "spark" },
   { href: "/mesajlar", label: "Mesajlar", icon: "chat" },
   { href: "/satici/finans", label: "Finans", icon: "wallet" },
   { href: "/satici/urunler", label: "Ürünlerim", icon: "store" },

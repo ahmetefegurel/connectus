@@ -27,7 +27,7 @@ async function login(key: string, email: string) {
   tokens[key] = r.body.token;
 }
 
-const address = { fullName: "Ayşe Yılmaz", phone: "05321234567", city: "İzmir", district: "Konak", line: "Kemeraltı Çarşısı No:12" };
+const address = { fullName: "Kerem Yıldırım", phone: "05321234567", city: "Ankara", district: "Çankaya", line: "Kızılay Atatürk Bulvarı No:112" };
 
 beforeAll(async () => {
   handle = await createDb();
@@ -54,7 +54,7 @@ describe("finans panelleri: özetler hakediş kaydıyla tutarlı", () => {
 
   it("ödeme → teslim: tutar güvencede ve tahmini aktarım listesinde", async () => {
     const before = (await call("GET", "/finance/seller/summary", "s1")).body;
-    const list = (await call("GET", "/products?q=Midi")).body.items;
+    const list = (await call("GET", `/products?q=${encodeURIComponent("Gürgen Sandalye")}`)).body.items;
     const mine = list.find((i: any) => i.seller.legalName.startsWith("Demir"));
     const product = (await call("GET", `/products/${mine.id}`)).body;
     const variant = product.variants.find((v: any) => v.stockPacks >= 10);

@@ -48,15 +48,15 @@ describe("teklif talebi (RFQ)", () => {
   it("doğrulama: kısa başlık ve satıcı rolü reddedilir", async () => {
     const bad = await call("POST", "/rfqs", "buyer", { title: "abc", quantity: 10, unit: "adet" });
     expect(bad.status).toBe(400);
-    const asSeller = await call("POST", "/rfqs", "s1", { title: "Pamuklu tişört", quantity: 10, unit: "adet" });
+    const asSeller = await call("POST", "/rfqs", "s1", { title: "Ahşap sandalye", quantity: 10, unit: "adet" });
     expect(asSeller.status).toBe(403);
   });
 
   it("alıcı talep oluşturur", async () => {
     const cats = (await call("GET", "/categories")).body as any[];
     const r = await call("POST", "/rfqs", "buyer", {
-      title: "Oversize pamuklu tişört, 3 renk",
-      description: "Logo baskılı, 180 gr",
+      title: "Döşemeli ahşap sandalye, 3 renk",
+      description: "Ceviz tonu, kumaş döşeme",
       categoryId: cats[0].id,
       quantity: 600,
       unit: "adet",
@@ -166,7 +166,7 @@ describe("teklif talebi (RFQ)", () => {
   });
 
   it("alıcı açık talebi kapatır; kapalı talebe teklif verilemez", async () => {
-    const r = await call("POST", "/rfqs", "buyer", { title: "Kraft kargo kutusu 30x20", quantity: 2000, unit: "adet" });
+    const r = await call("POST", "/rfqs", "buyer", { title: "Sunta vidası 4x40 kutu", quantity: 2000, unit: "adet" });
     expect(r.status).toBe(201);
     const closed = await call("POST", `/rfqs/${r.body.id}/close`, "buyer");
     expect(closed.status).toBe(200);

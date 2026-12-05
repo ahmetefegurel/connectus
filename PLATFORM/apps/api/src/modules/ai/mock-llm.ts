@@ -49,7 +49,7 @@ function lastUserText(messages: ChatMessage[]) {
 }
 
 // ── Ajan ──
-const STOP = new Set(["adet", "tl", "altı", "alti", "olsun", "üretici", "uretici", "için", "icin", "civarı", "civari", "seri", "koli", "bana", "lazım", "lazim", "istiyorum", "renk", "fabrika", "butiğim", "butigim", "bütçe", "max", "en", "fazla", "ve", "ile", "bir"]);
+const STOP = new Set(["adet", "tl", "altı", "alti", "olsun", "üretici", "uretici", "için", "icin", "civarı", "civari", "seri", "koli", "kutu", "bana", "lazım", "lazim", "istiyorum", "renk", "fabrika", "mağazam", "magazam", "otel", "projesi", "bütçe", "max", "en", "fazla", "ve", "ile", "bir"]);
 
 function toolResults(messages: ChatMessage[]) {
   const calls = new Map<string, ToolCall>();
@@ -130,32 +130,35 @@ function rationale(results: { name: string; result: any }[]) {
 // ── Fotoğraftan ilan (görseli analiz etmez; notu kullanır) ──
 type Kind = { re: RegExp; slug: string; title: string; unit: string; packName: string; per: number; options: string[]; attrs: Record<string, string>; seri?: boolean };
 const KINDS: Kind[] = [
-  { re: /tişört|tisort|t-shirt|bluz/i, slug: "kadin-tisort", title: "Basic Bisiklet Yaka Tişört", unit: "adet", packName: "seri", per: 6, options: ["Siyah", "Beyaz"], attrs: { Kalıp: "Regular" }, seri: true },
-  { re: /pantolon|jean|kot/i, slug: "kadin-pantolon", title: "Yüksek Bel Pantolon", unit: "adet", packName: "seri", per: 6, options: ["Mavi", "Siyah"], attrs: { Kalıp: "Wide Leg" }, seri: true },
-  { re: /kazak|triko|hırka/i, slug: "triko", title: "Örme Triko Kazak", unit: "adet", packName: "seri", per: 6, options: ["Ekru", "Kahve"], attrs: { Sezon: "Sonbahar-Kış" }, seri: true },
-  { re: /domates|biber|salatalık|patates|meyve|sebze|portakal|elma|limon/i, slug: "sebze", title: "1. Sınıf Sofralık Domates", unit: "kg", packName: "kasa", per: 10, options: ["Standart"], attrs: { Sınıf: "1. sınıf", Menşei: "Antalya" } },
-  { re: /mercimek|nohut|bulgur|pirinç|fasulye|bakliyat/i, slug: "bakliyat", title: "Kırmızı Mercimek", unit: "kg", packName: "çuval", per: 25, options: ["Standart"], attrs: { Menşei: "Konya" } },
-  { re: /kalem|defter|silgi|kırtasiye|kirtasiye/i, slug: "kirtasiye", title: "HB Kurşun Kalem", unit: "adet", packName: "koli", per: 144, options: ["Standart"], attrs: { Sertlik: "HB" } },
-  { re: /havlu|nevresim|bornoz/i, slug: "ev-tekstili", title: "Pamuklu Banyo Havlusu 70x140", unit: "adet", packName: "koli", per: 24, options: ["Beyaz", "Gri"], attrs: { Malzeme: "%100 pamuk" } },
-  { re: /kablo|şarj|powerbank|kulaklık/i, slug: "elektronik-aksesuar", title: "USB-C Hızlı Şarj Kablosu 1 m", unit: "adet", packName: "koli", per: 50, options: ["Siyah", "Beyaz"], attrs: { Uzunluk: "1 m" } },
-  { re: /sabun|şampuan|krem|kozmetik/i, slug: "kozmetik", title: "Doğal Zeytinyağlı Sabun 150 g", unit: "adet", packName: "koli", per: 48, options: ["Standart"], attrs: { Gramaj: "150 g" } },
+  { re: /ofis|çalışma koltu|yönetici/i, slug: "ofis-mobilyasi", title: "Ergonomik Ofis Koltuğu, File Sırt", unit: "adet", packName: "koli", per: 2, options: ["Siyah", "Gri"], attrs: { Sırt: "File", Amortisör: "Sınıf 4" } },
+  { re: /kanepe|koltuk|berjer|çekyat/i, slug: "oturma-grubu", title: "Üçlü Kanepe, Kumaş Döşeme", unit: "adet", packName: "koli", per: 1, options: ["Gri", "Bej"], attrs: { İskelet: "Kayın", Döşeme: "Kumaş" } },
+  { re: /sandalye|tabure/i, slug: "masa-sandalye", title: "Masif Ahşap Sandalye, Döşemeli", unit: "adet", packName: "koli", per: 2, options: ["Ceviz", "Natürel"], attrs: { İskelet: "Masif kayın", Döşeme: "Kumaş" } },
+  { re: /masa|sehpa/i, slug: "masa-sandalye", title: "Ahşap Yemek Masası 160x90", unit: "adet", packName: "koli", per: 1, options: ["Ceviz", "Meşe"], attrs: { Malzeme: "MDF tabla, kayın ayak" } },
+  { re: /gardırop|dolap|komodin/i, slug: "yatak-odasi", title: "Gardırop 3 Kapaklı", unit: "adet", packName: "koli", per: 1, options: ["Beyaz", "Ceviz"], attrs: { Gövde: "E1 MDF" } },
+  { re: /yatak|baza|yastık/i, slug: "yatak", title: "Pocket Yaylı Yatak 160x200", unit: "adet", packName: "paket", per: 1, options: ["Beyaz"], attrs: { Yay: "Pocket", Sertlik: "Orta-sert" } },
+  { re: /vida|cıvata|civata|somun|çivi|dübel/i, slug: "baglanti", title: "Sunta Vidası 4x40 (Kutu 1000)", unit: "adet", packName: "kutu", per: 1000, options: ["Standart"], attrs: { Ölçü: "4x40 mm", Kaplama: "Galvaniz" } },
+  { re: /menteşe|ray|kulp|tekerlek/i, slug: "mobilya-aksesuar", title: "Frenli Mobilya Menteşesi 35 mm (Kutu 100)", unit: "adet", packName: "kutu", per: 100, options: ["Nikel"], attrs: { Kap: "35 mm" } },
+  { re: /kilit|kapı kolu|barel/i, slug: "kilit-kapi", title: "Çelik Kapı Kilidi, Barelli", unit: "adet", packName: "koli", per: 10, options: ["Standart"], attrs: { Dil: "3" } },
+  { re: /matkap|taşlama|testere/i, slug: "elektrikli-aletler", title: "18V Akülü Darbeli Matkap Seti", unit: "adet", packName: "koli", per: 4, options: ["Standart"], attrs: { Voltaj: "18V" } },
+  { re: /tornavida|pense|çekiç|anahtar/i, slug: "hirdavat", title: "Tornavida Seti", unit: "adet", packName: "koli", per: 12, options: ["Standart"], attrs: { Malzeme: "CRV çelik" } },
+  { re: /silikon|boya|vernik|tutkal/i, slug: "yapi-boya", title: "Şeffaf Silikon 280 ml", unit: "adet", packName: "koli", per: 24, options: ["Şeffaf"], attrs: { Hacim: "280 ml" } },
 ];
 
 function listingDraft(note: string) {
   const k = KINDS.find((x) => x.re.test(note));
-  const seri = !k || k.seri;
+  const seri = Boolean(k?.seri);
   return {
     isProduct: true,
-    categorySlug: k?.slug ?? "kadin-elbise",
-    title: k?.title ?? "Kuşaklı Midi Boy Elbise",
+    categorySlug: k?.slug ?? "masa-sandalye",
+    title: k?.title ?? "Masif Ahşap Sandalye, Döşemeli",
     description: "Test modu taslağı: gerçek görsel analizi yapılmadı. Başlık ve özellikleri ürüne göre düzenleyin.",
-    attributes: k?.attrs ?? { Kalıp: "Regular", Sezon: "İlkbahar-Yaz" },
-    colors: k?.options ?? ["Siyah", "Bej"],
+    attributes: k?.attrs ?? { İskelet: "Masif kayın" },
+    colors: k?.options ?? ["Ceviz", "Natürel"],
     packType: seri ? "SERI" : "KOLI",
     assortment: seri ? [{ size: "S", count: 1 }, { size: "M", count: 2 }, { size: "L", count: 2 }, { size: "XL", count: 1 }] : [],
     unit: k?.unit ?? "adet",
-    packName: k?.packName ?? "seri",
-    piecesPerPack: k?.per ?? 6,
+    packName: k?.packName ?? "koli",
+    piecesPerPack: k?.per ?? 2,
     confidence: 0.5,
     warnings: ["Test modu: görsel analiz edilmedi. Ürün notuna göre örnek değerlerle dolduruldu."],
   };
@@ -170,7 +173,7 @@ function replySuggestion(messages: ChatMessage[]) {
   const reply = tiers.length
     ? `Merhaba, ilginiz için teşekkürler. Fiyatlarımız: ${tiers.slice(0, 2).join(", ")}. ${stock.length ? `Stokta ${stock.slice(0, 2).join(", ")} var. ` : ""}Siparişinizi platform üzerinden verirseniz ödemeniz teslim alana kadar güvencede kalır.`
     : "Merhaba, ilginiz için teşekkürler. Ürün sayfasındaki kademeli fiyatlar günceldir; siparişinizi platform üzerinden verirseniz ödemeniz teslim alana kadar güvencede kalır.";
-  return { reply, intent: /fiyat|seri|indirim/i.test(lastUserText(messages)) ? "BULK_DISCOUNT" : "OTHER", facts_used: facts };
+  return { reply, intent: /fiyat|seri|koli|indirim|alırsam/i.test(lastUserText(messages)) ? "BULK_DISCOUNT" : "OTHER", facts_used: facts };
 }
 
 // ── Örtük kaçak tespiti (anahtar ifade kuralı) ──

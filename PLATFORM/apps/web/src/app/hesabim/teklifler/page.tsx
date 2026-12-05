@@ -4,9 +4,81 @@ import { formatTL, tlToKurus } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { fmtDate, PageHead, useLoad } from "@/components/dashboard";
-import { ErrorBox, RequireRole } from "@/components/ui";
+import { SourceTag } from "@/components/connectus";
+import { aiErrorText, ErrorBox, RequireRole } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { RFQ_STATUS, RFQ_UNITS, type Category, type MyRfq } from "./shared";
+
+interface Parsed {
+  source: string;
+  form: {
+    title: string;
+    categoryId: string | null;
+    quantity: number | null;
+    unit: (typeof RFQ_UNITS)[number];
+    targetUnitPriceTl: number | null;
+    deliveryCity: string | null;
+    neededBy: string | null;
+    description: string;
+    hs6: string | null;
+    specs: Record<string, unknown>;
+  };
+  hs: { picks: { code: string; title: string; confidence: number; reason: string }[] };
+  missing: string[];
+  question: string | null;
+}
+
+const AI_EXAMPLES = [
+  "Otel restoranı için 200 adet döşemeli ahşap sandalye, E1 belgeli, 30 gün içinde Ankara'ya, adet 1.900 TL altı",
+  "Atölyemiz için ayda 100.000 adet 4x40 sunta vidası, İstanbul'a",
+  "Ofis kurulumu: 40 ergonomik ofis koltuğu, ISO 9001'li üretici, 3 hafta içinde İzmir",
+];
+
+/** ConnectUs: talebi düz yazıyla anlat → AI formu doldursun (HS kodu, belgeler, termin). */
+function AiRfqBox({ onParsed }: { onParsed: (p: Parsed) => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [last, setLast] = useState<Parsed | null>(null);
+  const run = async (t: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api<Parsed>("/ai/rfq-parse", { body: { text: t } });
+      setLast(r);
+      onParsed(r);
+    } catch (e) {
+      setError(aiErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ai-box stack">
+      <div className="row-between" style={{ flexWrap: "wrap" }}>
+        <div>
+          <div className="eyebrow">AI ile yaz</div>
+          <h3 style={{ margin: "4px 0 0" }}>Talebini düz yazıyla anlat, form kendiliğinden dolsun</h3>
+        </div>
+        {last && <SourceTag source={last.source} what="Ayrıştırma" />}
+      </div>
+      <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Örn. Otel restoranı için 200 adet döşemeli ahşap sandalye, E1 belgeli, 30 gün içinde Ankara'ya" />
+      <div className="chips">
+        {AI_EXAMPLES.map((x) => (
+          <button key={x} type="button" className="chip" onClick={() => { setText(x); void run(x); }}>{x.length > 60 ? `${x.slice(0, 58)}…` : x}</button>
+        ))}
+      </div>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy || text.trim().length < 3} onClick={() => run(text.trim())}>
+          {busy ? "Ayrıştırılıyor…" : "AI ile doldur"}
+        </button>
+        <span className="subtle">Ürün, miktar, şehir, termin, bütçe ve belge (E1, FSC, TSE…) yakalanır; HS kodu tablodan seçilir.</span>
+      </div>
+      {last?.question && <div className="alert alert-warn">{last.question}</div>}
+      <ErrorBox error={error} />
+    </div>
+  );
+}
 
 function RfqForm({ onCreated }: { onCreated: () => void }) {
   const { data: cats } = useLoad<Category[]>("/categories");
@@ -21,6 +93,26 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [hs, setHs] = useState<Parsed["hs"]["picks"]>([]);
+  const [hs6, setHs6] = useState<string | null>(null);
+  const [specs, setSpecs] = useState<Record<string, unknown> | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+
+  const applyAi = (p: Parsed) => {
+    const f = p.form;
+    if (f.title) setTitle(f.title.slice(0, 140));
+    if (f.categoryId) setCategoryId(f.categoryId);
+    if (f.quantity) setQuantity(String(f.quantity));
+    if (f.unit && (RFQ_UNITS as readonly string[]).includes(f.unit)) setUnit(f.unit);
+    if (f.targetUnitPriceTl) setTarget(String(f.targetUnitPriceTl).replace(".", ","));
+    if (f.deliveryCity) setCity(f.deliveryCity);
+    if (f.neededBy) setNeededBy(f.neededBy);
+    if (f.description) setDescription(f.description);
+    setHs(p.hs.picks);
+    setHs6(f.hs6);
+    setSpecs(f.specs);
+    setDone(false);
+  };
 
   // Ürün sayfasından "Teklif iste" ile gelindiyse başlık ve kategori dolu gelir
   useEffect(() => {
@@ -51,7 +143,7 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
     if (targetNum !== null && (!Number.isFinite(targetNum) || targetNum <= 0)) return setError("Hedef fiyat geçersiz.");
     setBusy(true);
     try {
-      await api("/rfqs", {
+      const created = await api<{ id: string }>("/rfqs", {
         body: {
           title: title.trim(),
           description: description.trim() || undefined,
@@ -61,6 +153,8 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
           targetUnitPrice: targetNum !== null ? tlToKurus(targetNum) : undefined,
           deliveryCity: city.trim() || undefined,
           neededBy: neededBy || undefined,
+          hs6: hs6 ?? undefined,
+          specs: specs ?? undefined,
         },
       });
       setTitle("");
@@ -70,6 +164,10 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
       setCity("");
       setNeededBy("");
       setDescription("");
+      setHs([]);
+      setHs6(null);
+      setSpecs(null);
+      setCreatedId(created.id);
       setDone(true);
       onCreated();
     } catch (err) {
@@ -82,9 +180,10 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
   return (
     <form className="card stack" onSubmit={submit}>
       <h3 style={{ margin: 0 }}>Yeni talep</h3>
+      <AiRfqBox onParsed={applyAi} />
       <div className="field">
         <label htmlFor="rfq-title">Ürün / başlık</label>
-        <input id="rfq-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Örn. Oversize pamuklu tişört, logo baskılı" required />
+        <input id="rfq-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Örn. Döşemeli ahşap sandalye, ceviz tonu" required />
       </div>
       <div className="grid-2">
         <div className="field">
@@ -131,12 +230,30 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
           <input id="rfq-date" type="date" value={neededBy} onChange={(e) => setNeededBy(e.target.value)} />
         </div>
       </div>
+      {hs.length > 0 && (
+        <div className="field">
+          <label>Gümrük kodu (HS) — eşleştirmede ürün grubunu belirler</label>
+          <div className="chips">
+            {hs.map((h) => (
+              <button key={h.code} type="button" className={`chip${hs6 === h.code ? " active" : ""}`} title={h.reason} onClick={() => setHs6(h.code)}>
+                {h.code.slice(0, 4)}.{h.code.slice(4)} · {h.title.length > 48 ? `${h.title.slice(0, 46)}…` : h.title}
+              </button>
+            ))}
+            <button type="button" className={`chip${hs6 === null ? " active" : ""}`} onClick={() => setHs6(null)}>Kod yok (kategoriye göre eşleştir)</button>
+          </div>
+        </div>
+      )}
       <div className="field">
         <label htmlFor="rfq-desc">Açıklama</label>
         <textarea id="rfq-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Malzeme, gramaj, renk, baskı, paketleme gibi detaylar" />
       </div>
       <ErrorBox error={error} />
-      {done && <div className="alert alert-ok">Talebiniz yayınlandı. İlgili satıcılar teklif verdikçe aşağıda göreceksiniz.</div>}
+      {done && (
+        <div className="alert alert-ok">
+          Talebiniz yayınlandı. AI uygun üreticileri sıraladı; satıcılar teklif verdikçe aşağıda göreceksiniz.{" "}
+          {createdId && <Link href={`/hesabim/teklifler/${createdId}`} style={{ fontWeight: 650, textDecoration: "underline" }}>Eşleşen üreticileri gör →</Link>}
+        </div>
+      )}
       <div>
         <button className="btn btn-primary" disabled={busy}>{busy ? "Gönderiliyor…" : "Talebi yayınla"}</button>
       </div>
@@ -149,7 +266,7 @@ function BuyerRfqs() {
   return (
     <div className="stack">
       <PageHead eyebrow="Hesabım · Alımlar" title="Teklif" accent="talepleri" />
-      <p className="subtle">Bir kez yaz, ilgili satıcılar teklif versin. Teklifleri fiyat ve termine göre karşılaştırıp en uygununu seçin.</p>
+      <p className="subtle">Bir kez yaz, ilgili satıcılar teklif versin. AI talebini yapılandırır, uygun üreticileri skorlar ve elenenlerin nedenini gösterir; teklifleri yan yana karşılaştırıp en uygununu seçin.</p>
       <RfqForm onCreated={reload} />
       <ErrorBox error={error} />
       <h3 style={{ margin: "8px 0 0" }}>Taleplerim</h3>

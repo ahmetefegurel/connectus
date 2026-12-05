@@ -1,0 +1,60 @@
+/*
+ * ConnectUs AI katmanı: şeffaflık paneli, AI Mod sekmeleri, eşleşme/güven kartları.
+ * Al Götür tasarım sisteminin değişkenlerini kullanır (globals.css); yeni renk eklemez.
+ */
+
+/* ── Şeffaflık paneli ── */
+.ai-panel-btn { white-space: nowrap; }
+.status-dot.pulse { animation: pulse 1.2s var(--ease-soft) infinite; }
+.aip-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(30, 26, 23, .35); backdrop-filter: blur(3px); display: flex; justify-content: flex-end; animation: fade 200ms var(--ease-out); }
+.aip { width: min(560px, 100%); height: 100%; background: var(--stone); border-left: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: -30px 0 80px -40px rgba(30, 26, 23, .55); animation: rise 320ms var(--ease-out); }
+.aip-head { padding: 22px 24px 14px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.aip-head .ob-close { position: static; }
+.aip-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.aip-stat { background: var(--paper); border-radius: 14px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.aip-stat strong { font-size: 15px; }
+.aip-stat span { font-size: 11px; color: var(--ink-3); }
+.aip-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
+.aip-list > li { padding: 12px 24px; border-bottom: 1px solid var(--line); }
+.aip-list summary { cursor: pointer; list-style: none; }
+.aip-list summary::-webkit-details-marker { display: none; }
+.aip-err { margin-top: 4px; font-size: 12px; color: var(--warn); }
+.aip-pre { margin: 6px 0 0; max-height: 260px; overflow: auto; background: var(--ink); color: var(--paper); border-radius: 12px; padding: 12px; font-size: 11.5px; line-height: 1.5; font-family: var(--font-mono), ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+
+/* ── Ortak AI parçaları ── */
+.ai-source { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-3); font-family: var(--font-mono), ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; }
+.ai-box { border: 1px dashed var(--copper-glow); background: color-mix(in srgb, var(--copper-tint) 45%, var(--stone)); border-radius: var(--r-inner); padding: 16px 18px; }
+.ai-box textarea { background: var(--stone); }
+.score-ring { --v: 0; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; flex: none; background: conic-gradient(var(--copper) calc(var(--v) * 1%), var(--paper-2) 0); }
+.score-ring > span { width: 42px; height: 42px; border-radius: 50%; background: var(--stone); display: grid; place-items: center; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.score-bars { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; font-size: 12px; color: var(--ink-2); }
+.score-bar { height: 6px; border-radius: 99px; background: var(--paper-2); overflow: hidden; }
+.score-bar > i { display: block; height: 100%; background: var(--copper); border-radius: 99px; }
+.match-card { display: flex; gap: 16px; align-items: flex-start; }
+.match-card + .match-card { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
+.reject-list { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; }
+.rule-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+.rule-list li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
+.rule-ok { color: var(--ok); }
+.rule-bad { color: var(--danger); }
+.rule-warn { color: var(--warn); }
+.trust-badge { font-variant-numeric: tabular-nums; }
+
+/* ── AI Mod sekmeleri ── */
+.aimode-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.aimode-tab { font: inherit; display: flex; flex-direction: column; gap: 3px; text-align: left; min-width: 190px; flex: 1; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--stone); color: var(--ink); cursor: pointer; transition: border-color 180ms, background 180ms, transform 180ms; }
+.aimode-tab:hover { border-color: var(--ink-3); }
+.aimode-tab.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.aimode-tab.active .subtle { color: color-mix(in srgb, var(--paper) 70%, transparent); }
+.aimode-tab strong { font-size: 14.5px; letter-spacing: -0.015em; }
+.template-qs { display: flex; flex-wrap: wrap; gap: 8px; }
+.template-qs .chip { text-align: left; }
+.compare-table th, .compare-table td { vertical-align: top; }
+.compare-table thead th { text-transform: none; letter-spacing: -0.01em; font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif; font-size: 14px; font-weight: 650; color: var(--ink); }
+.compare-table thead th .subtle { font-size: 12.5px; }
+.compare-table .best { background: var(--ok-tint); }
+.steps-line { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-3); }
+.steps-line .done { color: var(--ok); }
+
+/* AI Mod (/ajan) dashboard.css'i yüklemez: aynı döküm tablosu */
+.ai-scope .breakdown, .grid-2 .breakdown { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 14px; }

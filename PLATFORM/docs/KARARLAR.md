@@ -5,11 +5,11 @@ Bu kararlar bağlayıcıdır. Yeni geliştirmeler bunlara uymak zorundadır.
 | # | Karar | Kodda nerede |
 |---|---|---|
 | 1 | Yurt içi üretici/toptancı → yurt içi toptancı/perakendeci. İhracat Faz 2-3'te, ithalat kapsam dışı | Para birimi tek: TL (kuruş integer) |
-| 2 | İlk dikey: İstanbul hazır giyim | `seed-data.ts` kategorileri |
-| 3 | Hedef alıcı: e-ticaret satıcıları ve butikler | Alıcı web akışı |
+| 2 | İlk dikey: **mobilya ve hırdavat** (5 Aralık 2026 kararı; önceki: İstanbul hazır giyim) | `seed-catalog.ts` kategorileri, `modules/hs/hs-codes.json` |
+| 3 | Hedef alıcı: mobilya mağazaları, otel/ofis proje firmaları, mobilya atölyeleri, nalburlar | Alıcı web akışı, teklif talebi + AI eşleştirme |
 | 4 | Fabrika + toptancı, doğrulanmış üreticiye "Üretici / Fabrika" rozeti | `organizations.sellerKind`, `manufacturerBadge`; rozet yalnızca MANUFACTURER beyanlıya verilebilir (`admin/routes.ts`) |
 | 5 | Faturasız satış yok | Kargolama ve hakediş öncesi ETTN zorunlu (`trade/service.ts` → `shipOrder`, `releaseToSeller`); KDV dahil/hariç fiyat (`products.vatIncluded`) |
-| 6 | MVP: yalnızca hazır stok, seri/koli, düşük MOQ | `packTypeEnum` SERI/KOLI, `priceLine`, `validateTiers` |
+| 6 | MVP: hazır stok (koli/kutu/palet, düşük MOQ) + teklif talebiyle üretim siparişi | `packTypeEnum` SERI/KOLI, `priceLine`, `validateTiers` |
 | 7 | Yalnızca vergi levhalı tacirler (VKN veya TCKN'li şahıs şirketi) | `detectTaxId` + GİB doğrulama adaptörü (`identity/routes.ts`) |
 | 8 | Satıcı mobil, alıcı responsive web | `apps/seller-mobile`, `apps/web` |
 | 9 | Platform kargosu + satıcının kendi kargosu (takip no zorunlu) + ambar/araç (fiş fotoğrafı + PIN) | `CARRIERS`, `shipOrder`, `deliverWithPin`, `syncCarrierDeliveries`; anlaşmalı kargo `shipments.platformContracted` ile ödüllendirme için işaretlenir |

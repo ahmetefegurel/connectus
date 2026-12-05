@@ -79,7 +79,7 @@ export default function ProductPage() {
 
   const unit = p ? packNoun(p) : "paket";
   const u = p?.unit ?? "adet";
-  const optLabel = !p?.category || p.category.sector === "Tekstil" ? "renk" : "seçenek";
+  const optLabel = !p?.category || p.category.sector === "Mobilya" ? "renk" : "seçenek";
 
   const calc = useMemo(() => {
     if (!p) return null;

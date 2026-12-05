@@ -6,6 +6,22 @@ import { llmFromEnv } from "./modules/ai/llm";
 import { seed } from "./seed-data";
 import { seedDemoOrders } from "./seed-orders";
 
+// Gömülü demo veritabanı eski katalogla (ör. tekstil/gıda) doluysa bir kez sıfırlanır: demo verisi mobilya ve hırdavattır.
+const SEED_VERSION = "mobilya-hirdavat-1";
+if (!config.databaseUrl) {
+  const { existsSync, readFileSync, rmSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const path = await import("node:path");
+  const marker = path.join(path.dirname(config.pgliteDataDir), "seed-version");
+  const current = existsSync(marker) ? readFileSync(marker, "utf8").trim() : null;
+  if (current !== SEED_VERSION) {
+    if (existsSync(config.pgliteDataDir)) {
+      console.log("Eski demo verisi bulundu; mobilya ve hırdavat kataloğuyla yeniden yükleniyor…");
+      rmSync(config.pgliteDataDir, { recursive: true, force: true });
+    }
+    mkdirSync(path.dirname(config.pgliteDataDir), { recursive: true });
+    writeFileSync(marker, SEED_VERSION);
+  }
+}
 const { db } = await createDb({ url: config.databaseUrl, pgliteDataDir: config.pgliteDataDir });
 if (!config.databaseUrl) {
   const r = await seed(db);

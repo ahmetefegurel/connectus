@@ -64,11 +64,12 @@ afterAll(async () => {
 describe("retrieval", () => {
   it("Türkçe ekleri ayıklayıp anahtar kelimeyle bulur, bütçe ve üretici filtresi uygular", async () => {
     expect(tokens("Elbiseler viskonlu")).toEqual(["elbise", "viskon"]);
-    const hits = await hybridSearch(handle.db, null, { query: "viskon elbise" });
-    expect(hits.slice(0, 3).some((h) => h.doc.title.includes("Viskon Midi Elbise"))).toBe(true);
-    const cheap = await hybridSearch(handle.db, null, { query: "tişört", maxUnitPrice: 10_000 });
+    const hits = await hybridSearch(handle.db, null, { query: "gürgen sandalye" });
+    expect(hits.slice(0, 3).some((h) => h.doc.title.includes("Gürgen Sandalye"))).toBe(true);
+    const cheap = await hybridSearch(handle.db, null, { query: "vida", maxUnitPrice: 10_000 });
+    expect(cheap.length).toBeGreaterThan(0);
     expect(cheap.every((h) => Math.min(...h.doc.tiers.map((t) => t.unitPrice)) <= 10_000)).toBe(true);
-    const mfr = await hybridSearch(handle.db, null, { query: "jean pantolon", manufacturerOnly: true });
+    const mfr = await hybridSearch(handle.db, null, { query: "ofis koltuğu", manufacturerOnly: true });
     expect(mfr.every((h) => h.doc.seller.manufacturerBadge)).toBe(true);
   });
 });
@@ -77,29 +78,29 @@ describe("AI tedarik ajanı (tool calling)", () => {
   it("ara → detay → hatalı fiyat → düzelt → sepet öner döngüsünü yürütür; fiyatı motor hesaplar", async () => {
     let productId = "";
     handler = (r, n) => {
-      if (n === 1) return tools(call("search_products", { query: "yazlık viskon elbise", max_unit_price_tl: 300, manufacturer_only: true }));
+      if (n === 1) return tools(call("search_products", { query: "döşemeli gürgen sandalye", max_unit_price_tl: 2000, manufacturer_only: true }));
       if (n === 2) {
         const hits = lastTool(r);
-        productId = hits[0].product_id;
+        productId = hits.find((h: any) => h.title.includes("Gürgen Sandalye")).product_id;
         return tools(call("get_product", { product_id: productId }));
       }
-      if (n === 3) return tools(call("quote", { items: [{ product_id: productId, color: "Siyah", packs: 1 }] })); // MOQ altı
+      if (n === 3) return tools(call("quote", { items: [{ product_id: productId, color: "Ceviz", packs: 1 }] })); // MOQ altı
       if (n === 4) {
         const q = lastTool(r);
         expect(q.errors[0].error).toContain("Minimum");
-        return tools(call("quote", { items: [{ product_id: productId, color: "Siyah", packs: 10 }, { product_id: productId, color: "Bej", packs: 10 }] }));
+        return tools(call("quote", { items: [{ product_id: productId, color: "Ceviz", packs: 10 }, { product_id: productId, color: "Beyaz", packs: 10 }] }));
       }
-      if (n === 5) return tools(call("propose_cart", { items: [{ product_id: productId, color: "Siyah", packs: 10 }, { product_id: productId, color: "Bej", packs: 10 }], rationale: "10 seri kademesi" }));
-      return text("Demir Tekstil'den 120 adet öneriyorum.");
+      if (n === 5) return tools(call("propose_cart", { items: [{ product_id: productId, color: "Ceviz", packs: 10 }, { product_id: productId, color: "Beyaz", packs: 10 }], rationale: "5+ koli kademesi" }));
+      return text("Demir Ahşap'tan 40 adet öneriyorum.");
     };
     llm.requests = [];
-    const r = await req("POST", "/ai/agent", "buyer", { messages: [{ role: "user", content: "120 adet yazlık viskon elbise, adet 300 TL altı, üretici olsun" }] });
+    const r = await req("POST", "/ai/agent", "buyer", { messages: [{ role: "user", content: "40 adet döşemeli ahşap sandalye, adet 2000 TL altı, üretici olsun" }] });
     expect(r.status).toBe(200);
     expect(r.body.steps.map((s: any) => s.tool)).toEqual(["search_products", "get_product", "quote", "quote", "propose_cart"]);
     expect(r.body.cart.items).toHaveLength(2);
-    // 10 seri × 6 adet × ₺260 + %10 KDV = ₺17.160 / renk
-    expect(r.body.cart.items[0].gross).toBe(1_716_000);
-    expect(r.body.cart.totalGross).toBe(3_432_000);
+    // 10 koli × 2 adet × ₺1.850 + %20 KDV = ₺44.400 / renk
+    expect(r.body.cart.items[0].gross).toBe(4_440_000);
+    expect(r.body.cart.totalGross).toBe(8_880_000);
     expect(r.body.cart.items[0].variantId).toBeTruthy();
     expect(r.body.reply).toContain("Demir");
     // araçlar modele gerçekten gönderildi
@@ -124,18 +125,18 @@ describe("Fotoğraftan ürün ilanı (structured output + vision)", () => {
         : text(
             JSON.stringify({
               isProduct: true,
-              categorySlug: "kadin-elbise",
-              title: "Kruvaze Yaka Kuşaklı Midi Elbise",
-              description: "Kuşaklı, midi boy.",
-              attributes: { Yaka: "Kruvaze", Kalıp: "Regular" },
-              colors: ["Siyah"],
-              packType: "SERI",
-              assortment: [{ size: "S", count: 1 }, { size: "M", count: 2 }, { size: "L", count: 2 }, { size: "XL", count: 1 }],
+              categorySlug: "masa-sandalye",
+              title: "Masif Ahşap Sandalye, Döşemeli Oturak",
+              description: "Ahşap iskelet, kumaş döşeme.",
+              attributes: { İskelet: "Ahşap", Döşeme: "Kumaş" },
+              colors: ["Ceviz"],
+              packType: "KOLI",
+              assortment: [],
               unit: "adet",
-              packName: "seri",
-              piecesPerPack: 6,
+              packName: "koli",
+              piecesPerPack: 2,
               confidence: 0.82,
-              warnings: ["Kumaş görselden kesin anlaşılmıyor"],
+              warnings: ["Ağaç türü görselden kesin anlaşılmıyor"],
             }),
           );
     llm.requests = [];
@@ -158,9 +159,9 @@ describe("Fotoğraftan ürün ilanı (structured output + vision)", () => {
 describe("Mesaj asistanı ve örtük kaçak tespiti", () => {
   let convId = "";
   it("regex'in kaçırdığı örtük platform dışı girişimi model yakalar ve uyarır", async () => {
-    const products = (await req("GET", `/products?q=${encodeURIComponent("viskon midi elbise")}`)).body.items;
-    const midi = products.find((p: any) => p.title.includes("Viskon Midi Elbise"));
-    const conv = await req("POST", "/conversations", "buyer", { sellerOrgId: midi.seller.id, productId: midi.id });
+    const products = (await req("GET", `/products?q=${encodeURIComponent("gürgen sandalye")}`)).body.items;
+    const chair = products.find((p: any) => p.title.includes("Gürgen Sandalye"));
+    const conv = await req("POST", "/conversations", "buyer", { sellerOrgId: chair.seller.id, productId: chair.id });
     convId = conv.body.id;
     handler = (r) => {
       const msg = JSON.stringify(r.messages.filter((m) => m.role === "user"));
@@ -168,7 +169,7 @@ describe("Mesaj asistanı ve örtük kaçak tespiti", () => {
         ? text('{"offPlatformIntent": true, "confidence": 0.9, "reason": "elden ödeme teklifi"}')
         : text('{"offPlatformIntent": false, "confidence": 0.95, "reason": "normal ürün sorusu"}');
     };
-    const normal = await req("POST", `/conversations/${convId}/messages`, "buyer", { body: "20 seri alırsam fiyat ne olur?" });
+    const normal = await req("POST", `/conversations/${convId}/messages`, "buyer", { body: "30 koli alırsam fiyat ne olur?" });
     expect(normal.body.warning).toBeUndefined();
     const sneaky = await req("POST", `/conversations/${convId}/messages`, "buyer", { body: "Akşam dükkana geleyim, elden hallederiz komisyon olmasın" });
     expect(sneaky.body.warning).toContain("elden ödeme");
@@ -177,8 +178,8 @@ describe("Mesaj asistanı ve örtük kaçak tespiti", () => {
   it("satıcıya katalog verisiyle cevap taslağı önerir", async () => {
     handler = (r) => {
       const sys = r.messages[0]!.content as string;
-      expect(sys).toContain("10+ paket");
-      return text('{"reply":"20 seri alımda adet fiyatı ₺260 olur.","intent":"BULK_DISCOUNT","facts_used":["10+ paket: ₺260"]}');
+      expect(sys).toContain("25+ paket");
+      return text('{"reply":"30 koli alımda adet fiyatı ₺1.690 olur.","intent":"BULK_DISCOUNT","facts_used":["25+ paket: ₺1.690"]}');
     };
     const r = await req("POST", `/ai/conversations/${convId}/suggest-reply`, "s1");
     expect(r.status).toBe(200);
@@ -194,12 +195,12 @@ describe("Test modu (AI_PROVIDER=mock)", () => {
     const h = { authorization: `Bearer ${tok.buyer}` };
     const status = (await m.inject({ method: "GET", url: "/ai/status" })).json();
     expect(status.mock).toBe(true);
-    const r = await m.inject({ method: "POST", url: "/ai/agent", headers: h, payload: { messages: [{ role: "user", content: "120 adet yazlık viskon elbise, adet 300 TL altı, üretici olsun" }] } });
+    const r = await m.inject({ method: "POST", url: "/ai/agent", headers: h, payload: { messages: [{ role: "user", content: "40 adet döşemeli ahşap sandalye, adet 2000 TL altı, üretici olsun" }] } });
     const body = r.json();
     expect(body.steps.map((s: any) => s.tool)).toEqual(["search_products", "get_product", "quote", "propose_cart"]);
-    expect(body.cart.items.reduce((s: number, i: any) => s + i.pieces, 0)).toBeGreaterThanOrEqual(120);
-    const d = await m.inject({ method: "POST", url: "/ai/listing-draft", headers: { authorization: `Bearer ${tok.s1}` }, payload: { image: "data:image/jpeg;base64,/9j/4AAQ", hint: "viskon tişört" } });
-    expect(d.json().draft.categorySlug).toBe("kadin-tisort");
+    expect(body.cart.items.reduce((s: number, i: any) => s + i.pieces, 0)).toBeGreaterThanOrEqual(40);
+    const d = await m.inject({ method: "POST", url: "/ai/listing-draft", headers: { authorization: `Bearer ${tok.s1}` }, payload: { image: "data:image/jpeg;base64,/9j/4AAQ", hint: "frenli menteşe" } });
+    expect(d.json().draft.categorySlug).toBe("mobilya-aksesuar");
     await m.close();
   });
 });

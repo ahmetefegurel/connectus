@@ -1,40 +1,31 @@
 import { formatTL, orderedAssortment, packLabel, priceLine, PricingError } from "@tedarikhub/shared";
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { aiRuns, categories, conversations, messages, organizations } from "../../db/schema";
+import { categories, conversations, messages, organizations } from "../../db/schema";
 import type { DbOrTx } from "../../lib/core";
 import { chatJson, safeJson, type ChatMessage, type ContentPart, type Llm, type ToolDef } from "./llm";
+import { track } from "./run";
 import { hybridSearch, loadCatalog, minNetUnitPrice, type CatalogDoc } from "./search";
 
-export async function track<T>(db: DbOrTx, llm: Llm, feature: string, orgId: string | null, fn: () => Promise<T & { toolCalls?: number }>) {
-  const started = Date.now();
-  try {
-    const r = await fn();
-    await db.insert(aiRuns).values({ feature, orgId, model: llm.model, durationMs: Date.now() - started, ok: true, toolCalls: r.toolCalls ?? 0 });
-    return r;
-  } catch (e) {
-    await db.insert(aiRuns).values({ feature, orgId, model: llm.model, durationMs: Date.now() - started, ok: false, error: (e as Error).message.slice(0, 500) });
-    throw e;
-  }
-}
+export { track } from "./run";
 
 const tl = (kurus: number) => Math.round(kurus) / 100;
 
 // ═══════════════════════ 1) Fotoğraftan Ürün İlanı ═══════════════════════
 export const listingDraftSchema = z.object({
-  isProduct: z.boolean().describe("Fotoğrafta toptan satılabilir bir ürün var mı (insan, manzara, belge vb. değil)"),
+  isProduct: z.boolean().describe("Fotoğrafta toptan satılabilir bir mobilya veya hırdavat ürünü var mı (insan, manzara, belge vb. değil)"),
   categorySlug: z.string().describe("Verilen kategori listesinden en uygun slug"),
-  title: z.string().max(140).describe("Toptan alıcıya yönelik Türkçe başlık: ürün tipi + öne çıkan özellik + malzeme/menşei"),
+  title: z.string().max(140).describe("Toptan alıcıya yönelik Türkçe başlık: ürün tipi + malzeme + ölçü/öne çıkan özellik"),
   description: z.string().max(600),
   attributes: z
     .record(z.string(), z.string())
-    .describe("Ürün tipine uygun 2-6 özellik. Giyim: Kumaş, Kalıp, Yaka. Gıda: Menşei, Kalibre, Sınıf. Kırtasiye: Uç, Sertlik, Adet. Yalnızca görselden çıkarılabilenler"),
-  colors: z.array(z.string()).min(1).max(6).describe("Satış seçenekleri: renk, çeşit veya boy (Türkçe). Tek seçenekse ['Standart']"),
-  packType: z.enum(["SERI", "KOLI"]).describe("SERI yalnızca beden dağılımlı giyim/ayakkabı; diğer her şey KOLI"),
+    .describe("Ürün tipine uygun 2-6 özellik. Mobilya: Malzeme/İskelet, Döşeme, Ölçü, Renk tonu. Hırdavat: Ölçü, Malzeme, Kaplama, Güç/Voltaj. Yalnızca görselden çıkarılabilenler"),
+  colors: z.array(z.string()).min(1).max(6).describe("Satış seçenekleri: renk/ahşap tonu, kaplama veya ölçü (Türkçe). Tek seçenekse ['Standart']"),
+  packType: z.enum(["SERI", "KOLI"]).describe("Mobilya ve hırdavatta her zaman KOLI (seri yalnızca beden dağılımlı giyim içindir)"),
   assortment: z.array(z.object({ size: z.string(), count: z.number().int().min(1).max(12) })).max(8),
-  unit: z.enum(["adet", "kg", "litre", "metre", "paket"]).describe("Fiyatlama birimi: meyve-sebze ve bakliyat kg, sıvı litre, diğerleri adet"),
-  packName: z.string().max(20).describe("Paket adı: seri, koli, kasa, çuval, teneke, düzine, paket"),
-  piecesPerPack: z.number().int().min(1).max(5000).describe("KOLI'de paket başına birim sayısı (ör. kasa 10 kg → 10)"),
+  unit: z.enum(["adet", "kg", "litre", "metre", "paket"]).describe("Fiyatlama birimi: mobilya ve hırdavatta genelde adet; kablo metre; boya/kimyasal litre veya kg"),
+  packName: z.string().max(20).describe("Paket adı: koli, kutu, palet, takım, makara"),
+  piecesPerPack: z.number().int().min(1).max(5000).describe("Paket başına birim sayısı (ör. sandalye koli 2 → 2, vida kutu 1000 → 1000)"),
   confidence: z.number().min(0).max(1),
   warnings: z.array(z.string()).max(5).describe("Satıcının kontrol etmesi gereken belirsizlikler"),
 });
@@ -49,16 +40,16 @@ export async function draftListingFromImage(db: DbOrTx, llm: Llm, orgId: string,
       [
         {
           role: "system",
-          content: `Sen Türkiye'nin toptan ticaret katalog uzmanısın (giyim, gıda, meyve-sebze, kırtasiye, ev, kozmetik, elektronik
-aksesuar, ambalaj, hırdavat, oyuncak). Üreticinin veya toptancının çektiği ürün fotoğrafından, perakendecilere ve e-ticaret
-satıcılarına toptan satılacak bir ilan taslağı çıkar.
+          content: `Sen Türkiye'nin mobilya ve hırdavat toptan ticaret katalog uzmanısın. Üreticinin veya toptancının çektiği ürün
+fotoğrafından; mobilya mağazalarına, otel/ofis proje firmalarına, mobilya atölyelerine ve nalburlara toptan satılacak bir ilan
+taslağı çıkar.
 Kurallar:
 - Kategori yalnızca şu slug'lardan biri olmalı: ${cats.map((c) => `${c.slug} (${c.name})`).join(", ")}
-- Başlık: ürün tipi + öne çıkan özellik + malzeme/menşei (emin değilsen yazma). Abartı/pazarlama sıfatı kullanma.
-- Görselden kesin anlaşılamayan özellikleri (kumaş, menşei, gramaj) "warnings" içine yaz, attributes'a tahmin koyma.
-- Giyim seri dağılımı: Merter standardı S-M-L-XL için 1-2-2-1, numaralı bedenlerde 36-44 için 1-2-2-1-1; packName "seri".
-- Giyim dışı ürünlerde packType KOLI, assortment boş. Meyve-sebze: unit kg, packName kasa (genelde 10-20 kg).
-  Bakliyat: kg + çuval (25 kg). Sıvılar: litre + teneke/koli. Kırtasiye, ev, kozmetik, elektronik: adet + koli.
+- Başlık: ürün tipi + malzeme + ölçü (emin değilsen yazma). Abartı/pazarlama sıfatı kullanma.
+- Görselden kesin anlaşılamayan özellikleri (ağaç türü masif mi kaplama mı, ölçü, E1/sertifika, motor gücü) "warnings" içine yaz,
+  attributes'a tahmin koyma.
+- packType her zaman KOLI, assortment boş. Sandalye genelde koli 2 veya 4; koltuk/masa/gardırop koli 1; vida-menteşe kutu 100-1000;
+  el aletleri koli 6-24.
 - Fiyat önerme; fiyatı satıcı belirler.`,
         },
         {
@@ -131,7 +122,7 @@ const TOOLS: ToolDef[] = [
       parameters: {
         type: "object",
         properties: {
-          query: { type: "string", description: "Türkçe doğal dil ürün tarifi, ör. 'yazlık viskon midi elbise', 'kurşun kalem', 'domates'" },
+          query: { type: "string", description: "Türkçe doğal dil ürün tarifi, ör. 'döşemeli ahşap sandalye', 'frenli menteşe', 'sunta vidası 4x40'" },
           max_unit_price_tl: { type: "number", description: "KDV hariç birim fiyat (adet/kg/litre) üst sınırı (TL)" },
           manufacturer_only: { type: "boolean", description: "Yalnızca doğrulanmış üreticiler" },
           color: { type: "string" },
@@ -165,7 +156,7 @@ const TOOLS: ToolDef[] = [
               properties: {
                 product_id: { type: "string" },
                 color: { type: "string" },
-                packs: { type: "integer", minimum: 1, description: "Paket (seri/koli/kasa/çuval) sayısı, adet veya kg değil" },
+                packs: { type: "integer", minimum: 1, description: "Paket (koli/kutu/palet) sayısı, adet veya kg değil" },
               },
               required: ["product_id", "color", "packs"],
             },
@@ -261,14 +252,15 @@ function quoteItems(catalog: CatalogDoc[], items: QuoteItem[]) {
   return { lines, errors };
 }
 
-const AGENT_SYSTEM = `Sen Al Götür'ün AI tedarik ajanısın. Kullanıcılar e-ticaretçiler, butikler, manavlar, kırtasiyeler, marketler,
-kafeler ve küçük işletmeler. Görevin, ihtiyaçlarını Türkiye'nin dört bir yanındaki doğrulanmış üretici ve toptancıların
-(Merter, Tahtakale, Antalya Hali, Gaziantep, Konya, Denizli, İzmir, Perpa…) ürünleriyle eşleştirip satın almaya hazır
-bir sepet önermek. Birimler ürüne göre değişir: adet, kg, litre; paketler seri, koli, kasa, çuval olabilir.
+const AGENT_SYSTEM = `Sen Al Götür'ün AI tedarik ajanısın. Al Götür, mobilya ve hırdavat için B2B toptan pazar yeridir. Kullanıcılar mobilya
+mağazaları, otel/restoran/ofis proje firmaları, mobilya atölyeleri, müteahhitler ve nalburlar. Görevin, ihtiyaçlarını Türkiye'nin
+doğrulanmış üretici ve toptancılarının (İnegöl, Kayseri, Ankara Siteler, Masko, Konya OSB, Ostim, Perşembe Pazarı…) ürünleriyle
+eşleştirip satın almaya hazır bir sepet önermek. Paketler koli, kutu, palet, takım olabilir.
 
 Çalışma şekli:
 1. İhtiyacı anla: ürün tipi, miktar (adet/kg), bütçe (birim başı), renk/çeşit, üretici tercihi, aciliyet. Eksik ama kritik bilgi varsa
-   (ör. hiç adet yoksa) makul varsayım yap ve varsayımını belirt. Gereksiz soru sorma.
+   (ör. hiç adet yoksa) makul varsayım yap ve varsayımını belirt. Gereksiz soru sorma. Belge isteniyorsa (E1, FSC, TSE, CE,
+   ISO 9001) ürün özelliklerinde ve satıcı bilgisinde ara; yoksa açıkça söyle.
 2. search_products ile aday bul (gerekirse farklı ifadelerle 2-3 kez). En uygun 1-3 ürün için get_product çağır.
 3. Miktarı pakete çevir: paket = ceil(istenen miktar / paketteki birim), her seçenek için en az MOQ. Birden fazla
    renk/çeşit istendiyse miktarı seçeneklere böl. Kademe eşiğine çok yakınsan bir üst kademeyi değerlendir ve söyle.
@@ -442,10 +434,10 @@ export async function suggestReply(db: DbOrTx, llm: Llm, orgId: string, conversa
     const out = await chatJson(llm, replySchema, "reply_suggestion", [
       {
         role: "system",
-        content: `Sen ${asSeller ? `${seller?.legalName} adlı toptan hazır giyim satıcısının` : "toptan alıcının"} mesaj asistanısın.
+        content: `Sen ${asSeller ? `${seller?.legalName} adlı toptan mobilya/hırdavat satıcısının` : "toptan alıcının"} mesaj asistanısın.
 Son mesaja ${asSeller ? "satıcı adına" : "alıcı adına"} gönderilmeye hazır bir cevap taslağı yaz.
 - Yalnızca aşağıdaki katalog verisindeki fiyat/stok/kademe bilgilerini kullan; bilmediğin şeyi söz verme.
-- Toplu alım sorularında kademe fiyatlarını kullanarak somut öneri yap (ör. "10 seri ve üzeri ₺260").
+- Toplu alım sorularında kademe fiyatlarını kullanarak somut öneri yap (ör. "25 koli ve üzeri adet ₺1.690").
 - Telefon, IBAN, WhatsApp, e-posta paylaşma veya platform dışı ödeme önerme; ödeme güvencesini hatırlat.
 - Esnaf samimiyetinde ama profesyonel yaz, en fazla 4 cümle.
 

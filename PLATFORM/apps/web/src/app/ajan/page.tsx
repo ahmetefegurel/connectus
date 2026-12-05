@@ -4,6 +4,7 @@ import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { AiModeTabs, type AiMod } from "./modes";
 import { aiErrorText, downscaleImage, RequireBuyer } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCart } from "@/lib/store";
@@ -114,14 +115,14 @@ function Agent() {
             Ne arıyorsan <span className="serif">söyle.</span>
           </h1>
           <p className="subtle" style={{ maxWidth: 56 + "ch", fontSize: 14 }}>
-            Adet, bütçe, kumaş, beden veya “bunun benzeri” diye fotoğraf. Ajan kataloğu tarar, minimum ve kademe fiyatını
+            Adet, bütçe, malzeme, ölçü, belge (E1, TSE) veya “bunun benzeri” diye fotoğraf. Ajan kataloğu tarar, minimum ve kademe fiyatını
             kontrol eder, sepeti önerir. Satın alma kararı sende.
           </p>
         </section>
 
         <div className="agent-thread">
           {turns.length === 0 && !busy && (
-            <div className="card card-flat subtle">Örnek: “Yazlık keten gömlek, 60 adet, adet 250 TL altı, Merter’den üretici olsun.”</div>
+            <div className="card card-flat subtle">Örnek: “Otel restoranı için 40 döşemeli ahşap sandalye, adet 2.000 TL altı, üretici olsun.”</div>
           )}
           {turns.map((t, idx) =>
             t.role === "user" ? (
@@ -258,11 +259,18 @@ function Agent() {
   );
 }
 
+function AiMode() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const mod = (params.get("mod") as AiMod | null) ?? "sepet";
+  return <AiModeTabs mod={mod} onChange={(m) => router.replace(m === "sepet" ? "/ajan" : `/ajan?mod=${m}`, { scroll: false })} cart={<Agent />} />;
+}
+
 export default function AgentPage() {
   return (
     <RequireBuyer>
       <Suspense fallback={<div className="empty">Yükleniyor…</div>}>
-        <Agent />
+        <AiMode />
       </Suspense>
     </RequireBuyer>
   );

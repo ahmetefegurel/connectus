@@ -78,7 +78,7 @@ describe("uçlar", () => {
           res.setHeader("content-type", "text/html; charset=utf-8");
           return res.end(`<html><body><a href="/urun/a">a</a><a href="/urun/b">b</a></body></html>`);
         }
-        const name = req.url === "/urun/a" ? "Kadın Viskon Midi Elbise S-XL Seri" : "Erkek Pamuklu Basic Tişört Koli 12";
+        const name = req.url === "/urun/a" ? "Masif Sandalye Döşemeli Koli 2" : "Frenli Mobilya Menteşesi Kutu 100";
         res.setHeader("content-type", "text/html; charset=utf-8");
         res.end(`<script type="application/ld+json">{"@type":"Product","name":"${name}","offers":{"price":"249,90"}}</script>`);
       })
@@ -95,21 +95,21 @@ describe("uçlar", () => {
     const r = await call("/seller/catalog-import/url", { url: `${base}/liste` });
     expect(r.status).toBe(200);
     expect(r.body.items).toHaveLength(2);
-    const dress = r.body.items.find((i: any) => /Elbise/.test(i.title));
-    expect(dress).toMatchObject({ packType: "SERI", price: 24_990, vatIncluded: true });
-    expect(dress.categoryName).toMatch(/Elbise|Kadın/);
-    expect(dress.duplicateOf).not.toBeNull(); // Demir'de zaten viskon midi elbise var
-    expect(dress.market).not.toBeNull();
+    const chair = r.body.items.find((i: any) => /Sandalye/.test(i.title));
+    expect(chair).toMatchObject({ packType: "KOLI", piecesPerPack: 2, price: 24_990, vatIncluded: true });
+    expect(chair.categoryName).toMatch(/Sandalye|Masa/);
+    expect(chair.duplicateOf).not.toBeNull(); // Demir'de zaten masif döşemeli sandalye var
+    expect(chair.market).not.toBeNull();
   });
 
   it("dosya: metin fiyat listesi test modelinden geçer; tablo satırları eşleşir", async () => {
-    const txt = Buffer.from("Bakır Cezve No:3 ..... 185,00 TL\nÇelik Çaydanlık Takımı Koli 6 ..... 640 TL\n").toString("base64");
+    const txt = Buffer.from("Kurbağacık Anahtar 10 inç ..... 185,00 TL\nTornavida Takımı Koli 6 ..... 640 TL\n").toString("base64");
     const f = await call("/seller/catalog-import/file", { name: "liste.txt", data: `data:text/plain;base64,${txt}` });
     expect(f.status).toBe(200);
-    expect(f.body.items.map((i: any) => i.title)).toEqual(["Bakır Cezve No:3", "Çelik Çaydanlık Takımı Koli 6"]);
+    expect(f.body.items.map((i: any) => i.title)).toEqual(["Kurbağacık Anahtar 10 inç", "Tornavida Takımı Koli 6"]);
     expect(f.body.items[1]).toMatchObject({ piecesPerPack: 6, price: 64_000 });
 
-    const rows = await call("/seller/catalog-import/rows", { headers: ["Ürün", "Fiyat"], rows: [["Pamuk Penye Body Bebek 3'lü", "79,90"]] });
+    const rows = await call("/seller/catalog-import/rows", { headers: ["Ürün", "Fiyat"], rows: [["Ahşap Sandalye Minderi 3'lü", "79,90"]] });
     expect(rows.status).toBe(200);
     expect(rows.body.items[0]).toMatchObject({ piecesPerPack: 3, price: 7_990 });
     expect(rows.body.items[0].categoryId).toBeTruthy();
@@ -118,7 +118,7 @@ describe("uçlar", () => {
   it("toplu yayın: paket sınırını aşanlar taslak olur, kademe önerisi uygulanır", async () => {
     const preview = await call("/seller/catalog-import/rows", {
       headers: ["Ürün Adı", "Fiyat"],
-      rows: Array.from({ length: 30 }, (_, i) => [`İçe Aktarım Deneme Tişört Model ${i + 1}`, "100"]),
+      rows: Array.from({ length: 30 }, (_, i) => [`İçe Aktarım Deneme Sandalye Model ${i + 1}`, "100"]),
     });
     const items = preview.body.items.map((d: any) => ({ ...d, categoryId: d.categoryId, description: undefined, imageUrl: undefined }));
     const r = await call("/seller/catalog-import/publish", { items, publish: true });
@@ -126,7 +126,7 @@ describe("uçlar", () => {
     expect(r.body.created).toBe(30);
     expect(r.body.active + r.body.draft).toBe(30);
     const mine = await call("/seller/products", undefined, "GET");
-    const one = mine.body.find((p: any) => p.title === "İçe Aktarım Deneme Tişört Model 1");
+    const one = mine.body.find((p: any) => p.title === "İçe Aktarım Deneme Sandalye Model 1");
     expect(one).toBeTruthy();
     expect(one.tiers.map((t: any) => t.unitPrice)).toEqual([10_000, 9_600, 9_200]);
   });

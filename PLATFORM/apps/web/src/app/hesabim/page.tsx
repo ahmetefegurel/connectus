@@ -67,7 +67,7 @@ export default function BuyerOverview() {
             <h2 style={{ margin: "6px 0 8px" }}>
               İhtiyacınızı yazın, <span className="serif">sepeti</span> ajan hazırlasın
             </h2>
-            <p className="subtle">“İlkbahar için 20 seri keten elbise, en fazla 300 TL/adet” gibi yazın; uygun üreticileri ve kademe fiyatlarını karşılaştırır.</p>
+            <p className="subtle">“Otel projesi için 120 döşemeli ahşap sandalye, en fazla 1.900 TL/adet” gibi yazın; uygun üreticileri ve kademe fiyatlarını karşılaştırır.</p>
             <Link href="/ajan" className="btn btn-primary" style={{ marginTop: 8 }}>Ajana talep yaz</Link>
           </div>
           <div className="card stack">

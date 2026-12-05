@@ -5,6 +5,9 @@ import { z } from "zod";
 import { requireAuth, requireOrgType } from "../../app";
 import { categories, organizations, products, rfqQuotes, rfqs } from "../../db/schema";
 import { badRequest, conflict, forbidden, notFound } from "../../lib/core";
+import { fitFor, rfqToRequest } from "../match/engine";
+import { loadSellers } from "../match/load";
+import { CERT_CODES } from "../match/types";
 
 /**
  * Teklif talebi (RFQ): alıcı bir kez yazar, ilgili sektördeki satıcılar teklif verir,
@@ -22,6 +25,19 @@ const rfqInput = z.object({
   targetUnitPrice: z.number().int().positive().optional(),
   deliveryCity: z.string().trim().max(80).optional(),
   neededBy: z.iso.date().or(z.iso.datetime()).optional(),
+  /** AI ile yazıldıysa: HS kodu ve eşleştirme ayrıntıları */
+  hs6: z.string().regex(/^\d{6}$/).optional(),
+  specs: z
+    .object({
+      period: z.enum(["tek_seferlik", "aylik", "yillik"]).optional(),
+      certifications: z.array(z.enum(CERT_CODES as [string, ...string[]])).max(6).optional(),
+      leadTimeDays: z.number().int().min(1).max(365).nullable().optional(),
+      detail: z.string().max(300).nullable().optional(),
+      sourceText: z.string().max(1500).nullable().optional(),
+      hsTitle: z.string().max(200).nullable().optional(),
+      parsedBy: z.string().max(20).optional(),
+    })
+    .optional(),
 });
 
 const quoteInput = z.object({
@@ -79,6 +95,8 @@ export async function rfqRoutes(app: FastifyInstance) {
         targetUnitPrice: body.targetUnitPrice,
         deliveryCity: body.deliveryCity || null,
         neededBy,
+        hs6: body.hs6 ?? null,
+        specs: (body.specs as typeof rfqs.$inferInsert["specs"]) ?? null,
       })
       .returning();
     return reply.status(201).send(created);
@@ -141,9 +159,12 @@ export async function rfqRoutes(app: FastifyInstance) {
       ).map((r) => r.sector),
     );
     const cats = await categoryInfo(rows.map((r) => r.rfq.categoryId));
+    // ConnectUs: bu satıcının her talebe uygunluğu (HS/kategori, kapasite, MOQ, belge, termin) ve S skoru
+    const [me] = await loadSellers(db, { onlyOrgIds: [req.user.orgId] });
     const items = rows.map(({ rfq, buyerName, buyerCity }) => {
       const qs = quotes.filter((q) => q.rfqId === rfq.id);
       const category = rfq.categoryId ? (cats.get(rfq.categoryId) ?? null) : null;
+      const fit = me ? fitFor(rfqToRequest(rfq), me) : null;
       return {
         ...rfq,
         buyerOrgId: undefined,
@@ -152,6 +173,7 @@ export async function rfqRoutes(app: FastifyInstance) {
         quoteCount: qs.length,
         myQuote: qs.find((q) => q.sellerOrgId === req.user.orgId) ?? null,
         sectorMatch: !!category && mySectors.has(category.sector),
+        fit: fit ? { pass: fit.pass, score: fit.score, reasons: fit.reasons, facts: fit.facts } : null,
       };
     });
     // Stabil sıralama: sektör eşleşenler önce, kendi içinde en yeni önce

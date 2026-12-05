@@ -45,13 +45,13 @@ async function liabilityFor(orderId: string) {
   return r!.bal;
 }
 
-const address = { fullName: "Ayşe Yılmaz", phone: "05321234567", city: "İzmir", district: "Konak", line: "Kemeraltı Çarşısı No:12" };
+const address = { fullName: "Kerem Yıldırım", phone: "05321234567", city: "Ankara", district: "Çankaya", line: "Kızılay Atatürk Bulvarı No:112" };
 let products: any[] = [];
-/** Demo satıcının (Demir Tekstil) ürünlerinden başlığı ve rengi tutan ilk varyant */
+/** Demo satıcının (Demir Ahşap) ürünlerinden başlığı ve rengi tutan ilk varyant */
 const productOf = (titlePart: string, color?: string) => {
   const ok = (x: any) => x.title.includes(titlePart) && (!color || x.variants.some((v: any) => v.color === color));
-  // Önce özgün demo satıcıları (Demir, Osmanbey), sonra herhangi biri
-  return products.find((x) => ok(x) && /^(Demir|Osmanbey)/.test(x.seller.legalName)) ?? products.find(ok);
+  // Önce özgün demo satıcıları (Demir Ahşap, Kaya Aksesuar), sonra herhangi biri
+  return products.find((x) => ok(x) && /^(Demir|Kaya)/.test(x.seller.legalName)) ?? products.find(ok);
 };
 const variantOf = (titlePart: string, color: string) => productOf(titlePart, color).variants.find((v: any) => v.color === color).id as string;
 
@@ -132,19 +132,18 @@ describe("katalog (Karar 6)", () => {
     // Onay bekleyen satıcının ürünü yok; tüm ürünler doğrulanmış satıcılardan, birden çok sektörden
     expect(products.length).toBeGreaterThan(40);
     expect(products.every((p: any) => p.seller.completedOrderCount >= 0)).toBe(true);
-    const fresh = await call("GET", `/products?sector=${encodeURIComponent("Meyve & Sebze")}`);
-    expect(fresh.body.items.length).toBeGreaterThan(5);
-    expect(fresh.body.items.every((i: any) => i.unit === "kg")).toBe(true);
-    const r = await call("GET", "/products?q=jean");
+    const hw = await call("GET", `/products?sector=${encodeURIComponent("Hırdavat")}`);
+    expect(hw.body.items.length).toBeGreaterThan(5);
+    const r = await call("GET", "/products?q=sandalye");
     expect(r.body.items.length).toBeGreaterThan(0);
-    expect(r.body.items.every((i: any) => /jean|denim|kot/i.test(i.title + JSON.stringify(i)))).toBe(true);
+    expect(r.body.items.every((i: any) => /sandalye/i.test(i.title + JSON.stringify(i)))).toBe(true);
     // Türkçe karakter/büyük harf duyarsız, şehir/satıcı/kategori de aranır, kelime sırası önemsiz
-    const city = await call("GET", `/products?q=${encodeURIComponent("İZMİR zeytin")}`);
+    const city = await call("GET", `/products?q=${encodeURIComponent("BURSA sandalye")}`);
     expect(city.body.items.length).toBeGreaterThan(0);
     expect(city.body.matchMode).toBe("all");
-    const order = await call("GET", `/products?q=${encodeURIComponent("kalem kursun")}`);
-    expect(order.body.items.some((i: any) => i.title.includes("Kurşun Kalem"))).toBe(true);
-    const any = await call("GET", `/products?q=${encodeURIComponent("kalem domates")}`);
+    const order = await call("GET", `/products?q=${encodeURIComponent("vidasi sunta")}`);
+    expect(order.body.items.some((i: any) => i.title.includes("Sunta Vidası"))).toBe(true);
+    const any = await call("GET", `/products?q=${encodeURIComponent("menteşe kilit")}`);
     expect(any.body.matchMode).toBe("any");
     expect(any.body.items.length).toBeGreaterThan(1);
     const sample = await call("GET", "/products?sample=true");
@@ -157,7 +156,7 @@ describe("katalog (Karar 6)", () => {
     const cats = (await call("GET", "/categories")).body;
     const payload = {
       categoryId: cats[0].id,
-      title: "Keten Gömlek Elbise",
+      title: "Ahşap Sandalye Deneme Paketi",
       packType: "SERI",
       assortment: { S: 1, M: 2, L: 1 },
       moqPacks: 3,
@@ -179,7 +178,7 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
 
   it("MOQ altı sepet reddedilir", async () => {
     const r = await call("POST", "/checkout/quote", "buyer", {
-      items: [{ variantId: variantOf("Midi Elbise", "Siyah"), packs: 1 }],
+      items: [{ variantId: variantOf("Gürgen Sandalye", "Ceviz"), packs: 1 }],
       method: "CARD",
     });
     expect(r.status).toBe(400);
@@ -189,17 +188,17 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
   it("teklif: kademe fiyatı, KDV, taksit vade farkı alıcıya ayrı yansır", async () => {
     const r = await call("POST", "/checkout/quote", "buyer", {
       items: [
-        { variantId: variantOf("Midi Elbise", "Siyah"), packs: 10 },
-        { variantId: variantOf("Wide Leg", "Siyah"), packs: 2 },
+        { variantId: variantOf("Gürgen Sandalye", "Ceviz"), packs: 10 },
+        { variantId: variantOf("Çekmece Rayı", "Galvaniz"), packs: 2 },
       ],
       method: "CARD_INSTALLMENT",
       installments: 3,
     });
     expect(r.status).toBe(200);
-    const elbise = r.body.sellers.flatMap((s: any) => s.lines).find((l: any) => l.title.includes("Midi"));
-    expect(elbise.unitPrice).toBe(26000); // 10 paket kademesi
-    expect(elbise.net).toBe(26000 * 6 * 10);
-    expect(elbise.vat).toBe(156000);
+    const sandalye = r.body.sellers.flatMap((s: any) => s.lines).find((l: any) => l.title.includes("Gürgen Sandalye"));
+    expect(sandalye.unitPrice).toBe(185000); // 5+ paket kademesi
+    expect(sandalye.net).toBe(185000 * 2 * 10);
+    expect(sandalye.vat).toBe(740000); // mobilyada KDV %20
     expect(r.body.sellers).toHaveLength(2);
     expect(r.body.charge.installmentFee).toBe(Math.round(r.body.totals.gross * 0.049));
   });
@@ -207,8 +206,8 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
   it("checkout → satıcı başı sipariş, mock 3DS ödeme → PAID_HELD, stok düşer, defter dengeli", async () => {
     const r = await call("POST", "/checkout", "buyer", {
       items: [
-        { variantId: variantOf("Midi Elbise", "Siyah"), packs: 10 },
-        { variantId: variantOf("Wide Leg", "Siyah"), packs: 2 },
+        { variantId: variantOf("Gürgen Sandalye", "Ceviz"), packs: 10 },
+        { variantId: variantOf("Çekmece Rayı", "Galvaniz"), packs: 2 },
       ],
       method: "CARD_INSTALLMENT",
       installments: 3,
@@ -229,8 +228,8 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
     orderS2 = checkout.orderIds.find((id: string) => id !== orderS1);
     expect(s1Orders[0].status).toBe("PAID_HELD");
 
-    const p = (await call("GET", `/products/${products.find((x) => x.title.includes("Midi")).id}`)).body;
-    expect(p.variants.find((v: any) => v.color === "Siyah").stockPacks).toBe(30);
+    const p = (await call("GET", `/products/${productOf("Gürgen Sandalye").id}`)).body;
+    expect(p.variants.find((v: any) => v.color === "Ceviz").stockPacks).toBe(170);
     const l = await ledgerBalanced();
     expect(l.dr).toBe(l.cr);
   });
@@ -328,7 +327,7 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
 
   it("kabul penceresi dolunca otomatik onay + hakediş; pencere sonrası itiraz edilemez", async () => {
     const r = await call("POST", "/checkout", "buyer", {
-      items: [{ variantId: variantOf("Penye", "Beyaz"), packs: 5 }],
+      items: [{ variantId: variantOf("Kafe Sandalyesi", "Natürel"), packs: 5 }],
       method: "BANK_TRANSFER",
       shippingAddress: address,
     });
@@ -360,16 +359,16 @@ describe("uçtan uca sipariş, güvenceli ödeme ve hakediş", () => {
 
   it("satıcı kargolanmamış siparişi iptal edince tam iade + stok iadesi", async () => {
     const r = await call("POST", "/checkout", "buyer", {
-      items: [{ variantId: variantOf("Eşofman", "Lacivert"), packs: 2 }],
+      items: [{ variantId: variantOf("Komodin", "Beyaz"), packs: 2 }],
       method: "CARD",
       shippingAddress: address,
     });
     await call("POST", `/dev/psp/complete/${r.body.checkoutId}`);
     const c = await call("POST", `/seller/orders/${r.body.orderIds[0]}/cancel`, "s1", { reason: "Stok hatası" });
     expect(c.status).toBe(200);
-    const before = productOf("Eşofman", "Lacivert");
+    const before = productOf("Komodin", "Beyaz");
     const p = (await call("GET", `/products/${before.id}`)).body;
-    expect(p.variants.find((v: any) => v.color === "Lacivert").stockPacks).toBe(before.variants.find((v: any) => v.color === "Lacivert").stockPacks);
+    expect(p.variants.find((v: any) => v.color === "Beyaz").stockPacks).toBe(before.variants.find((v: any) => v.color === "Beyaz").stockPacks);
     expect(await liabilityFor(r.body.orderIds[0])).toBe(0);
   });
 });

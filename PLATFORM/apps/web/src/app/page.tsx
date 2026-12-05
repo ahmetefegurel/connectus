@@ -40,15 +40,15 @@ interface Suggest {
   corrections?: Record<string, string>;
 }
 
-const HOT = ["domates", "kurşun kalem", "tişört", "çay bardağı", "zeytinyağı", "kargo kolisi", "antep fıstığı", "havlu"];
+const HOT = ["ahşap sandalye", "ofis koltuğu", "yaylı yatak", "menteşe", "sunta vidası", "kapı kilidi", "akülü matkap", "silikon"];
 
 /* ───────────────────────── Arama bloğu (1688 tarzı sekmeli) ───────────────────────── */
 
 type Mode = "urun" | "uretici" | "ajan";
 const MODES: { k: Mode; label: string; placeholder: string }[] = [
-  { k: "urun", label: "Ürün bul", placeholder: "Ürün, kategori, şehir veya satıcı: “domates Antalya”, “kurşun kalem”" },
-  { k: "uretici", label: "Üretici bul", placeholder: "Doğrulanmış üreticilerde ara: “elbise”, “bakliyat”, “koli”" },
-  { k: "ajan", label: "AI ile sor", placeholder: "İhtiyacını yaz: “Kafem için 2 koli çay bardağı, Eminönü’nden”" },
+  { k: "urun", label: "Ürün bul", placeholder: "Ürün, kategori, şehir veya satıcı: “sandalye İnegöl”, “sunta vidası”" },
+  { k: "uretici", label: "Üretici bul", placeholder: "Doğrulanmış üreticilerde ara: “koltuk”, “yatak”, “menteşe”" },
+  { k: "ajan", label: "AI ile sor", placeholder: "İhtiyacını yaz: “Kafem için 40 istiflenebilir sandalye, adet 800 TL altı”" },
 ];
 
 function SearchBlock({ compact }: { compact: boolean }) {
@@ -203,7 +203,7 @@ function CategoryPanel({ sectors }: { sectors: { sector: string; count: number; 
 }
 
 const GROUPS: { title: string; tag: string; href: string; query: string }[] = [
-  { title: "Haldan bugün", tag: "Taze", href: `/?sector=${encodeURIComponent("Meyve & Sebze")}`, query: `sector=${encodeURIComponent("Meyve & Sebze")}` },
+  { title: "Nalbur rafı", tag: "Hırdavat", href: `/?sector=${encodeURIComponent("Hırdavat")}`, query: `sector=${encodeURIComponent("Hırdavat")}` },
   { title: "Tek adetten başla", tag: "Dropshipping", href: "/?dropship=1", query: "dropship=1" },
   { title: "Numune iste, sonra al", tag: "Numune", href: "/?sample=1", query: "sample=1" },
   { title: "Fabrikadan direkt", tag: "Üretici", href: "/?manufacturerOnly=1", query: "manufacturerOnly=true" },
@@ -386,10 +386,10 @@ function ServiceStrip() {
 }
 
 const EXAMPLES = [
-  "Manavım için 200 kg domates, Antalya'dan",
-  "Kırtasiyeme 500 adet kurşun kalem, adet 5 TL altı",
-  "120 adet yazlık viskon elbise, adet 300 TL altı, üretici olsun",
-  "Kafem için 2 koli çay bardağı",
+  "Otel restoranı için 120 döşemeli ahşap sandalye, adet 1.900 TL altı",
+  "Mağazam için 20 adet 160x200 yaylı yatak, Kayseri'den",
+  "Atölyem için 10 kutu frenli menteşe ve 50 takım çekmece rayı",
+  "Ofis kurulumu: 30 ergonomik ofis koltuğu, üretici olsun",
 ];
 
 function AgentBanner() {

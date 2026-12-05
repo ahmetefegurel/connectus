@@ -1,12 +1,12 @@
 # Al Götür — Yerli 1688
 
-Türkiye için AI merkezli B2B toptan tedarik pazaryeri: üretici ve toptancıyı butik, kafe, manav, market ve e-ticaret satıcısıyla buluşturur. Demo kataloğu 22 sektör, 58 kategoride yaklaşık 490 ürün ve 48 doğrulanmış satıcıdan oluşur: tekstil, gıda, hal, ev ve mobilya, yatak, halı, kumaş ve tuhafiye, bebek, temizlik, kozmetik, elektronik, küçük ev aletleri, elektrik, yapı ve boya, kafe-restoran ekipmanı, ofis, pet, oto, bahçe ve tarım, spor ve kamp, takı ve aksesuar, iş kıyafeti, oyuncak ve hediyelik. Fotoğraflar Wikimedia Commons'tan özgür lisanslı ([docs/FOTOGRAF_KAYNAKLARI.md](docs/FOTOGRAF_KAYNAKLARI.md)). Ürün kararlarının tamamı [docs/KARARLAR.md](docs/KARARLAR.md) dosyasında.
+Mobilya ve hırdavat için AI merkezli B2B toptan pazar yeri: İnegöl, Kayseri, Ankara Siteler, Masko, Konya OSB ve Perşembe Pazarı'ndaki üretici ve toptancıyı mobilya mağazası, otel/ofis proje firması, mobilya atölyesi ve nalburla buluşturur. Demo kataloğu 17 kategoride yaklaşık 95 ürün ve 15 satıcıdan oluşur (mobilya: koltuk, masa-sandalye, yatak odası, yatak-baza, ofis, mutfak-banyo, kafe-bahçe; hırdavat: vida-cıvata, menteşe-ray-kulp, kilit-kapı, el ve elektrikli aletler, boya-silikon, elektrik, tesisat, levha). Fotoğraflar Wikimedia Commons'tan özgür lisanslı ([docs/FOTOGRAF_KAYNAKLARI.md](docs/FOTOGRAF_KAYNAKLARI.md)). Ürün kararları [docs/KARARLAR.md](docs/KARARLAR.md) dosyasında.
 
-Hackathon case: **A3 — Economy & Productivity.** Küçük butik ve e-ticaret satıcısının tedarik işi bugün WhatsApp, telefon ve Merter'de dükkan dükkan gezmekle yürüyor. Al Götür'de:
+Hackathon case: **A3 — Economy & Productivity.** Bir otel projesi için 120 sandalye arayan firma bugün İnegöl'ü telefonla tek tek arıyor; hangi atölyenin gerçekten E1 belgeli olduğunu, kapasitesinin yetip yetmeyeceğini bilemiyor. Küçük atölye de büyük alıcıya görünmüyor. Al Götür'de:
 
-- **Alıcı** ihtiyacını tek cümleyle yazar ("120 adet yazlık viskon elbise, adet 300 TL altı, üretici olsun"). **Tedarik ajanı** kataloğu arar, minimum ve kademe fiyatını fiyat motoruyla hesaplar ve sepet önerir.
-- **Satıcı** ürünün fotoğrafını çeker. **Vision modeli** ilanı (başlık, kategori, kumaş/kalıp/yaka, renk, seri dağılımı) doldurur, fiyat aralığını katalog verisi önerir.
-- **Mesajlarda** model satıcıya katalog bilgisine dayalı cevap taslağı yazar ve "akşam dükkana gel, elden hallederiz" gibi regex'in yakalayamayacağı platform dışı girişimleri işaretler.
+- **Alıcı** talebini tek cümleyle yazar ("Otel restoranı için 200 döşemeli ahşap sandalye, E1 belgeli, 30 günde Ankara'ya"). **AI** formu doldurur, GTİP/HS kodunu seçer; **eşleştirme motoru** üreticileri ürün grubu, kapasite, minimum sipariş, belge, termin ve bölgeye göre süzer, uyum skoruyla sıralar ve elenenlerin nedenini gösterir.
+- **AI Mod** (`/ajan`): ürün bul ve sepet (tool calling ajanı), tedarikçi karşılaştırma, tedarikçi denetimi, AI pazarlık.
+- **Üretici** profilini **profil asistanıyla** sohbet ederek doldurur; sertifikasını yükler, **vision modeli** belgeyi okur, **kurallar** profille tutarlılığı kontrol eder ve **güven skoru** güncellenir. **AI Asistan** uygun talepleri, güvenini artıracak adımları ve teklif fiyat aralığını gösterir. Ürün fotoğrafından ilan, katalog aktarma ve mesaj taslağı da AI ile.
 - Ödeme lisanslı PSP üzerinden güvencede (escrow) tutulur, alıcı teslim aldığını onaylayınca satıcıya geçer.
 
 ## Yapı
@@ -15,8 +15,11 @@ Hackathon case: **A3 — Economy & Productivity.** Küçük butik ve e-ticaret s
 packages/shared      İş kuralları (saf TS, testli): VKN/TCKN, seri/koli kademeli fiyat, KDV,
                      hakediş (komisyon/stopaj), sipariş durum makinesi, bloke süresi, mesaj maskeleme, kargo listesi
 apps/api             Fastify modüler monolit + Drizzle ORM + PostgreSQL
-  src/modules/       identity · catalog · trade (checkout, sipariş, itiraz, hakediş, defter) · messaging · admin · ai
-  src/modules/ai/    llm.ts (OpenAI uyumlu sağlayıcı adaptörü) · search.ts (hibrit retrieval) · features.ts (3 AI özelliği)
+  src/modules/       identity · catalog · trade (checkout, sipariş, itiraz, hakediş, defter) · messaging · admin · ai · rfq
+  src/modules/ai/    llm.ts (OpenAI uyumlu adaptör) · router.ts (Muse önce, Claude yedek) · run.ts (ai_runs, kural yedeği)
+                     search.ts (hibrit retrieval) · features.ts (ajan, ilan, mesaj)
+  src/modules/       ConnectUs AI katmanı: hs (GTİP/HS) · match (filtre, S ve G skoru, belge tutarlılığı, talep ayrıştırma)
+                     docs (belge AI kontrolü) · profile (profil asistanı) · aimode (karşılaştırma, denetim, pazarlık, üretici asistanı)
   src/integrations/  PSP / kargo / GİB adaptör arayüzleri + mock'lar
   drizzle/           SQL migration'ları
 apps/web             Alıcı responsive web (Next.js) + satıcı ürün stüdyosu ve mesajlar (AI ekranları)
@@ -51,17 +54,21 @@ Gerçek Postgres ile: `.env.example` dosyasını `.env` olarak kopyalayıp `DATA
 
 ### Demo hesaplar (yalnızca yerel geliştirme)
 
-Hızlı giriş: `admin` / `admin` → demo alıcı, `satici` / `satici` → demo satıcı. Yalnızca geliştirme modunda (`ENABLE_DEV_ROUTES`) açıktır, prod'da reddedilir.
+Hızlı giriş: `admin` / `admin` → alıcı (Kerem, otel-ofis proje firması), `satici` / `satici` → Demir Ahşap Mobilya (İnegöl), `uretici` / `uretici` → Öztürk Ahşap Atölyesi (Ayşe, doğrulama bekliyor; profil asistanı ve belge kontrolü demosu). Yalnızca geliştirme modunda (`ENABLE_DEV_ROUTES`) açıktır, prod'da reddedilir.
 
-Şifre: `Demo12345!` (bkz. `apps/api/src/seed-data.ts`)
+Şifre: `Demo12345!` (bkz. `apps/api/src/seed-data.ts`, katalog `seed-catalog.ts`)
 
 | Rol | E-posta |
 |---|---|
-| Alıcı (butik, şahıs şirketi) | butik@tedarikhub.test |
-| Satıcı, üretici rozetli, 14 tamamlanmış sipariş | merter-uretim@tedarikhub.test |
-| Satıcı, toptancı, yeni (7 gün bloke) | osmanbey-toptan@tedarikhub.test |
-| Satıcı, doğrulama bekliyor | gungoren-triko@tedarikhub.test |
+| Alıcı (otel ve ofis proje firması, Ankara) | proje@tedarikhub.test |
+| Satıcı, masif ahşap mobilya üreticisi, E1/ISO 9001 belgeli | demir-ahsap@tedarikhub.test |
+| Satıcı, mobilya aksesuarı toptancısı | kaya-aksesuar@tedarikhub.test |
+| Satıcı, doğrulama bekleyen atölye | ozturk-atolye@tedarikhub.test |
 | Operasyon (admin API) | ops@tedarikhub.test |
+
+Gömülü veritabanında eski (tekstil/gıda) demo verisi varsa API ilk açılışta bir kez sıfırlayıp mobilya-hırdavat kataloğunu yükler.
+
+Belge kontrolü için örnek belgeler: `apps/web/public/ornek-belgeler/` (E1 belgesi, kapasite raporu, bilerek tutarsız belge). Yeniden üretmek için `python3 scripts/make_demo_docs.py apps/web/public/ornek-belgeler apps/api/src/modules/docs/demo-docs.ts`.
 
 ### Geliştirme simülasyonları
 
@@ -101,7 +108,9 @@ Hızlı giriş: `admin` / `admin` → demo alıcı, `satici` / `satici` → demo
 | Birincil model | **Meta Muse Glimmer**, OpenAI uyumlu `/chat/completions` ucu üzerinden (`AI_BASE_URL`, `AI_MODEL`) |
 | Görsel model | `AI_VISION_MODEL` (boşsa `AI_MODEL`). Görsel girişi `image_url` content part olarak gönderilir |
 | Embedding | `AI_EMBED_MODEL` (isteğe bağlı), `/embeddings` ucu. Yoksa retrieval anahtar kelimeyle çalışır |
-| Sağlayıcı bağımsızlığı | `apps/api/src/modules/ai/llm.ts` tek adaptör. OpenAI uyumlu herhangi bir uç (Muse Glimmer, Llama sunucusu, vLLM, Together vb.) env değişkeniyle takılır |
+| Yedek model | **Claude** (`AI_FALLBACK_*`). Her istek önce Muse'a gider; hata verirse aynı istek Claude'a gider. Kredi/yetki hatasında Muse 5 dakika atlanır (`router.ts › FallbackLlm`) |
+| Kural yedeği | Model hiç yoksa ConnectUs özellikleri (talep ayrıştırma, HS, eşleşme gerekçesi, profil asistanı, belge okuma, karşılaştırma, denetim, pazarlık, teklif notu) kurallarla çalışır (`run.ts › withAi`). Demo internetsiz de akar |
+| Sağlayıcı bağımsızlığı | `apps/api/src/modules/ai/llm.ts` tek adaptör. OpenAI uyumlu herhangi bir uç (Muse Glimmer, OpenRouter, Vercel AI Gateway, vLLM, Together vb.) env değişkeniyle takılır |
 
 | Özellik | Teknik | Nerede |
 |---|---|---|
@@ -112,7 +121,22 @@ Hızlı giriş: `admin` / `admin` → demo alıcı, `satici` / `satici` → demo
 | **Katalog okuma** (satıcı) | **Vision + structured output** (`catalog_extract` şeması): fiyat listesi/katalog fotoğrafı doğrudan görsel modele gider; PDF ve web sayfası metni parçalara bölünüp paralel yapılandırılır. Arama motorunun emin olamadığı ürünler tek bir çağrıyla modele sınıflandırılır (`catalog_categorize`). Model yoksa/test modunda Tesseract OCR + kurallı ayrıştırıcı | `catalog-import/service.ts`, `POST /seller/catalog-import/*`, web `/satici/katalog-aktar` |
 | **Örtük kaçak tespiti** | Regex somut bilgi (IBAN, telefon, e-posta) bulamazsa model niyeti sınıflandırır (structured output, 4 sn zaman aşımı, hata durumunda mesaj yine iletilir). Güven ≥ 0.7 ise kullanıcı uyarılır, mesaj engellenmez | `features.ts › classifyLeakage`, `messaging/routes.ts` |
 
-Her model çağrısı `ai_runs` tablosuna (özellik, model, süre, başarı, araç sayısı) yazılır. Testler (`apps/api/src/ai.test.ts`) gerçek bir tool-calling modelin adımlarını taklit eden senaryolu sahte modelle ajan döngüsünü, onarım turunu, yetki ve 503 yollarını doğrular.
+**ConnectUs AI katmanı** (karar her zaman kodda; model çıkarır, sınıflandırır, cümleleştirir):
+
+| Özellik | Teknik | Nerede |
+|---|---|---|
+| **Talebi yazıyla anlat** (alıcı) | Structured output (`rfq_parse`): ürün, miktar, birim, periyot, belge (E1/FSC/TSE/CE/ISO), şehir, termin, hedef fiyat, eksik alan + tek netleştirme sorusu. Metindeki talimatlar veri sayılır | `match/rfq-parse.ts`, `POST /ai/rfq-parse`, web `/hesabim/teklifler` |
+| **GTİP/HS kodu** | Retrieval + kısıtlı seçim: tablodan (mobilya 94. fasıl, hırdavat 73/82/83/84, levha, kimyasal; 68 kod) kelime araması adayları getirir, model yalnızca bu adaylardan seçer (Zod `enum`); uydurulmuş kod şemaya takılır | `hs/hs.ts`, `GET /hs/suggest` |
+| **Eşleştirme** | Sert filtre (HS ilk 4 hane / kategori, kapasite, MOQ, belge, termin, teslim bölgesi; her ret okunur nedenle) → **S = 0,35 ürün + 0,25 kapasite + 0,25 G + 0,15 metin benzerliği** → model gerekçe cümlesi (`match_explain`) | `match/engine.ts`, `GET /rfqs/:id/matches`, satıcı `GET /seller/rfqs` (uyum skoru) |
+| **Güven skoru G** | **G = 0,30 kimlik + 0,30 belge-beyan tutarlılığı + 0,20 belge geçerliliği + 0,20 profil doluluğu**, tamamen kod | `match/trust.ts`, `match/load.ts`, `GET /orgs/:id/trust` |
+| **Belge AI kontrolü** | **Vision + structured output** (`doc_extract`): unvan, belge no, geçerlilik, kapsam, aylık kapasite, okunabilirlik, gömülü talimat. Tutarlılık kararını kurallar verir (unvan benzerliği, süre, kapsam, beyan, kapasite ±%20, talimat). Model yoksa OCR + kurallar; demo belgeleri için kayıtlı çıkarım | `docs/check.ts`, `match/consistency.ts`, `POST /seller/ai-documents`, web `/satici/profil-ai` |
+| **Profil asistanı** | **Tool calling**: `get_profile`, `update_profile` (değer kodda doğrulanır), `flag_inconsistency`, `finish_profile`. Model yoksa sabit soru sırası + cevap ayrıştırıcı | `profile/assistant.ts`, `POST /seller/profile-assistant` |
+| **AI Mod: karşılaştırma** | Olgular koddan (teklif, S, G, kapasite oranı, belgeli/beyan, geçmiş); model artı/eksi, öneri ve sorulacaklar yazar (`supplier_compare`), önerdiği id geçerli değilse kural yedeği | `aimode/buyer.ts`, `POST /ai/compare`, web `/ajan?mod=karsilastir`, talep sayfası |
+| **AI Mod: denetim** | Kimlik, rozet, belge kontrolleri, kapasite, geçmiş → model değerlendirme, risk ve soru listesi (`supplier_vet`) | `POST /ai/vet`, web `/ajan?mod=denetim` |
+| **AI Mod: pazarlık** | Karşı teklif kodda hesaplanır (hedef fiyat, diğer teklifler, satıcının kendi katalog kademesi); model mesaj taslağı yazar (`negotiate`); gönderme kararı kullanıcıda | `POST /ai/negotiate`, web `/ajan?mod=pazarlik` |
+| **Üretici AI Asistanı** | Fırsatlar (uyum skoru), profil sağlığı (G'yi artıracak adımlar, puan karşılığıyla), teklif asistanı (fiyat aralığı, termin, not `offer_note`) | `aimode/seller.ts`, web `/satici/ai`, talepler sayfasında “AI ile öner” |
+
+Her model çağrısı `ai_runs` tablosuna (özellik, cevap veren model ve sağlayıcı, yedek kullanıldı mı, kural yedeği mi, süre, token, tahmini maliyet, girdi/çıktı) yazılır; üst menüdeki **AI paneli** bunu canlı gösterir. Testler (`apps/api/src/ai.test.ts`) gerçek bir tool-calling modelin adımlarını taklit eden senaryolu sahte modelle ajan döngüsünü, onarım turunu, yetki ve 503 yollarını doğrular.
 
 AI'ı açmak için `.env` içine:
 
@@ -120,9 +144,13 @@ AI'ı açmak için `.env` içine:
 AI_BASE_URL=https://<muse-glimmer-ucu>/v1
 AI_API_KEY=<anahtar>
 AI_MODEL=<model-adı>
+# isteğe bağlı yedek (Claude)
+AI_FALLBACK_BASE_URL=https://<openai-uyumlu-uç>/v1
+AI_FALLBACK_API_KEY=<anahtar>
+AI_FALLBACK_MODEL=<claude-model-adı>
 ```
 
-AI yapılandırılmamışsa pazaryerinin geri kalanı çalışır, AI ekranları açıklayıcı bir mesaj gösterir.
+AI yapılandırılmamışsa pazaryerinin geri kalanı ve ConnectUs özellikleri (kural yedeğiyle) çalışır; tedarik ajanı, fotoğraftan ilan ve mesaj taslağı açıklayıcı bir mesaj gösterir.
 
 **Test modu:** `.env` içine `AI_PROVIDER=mock` yazılırsa API, gerçek model yerine kurallı bir sahte model (`apps/api/src/modules/ai/mock-llm.ts`) kullanır. Araçlar, fiyat motoru ve retrieval gerçek kodla çalışır; sahte model görseli analiz etmez. Arayüzde "AI test modu" rozeti görünür. Yalnızca geliştirme ve arayüz testi içindir.
 

@@ -17,8 +17,8 @@ type Role = "buyer" | "seller" | "both";
 
 const STEPS: Record<"buyer" | "seller", { icon: IconName; title: string; text: string }[]> = {
   buyer: [
-    { icon: "search", title: "Ara ya da ajana yaz", text: "Üstteki arama ile ürün, kategori, şehir veya satıcı ara. Ya da “200 kg domates, Antalya’dan” gibi yaz; Tedarik Ajanı uygun ürünleri bulup sepeti hazırlasın. Fotoğrafla da arayabilirsin." },
-    { icon: "box", title: "Kademe fiyatı ve minimumu gör", text: "Her ürünün toptan kademeleri, paket içeriği (seri, koli, kasa) ve minimum siparişi açık. Miktarı seç, toplam fiyat KDV dahil anında hesaplanır." },
+    { icon: "search", title: "Ara ya da ajana yaz", text: "Üstteki arama ile ürün, kategori, şehir veya satıcı ara. Ya da “120 ahşap sandalye, İnegöl’den” gibi yaz; Tedarik Ajanı uygun ürünleri bulup sepeti hazırlasın. Fotoğrafla da arayabilirsin." },
+    { icon: "box", title: "Kademe fiyatı ve minimumu gör", text: "Her ürünün toptan kademeleri, paket içeriği (koli, kutu, palet) ve minimum siparişi açık. Miktarı seç, toplam fiyat KDV dahil anında hesaplanır." },
     { icon: "shield", title: "Güvenceli öde", text: "Kartla (12 taksit) ya da havaleyle öde. Para lisanslı ödeme kuruluşunda bekler; sen “Teslim aldım” deyene kadar satıcıya geçmez. Sorun varsa açılış videosuyla itiraz edersin." },
     { icon: "quote", title: "Aradığını bulamazsan teklif iste", text: "Teklif talebi aç: miktar, hedef fiyat ve termini yaz. Satıcılar teklif versin, fiyat ve süreye göre karşılaştırıp en uygununu seç." },
   ],
@@ -103,7 +103,7 @@ export function Onboarding() {
               <button className="ob-role" onClick={() => setRole("buyer")}>
                 <Icon name="cart" size={26} />
                 <strong>Toptan almak istiyorum</strong>
-                <span>Dükkan, butik, kafe, manav, e-ticaret… Alıcıyım.</span>
+                <span>Mobilya mağazası, otel-ofis projesi, atölye, nalbur… Alıcıyım.</span>
               </button>
               <button className="ob-role" onClick={() => setRole("seller")}>
                 <Icon name="factory" size={26} />

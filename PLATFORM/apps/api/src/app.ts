@@ -11,6 +11,7 @@ import type { Llm } from "./modules/ai/llm";
 import { AppError, forbidden, systemClock, type Clock } from "./lib/core";
 import { adminRoutes } from "./modules/admin/routes";
 import { catalogRoutes } from "./modules/catalog/routes";
+import { connectusRoutes } from "./modules/connectus/routes";
 import { identityRoutes } from "./modules/identity/routes";
 import { messagingRoutes } from "./modules/messaging/routes";
 import { reviewRoutes } from "./modules/reviews/routes";
@@ -106,6 +107,7 @@ export async function buildApp(opts: {
   await app.register(catalogImportRoutes);
   await app.register(rfqRoutes);
   await app.register(membershipRoutes);
+  await app.register(connectusRoutes);
   if (opts.enableDevRoutes) await app.register(devRoutes);
 
   return app;

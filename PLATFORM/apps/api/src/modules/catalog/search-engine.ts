@@ -4,9 +4,9 @@
  * Boru hattı:
  *  1. Normalizasyon  — Türkçe küçük harf, aksan katlama (ç→c, ı→i…), noktalama temizliği
  *  2. Kök ayıklama   — hafif Türkçe ek ayıklayıcı (kıyafetler → kiyafet, kalemleri → kalem)
- *  3. Eş anlam/kavram — "kıyafet" → Tekstil sektörü; "tshirt" → tişört; "kot" → jean
+ *  3. Eş anlam/kavram — "nalbur" → Hırdavat sektörü; "çekyat" → koltuk; "ray" → mobilya aksesuarı
  *  4. Yazım toleransı — sözlükte olmayan kelime için Damerau-Levenshtein ≤1/2 en yakın terim
- *                       ve önek eşleşmesi (yazarken arama: "doma" → domates)
+ *                       ve önek eşleşmesi (yazarken arama: "sanda" → sandalye)
  *  5. Sıralama       — alan ağırlıklı BM25 (başlık > kategori > özellik > satıcı/şehir > açıklama)
  *                       + kavram eşleşmesi bonusu; önce tüm kelimeleri karşılayanlar
  *
@@ -65,76 +65,28 @@ interface Concept {
   umbrella?: boolean;
 }
 const CONCEPTS: Concept[] = [
-  /* Tekstil */
-  { terms: ["kiyafet", "giyim", "giysi", "konfeksiyon", "tekstil", "hazir giyim", "moda"], sectors: ["Tekstil"] },
-  { terms: ["kadin", "bayan"], categories: ["kadin-elbise", "kadin-tisort", "kadin-pantolon", "tesettur"] },
-  { terms: ["erkek", "bay"], categories: ["erkek-tisort", "erkek-gomlek", "erkek-pantolon"] },
-  { terms: ["cocuk", "cocuklar"], categories: ["cocuk", "oyuncak"] },
-  { terms: ["bebek", "anne", "zibin", "biberon", "mama sandalyesi", "puset", "bebek arabasi"], categories: ["bebek", "cocuk"] },
-  { terms: ["ust giyim", "ust"], umbrella: true, categories: ["kadin-tisort", "erkek-tisort", "erkek-gomlek", "triko"] },
-  { terms: ["alt giyim", "alt"], umbrella: true, categories: ["kadin-pantolon", "erkek-pantolon", "esofman"] },
-  { terms: ["pantolon", "jean", "sort", "chino"], categories: ["kadin-pantolon", "erkek-pantolon"] },
-  { terms: ["tisort", "tshirt", "t-shirt", "tisor", "badi", "body"], expand: ["tisort", "polo", "bluz"] },
-  { terms: ["kot", "denim"], expand: ["jean", "denim"] },
-  { terms: ["kazak", "triko", "hirka"], categories: ["triko"], expand: ["kazak", "triko", "hirka"] },
-  { terms: ["sweat", "sweatshirt", "esofman", "spor giyim", "jogger"], categories: ["esofman"] },
-  { terms: ["tesettur", "tunik", "ferace", "basortu"], categories: ["tesettur"] },
-  { terms: ["mont", "kaban", "ceket", "yelek", "dis giyim", "yagmurluk", "parka", "trenckot"], categories: ["dis-giyim"] },
-  { terms: ["ic giyim", "corap", "pijama", "sutyen", "kulot", "boxer", "atlet", "gecelik", "termal"], categories: ["ic-giyim-corap"] },
-  { terms: ["ayakkabi", "terlik", "bot", "sneaker"], categories: ["ayakkabi-canta"] },
-  { terms: ["canta", "bavul", "valiz", "sirt cantasi", "okul cantasi", "laptop cantasi"], categories: ["canta-bavul", "ayakkabi-canta"] },
-  { terms: ["taki", "bijuteri", "kolye", "kupe", "bileklik", "yuzuk", "saat", "gozluk", "gunes gozlugu", "sapka", "bere", "kemer", "cuzdan", "toka"], categories: ["taki-aksesuar"] },
-  { terms: ["is kiyafeti", "is guvenligi", "isg", "tulum", "baret", "onluk", "forma", "reflektor", "is ayakkabisi", "is eldiveni"], categories: ["is-kiyafeti"] },
-  { terms: ["bez", "kumas", "tuhafiye", "iplik", "dugme", "fermuar", "dantel", "kurdele", "top kumas", "dikis"], categories: ["kumas-tuhafiye"] },
-  /* Gıda */
-  { terms: ["meyve", "meyva"], categories: ["meyve"] },
-  { terms: ["sebze", "zarzavat", "yesillik"], categories: ["sebze"] },
-  { terms: ["manav", "hal", "yas sebze"], sectors: ["Meyve & Sebze"] },
-  { terms: ["gida", "yiyecek", "yemek", "erzak", "market", "bakkal"], sectors: ["Gıda", "Meyve & Sebze"] },
-  { terms: ["bakliyat", "tahil", "mercimek", "nohut", "fasulye", "bulgur", "pirinc"], categories: ["bakliyat"] },
-  { terms: ["kuruyemis", "cerez", "lokum", "sekerleme", "tatli"], categories: ["kuruyemis"] },
-  { terms: ["zeytin", "zeytinyagi", "yag", "sivi yag"], categories: ["zeytin-yag"] },
-  { terms: ["cay", "kahve", "sicak icecek"], categories: ["cay-kahve"] },
-  { terms: ["icecek", "su", "damacana", "maden suyu", "soda", "meyve suyu", "gazoz", "mesrubat", "ayran", "salgam"], categories: ["icecek"] },
-  { terms: ["sut", "peynir", "kasar", "yogurt", "tereyagi", "lor", "sut urunleri", "sarkuteri"], categories: ["sut-peynir"] },
-  { terms: ["bal", "recel", "kahvalti", "kahvaltilik", "tahin", "pekmez", "helva"], categories: ["bal-kahvaltilik"] },
-  { terms: ["baharat", "salca", "tuz", "seker", "pul biber", "kimyon", "isot", "sumak", "kuru gida"], categories: ["baharat"] },
-  { terms: ["un", "makarna", "eriste", "yufka", "maya", "unlu mamul", "firin", "pastane", "ekmek"], categories: ["un-makarna"] },
-  { terms: ["et", "tavuk", "kiyma", "sucuk", "kasap", "donuk", "dondurulmus", "doner", "pilic"], categories: ["et-tavuk"] },
-  /* Ev & yaşam */
-  { terms: ["ev", "ev tekstili", "nevresim", "havlu", "carsaf", "otel", "bornoz"], categories: ["ev-tekstili", "yatak"] },
-  { terms: ["yatak", "yastik", "yorgan", "baza", "battaniye", "uyku", "visco", "yatak ortusu"], categories: ["yatak", "ev-tekstili"] },
-  { terms: ["mobilya", "sandalye", "masa", "koltuk", "kanepe", "dolap", "raf", "gardirop", "ranza", "sehpa"], categories: ["mobilya"] },
-  { terms: ["hali", "kilim", "paspas", "perde", "tul", "stor", "jaluzi", "yolluk"], categories: ["hali-perde"] },
-  { terms: ["dekorasyon", "dekor", "aydinlatma", "avize", "lamba", "abajur", "vazo", "ayna", "tablo", "cerceve", "mum", "duvar saati", "yapay cicek"], categories: ["dekorasyon", "elektrik-aydinlatma"] },
-  { terms: ["mutfak", "zuccaciye", "tabak", "bardak", "kase", "tencere", "tava", "catal", "kasik", "saklama kabi"], categories: ["zuccaciye"] },
-  { terms: ["ev aletleri", "beyaz esya", "kucuk ev aletleri", "kettle", "su isitici", "tost makinesi", "blender", "mikser", "supurge", "utu", "fon makinesi", "vantilator", "isitici", "buzdolabi", "camasir makinesi"], categories: ["kucuk-ev-aletleri"] },
-  /* Kozmetik, temizlik, sağlık */
-  { terms: ["kozmetik", "bakim", "sampuan", "krem", "sabun", "kolonya"], categories: ["kozmetik", "parfum-makyaj"] },
-  { terms: ["makyaj", "ruj", "oje", "parfum", "sac boyasi", "sac bakim", "maskara", "tarak"], categories: ["parfum-makyaj"] },
-  { terms: ["temizlik", "deterjan", "hijyen", "camasir", "camasir suyu", "bulasik", "dezenfektan", "yuzey temizleyici"], categories: ["temizlik", "temizlik-ekipman", "kagit-hijyen"] },
-  { terms: ["mikrofiber", "toz bezi", "yer bezi", "sunger", "mop", "kova", "cop torbasi", "cop poseti", "eldiven"], categories: ["temizlik-ekipman"] },
-  { terms: ["pecete", "tuvalet kagidi", "kagit havlu", "mendil", "islak mendil", "ped", "bebek bezi", "hasta bezi", "yetiskin bezi"], categories: ["kagit-hijyen", "bebek"] },
-  { terms: ["saglik", "medikal", "maske", "ilk yardim", "tansiyon", "ates olcer", "eczane", "sargi", "bandaj", "tekerlekli sandalye", "nitril"], categories: ["saglik-medikal"] },
-  /* Diğer */
-  { terms: ["kirtasiye", "okul", "yazi"], sectors: ["Kırtasiye"] },
-  { terms: ["ofis", "buro", "a4", "klasor", "toner", "zimba", "dosya", "beyaz tahta"], categories: ["ofis", "kagit-defter"] },
-  { terms: ["kagit", "defter", "fotokopi", "ajanda"], categories: ["kagit-defter", "ofis"] },
-  { terms: ["elektronik", "telefon", "sarj", "kulaklik", "powerbank"], sectors: ["Elektronik"] },
-  { terms: ["elektrik", "led", "ampul", "priz", "kablo", "uzatma", "sigorta", "serit led"], categories: ["elektrik-aydinlatma", "elektronik-aksesuar"] },
-  { terms: ["ambalaj", "koli", "kutu", "poset", "paketleme", "kargo", "streç"], sectors: ["Ambalaj"] },
-  { terms: ["hirdavat", "nalbur", "alet", "vida", "matkap", "insaat", "yapi"], sectors: ["Yapı & Hırdavat"] },
-  { terms: ["boya", "yapi malzemesi", "seramik", "fayans", "silikon", "alci", "musluk", "batarya", "tesisat", "boru", "yalitim"], categories: ["yapi-boya"] },
-  { terms: ["oyuncak", "oyun", "puzzle", "pelus", "bebek oyuncak", "lego", "kutu oyunu"], categories: ["oyuncak"] },
-  { terms: ["hediye", "hediyelik", "hediyelik esya", "hediye kutusu", "nazar", "suvenir"], categories: ["parti-hediyelik", "oyuncak"] },
-  { terms: ["parti", "balon", "dogum gunu", "parti malzemesi", "susleme", "hobi"], categories: ["parti-hediyelik"] },
-  { terms: ["pet", "pet shop", "kedi", "kopek", "mama", "kum", "akvaryum", "kus", "tasma"], categories: ["pet"] },
-  { terms: ["oto", "araba", "arac", "otomotiv", "motor yagi", "silecek", "lastik", "paspas oto", "oto aksesuar", "yedek parca"], categories: ["otomotiv"] },
-  { terms: ["bahce", "tarim", "tohum", "gubre", "fide", "fidan", "saksi", "hortum", "sera", "damla sulama", "ciftci"], categories: ["bahce-tarim"] },
-  { terms: ["spor", "kamp", "cadir", "fitness", "dambil", "pilates", "yoga", "bisiklet", "futbol topu", "uyku tulumu", "termos", "olta", "outdoor"], categories: ["spor-outdoor"] },
-  { terms: ["kafe", "kafeterya", "restoran", "lokanta", "horeca", "endustriyel mutfak", "semaver", "cay ocagi", "espresso"], categories: ["horeca"], expand: ["bardak", "cay", "kahve", "tabak", "pecete"] },
-  { terms: ["yazlik", "yaz"], expand: ["yaz", "keten", "viskon"] },
-  { terms: ["kislik", "kis"], expand: ["kis", "sardonlu", "triko", "yun", "mont"] },
+  /* Mobilya */
+  { terms: ["mobilya", "mobilyaci", "dosemeli", "ev mobilyasi"], sectors: ["Mobilya"] },
+  { terms: ["koltuk", "kanepe", "berjer", "cekyat", "kose koltuk", "oturma grubu", "chester", "sofa"], categories: ["oturma-grubu"] },
+  { terms: ["sandalye", "tabure", "bar taburesi", "masa", "yemek masasi", "mutfak masasi"], categories: ["masa-sandalye", "bahce-kafe"] },
+  { terms: ["gardirop", "dolap", "komodin", "sifonyer", "karyola", "ranza", "yatak odasi"], categories: ["yatak-odasi", "mutfak-banyo"] },
+  { terms: ["yatak", "baza", "somya", "yastik", "visco", "ortopedik", "yayli"], categories: ["yatak"] },
+  { terms: ["sehpa", "tv unitesi", "kitaplik", "vestiyer", "konsol", "raf", "salon"], categories: ["salon-depolama"] },
+  { terms: ["ofis", "buro", "calisma masasi", "toplanti", "dosya dolabi", "ofis koltugu", "yonetici"], categories: ["ofis-mobilyasi"] },
+  { terms: ["mutfak", "mutfak dolabi", "banyo", "banyo dolabi", "modul", "tezgah"], categories: ["mutfak-banyo"] },
+  { terms: ["kafe", "restoran", "otel", "horeca", "bahce", "teras", "bistro", "istiflenebilir"], categories: ["bahce-kafe", "masa-sandalye"] },
+  { terms: ["mdf", "osb", "sunta", "levha", "panel", "kenar bandi"], categories: ["levha-panel"] },
+  { terms: ["masif", "ahsap", "ceviz", "mese", "gurgen", "kayin"], expand: ["masif", "ahsap", "ceviz", "mese", "gurgen", "kayin"] },
+  /* Hırdavat */
+  { terms: ["hirdavat", "nalbur", "yapi", "insaat", "usta"], sectors: ["Hırdavat"] },
+  { terms: ["vida", "civata", "somun", "civi", "dubel", "rondela", "baglanti", "bijon"], categories: ["baglanti"] },
+  { terms: ["mentese", "ray", "cekmece rayi", "kulp", "mobilya ayagi", "tekerlek", "aksesuar", "mobilya aksesuari"], categories: ["mobilya-aksesuar"] },
+  { terms: ["kilit", "barel", "kapi kolu", "kapi yayi", "asma kilit", "kapi"], categories: ["kilit-kapi"] },
+  { terms: ["alet", "el aleti", "tornavida", "pense", "cekic", "anahtar takimi", "kurbagacik", "testere"], categories: ["hirdavat", "elektrikli-aletler"] },
+  { terms: ["matkap", "sarjli", "akulu", "taslama", "dekupaj", "elektrikli alet", "spiral"], categories: ["elektrikli-aletler"] },
+  { terms: ["boya", "vernik", "silikon", "tutkal", "yapistirici", "alci", "seramik", "fayans", "yalitim", "rulo", "firca"], categories: ["yapi-boya"] },
+  { terms: ["elektrik", "led", "ampul", "priz", "kablo", "uzatma", "sigorta", "serit led", "armatur", "aydinlatma"], categories: ["elektrik-aydinlatma"] },
+  { terms: ["tesisat", "musluk", "batarya", "boru", "pvc", "evye", "lavabo", "vana"], categories: ["tesisat"] },
 ];
 const CONCEPT_INDEX = (() => {
   const m = new Map<string, Concept[]>();
@@ -262,7 +214,7 @@ export function search(docs: SearchDoc[], query: string): SearchResult {
   for (let i = 0; i < raw.length; i++) {
     if (used.has(i)) continue;
     const g: Group = { terms: new Map(), sectors: new Set(), categories: new Set(), direct: false };
-    // İki kelimelik kavram ("ev tekstili", "ust giyim") önce
+    // İki kelimelik kavram ("ofis koltugu", "kapi kolu") önce
     const pair = i + 1 < raw.length ? `${raw[i]} ${raw[i + 1]}` : null;
     let concepts = pair ? CONCEPT_INDEX.get(pair) : undefined;
     let tok = raw[i]!;
@@ -290,7 +242,7 @@ export function search(docs: SearchDoc[], query: string): SearchResult {
     }
     g.terms.set(tok, 1);
     for (const w of g.phrase ?? []) g.terms.set(w, 1);
-    // Sektör kavramları ("giyim", "elektronik") şemsiye terimdir: tüm sektörü kapsar
+    // Sektör kavramları ("mobilya", "hirdavat") şemsiye terimdir: tüm sektörü kapsar
     g.direct = (g.phrase ? g.phrase.every((w) => headTerms.has(w)) : headTerms.has(tok)) && !(concepts ?? []).some((c) => c.sectors || c.umbrella);
     for (const c of concepts ?? []) {
       c.sectors?.forEach((s) => (g.sectors.add(s), conceptNames.add(s)));
@@ -299,7 +251,7 @@ export function search(docs: SearchDoc[], query: string): SearchResult {
       // Kardeş terimler yalnızca saf eş anlamlı gruplarda (kategori kavramlarında "çorap" ≠ "pijama")
       if (!c.categories && !c.sectors) for (const t of c.terms) for (const a of analyze(t)) if (!g.terms.has(a)) g.terms.set(a, 0.8);
     }
-    // Önek eşleşmesi (yazarken): "doma" → domates
+    // Önek eşleşmesi (yazarken): "sanda" → sandalye
     if (tok.length >= 3) for (const w of vocab) if (w !== tok && w.startsWith(tok) && !g.terms.has(w)) g.terms.set(w, 0.6);
     groups.push(g);
   }

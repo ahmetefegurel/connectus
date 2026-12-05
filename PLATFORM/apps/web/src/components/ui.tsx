@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { useAuth, useCart, type Me } from "@/lib/store";
+import { AiPanel } from "./ai-panel";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
 import { TierBadge } from "./membership";
@@ -58,6 +59,7 @@ export function Header() {
           <Logo />
         </Link>
         <AiModeBadge />
+        {mounted && <AiPanel />}
         {showSearch ? (
           <form
             className="search"
@@ -71,7 +73,7 @@ export function Header() {
           >
             <Icon name="search" size={17} style={{ color: "var(--ink-3)", flexShrink: 0, marginRight: 8 }} />
             <input
-              placeholder={sellerSearch ? "Alıcı taleplerinde ara: domates, koli, İzmir…" : "Ürün, kategori, şehir veya satıcı ara"}
+              placeholder={sellerSearch ? "Alıcı taleplerinde ara: sandalye, menteşe, Ankara…" : "Ürün, kategori, şehir veya satıcı ara"}
               aria-label={sellerSearch ? "Alıcı taleplerinde ara" : "Ürün ara"}
               value={q}
               onChange={(e) => setQ(e.target.value)}

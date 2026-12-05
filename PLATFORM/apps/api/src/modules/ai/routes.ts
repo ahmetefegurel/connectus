@@ -1,11 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, type SQL } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireOrgType } from "../../app";
-import { conversations } from "../../db/schema";
+import { aiRuns, conversations } from "../../db/schema";
 import { AppError, forbidden, notFound } from "../../lib/core";
 import { draftListingFromImage, runSourcingAgent, suggestReply } from "./features";
 import { AiError } from "./llm";
+import { FallbackLlm } from "./router";
 
 const IMAGE_LIMIT = 8 * 1024 * 1024;
 const dataUrl = z
@@ -30,9 +31,44 @@ export async function aiRoutes(app: FastifyInstance) {
 
   app.get("/ai/status", async () => {
     const llm = app.ctx.llm;
-    return llm
-      ? { enabled: true, mock: "isMock" in llm, provider: llm.providerName, model: llm.model, visionModel: llm.visionModel, embeddingModel: llm.embeddingModel }
-      : { enabled: false };
+    if (!llm) return { enabled: false };
+    const chain = llm instanceof FallbackLlm ? llm : null;
+    return {
+      enabled: true,
+      mock: "isMock" in llm,
+      provider: llm.providerName,
+      model: llm.model,
+      visionModel: llm.visionModel,
+      embeddingModel: llm.embeddingModel,
+      fallback: chain ? { provider: chain.fallback.providerName, model: chain.fallback.model } : null,
+      primaryBlocked: chain?.primaryBlocked() ?? null,
+    };
+  });
+
+  // ── Şeffaflık paneli: son AI çağrıları (amaç, model, süre, token, maliyet, kaynak) ──
+  app.get("/ai/runs", { preHandler: requireAuth }, async (req) => {
+    const own: SQL | undefined = req.user.orgType === "PLATFORM" ? undefined : eq(aiRuns.orgId, req.user.orgId);
+    const since = new Date(Date.now() - 6 * 3600_000);
+    const rows = await db
+      .select()
+      .from(aiRuns)
+      .where(and(own, gte(aiRuns.createdAt, since)))
+      .orderBy(desc(aiRuns.createdAt))
+      .limit(200);
+    const runs = rows.slice(0, 60);
+    const done = rows.filter((r) => r.ok);
+    return {
+      runs,
+      totals: {
+        count: rows.length,
+        ok: done.length,
+        costUsd: rows.reduce((s, r) => s + (r.costUsd ?? 0), 0),
+        avgMs: done.length ? Math.round(done.reduce((s, r) => s + r.durationMs, 0) / done.length) : null,
+        museCalls: done.filter((r) => r.source === "model" && !r.fallback && /muse/i.test(`${r.provider} ${r.model}`)).length,
+        fallbackCalls: rows.filter((r) => r.fallback).length,
+        ruleCalls: rows.filter((r) => r.source === "kural").length,
+      },
+    };
   });
 
   app.post(

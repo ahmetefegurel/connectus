@@ -156,7 +156,7 @@ function Studio() {
   };
 
   const sector = cats.find((c) => c.id === categoryId)?.sector;
-  const optWord = sector === "Tekstil" ? "Renkler" : "Seçenekler (renk, çeşit, boy)";
+  const optWord = sector === "Mobilya" ? "Renk / ahşap tonu" : "Seçenekler (renk, ölçü, kaplama)";
   const u = packType === "SERI" ? "adet" : unit;
   const pn = packType === "SERI" ? "seri" : packName;
   const aiTag = aiFilled ? <span className="ai-tag">AI</span> : null;
@@ -183,12 +183,12 @@ function Studio() {
               <div className="stack" style={{ maxWidth: 300 }}>
                 <div className="eyebrow">Adım 1</div>
                 <h3 style={{ margin: 0 }}>Ürünün fotoğrafını bırak</h3>
-                <span className="subtle">Giyim, gıda, kırtasiye, ev ürünü… Telefon fotoğrafı yeter; tarayıcıda küçültülür.</span>
+                <span className="subtle">Sandalye, koltuk, dolap, menteşe, el aleti… Telefon fotoğrafı yeter; tarayıcıda küçültülür.</span>
               </div>
             )}
           </label>
           <div className="row">
-            <input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Not (isteğe bağlı): ör. %100 viskon 6’lı seri · Antalya domates kasa 10 kg" />
+            <input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Not (isteğe bağlı): ör. masif gürgen, koli 2 · frenli menteşe kutu 100" />
             <button className="btn btn-primary" disabled={!photo || aiBusy} onClick={runAi} style={{ whiteSpace: "nowrap" }}>
               {aiBusy ? "Okunuyor…" : "AI ile ilanı doldur"}
             </button>
@@ -257,7 +257,7 @@ function Studio() {
             </div>
             <div className="field ai-field">
               <label>{optWord} · virgülle</label>
-              <input value={colors} onChange={(e) => setColors(e.target.value)} placeholder={sector === "Tekstil" ? "Siyah, Bej" : "Standart"} />
+              <input value={colors} onChange={(e) => setColors(e.target.value)} placeholder={sector === "Mobilya" ? "Ceviz, Beyaz" : "Standart"} />
               {aiTag}
             </div>
           </div>

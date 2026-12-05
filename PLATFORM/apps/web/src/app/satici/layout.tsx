@@ -25,6 +25,13 @@ function SellerShell({ children }: { children: ReactNode }) {
       ],
     },
     {
+      label: "AI",
+      items: [
+        { href: "/satici/ai", label: "AI Asistan" },
+        { href: "/satici/profil-ai", label: "Profil ve Belgeler" },
+      ],
+    },
+    {
       label: "Katalog",
       items: [
         { href: "/satici/urunler", label: "Ürünlerim", count: data?.lowStock.length },

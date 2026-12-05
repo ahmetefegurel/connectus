@@ -58,8 +58,9 @@ export default function LoginPage() {
           </p>
           <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
             {[
-              ["Alıcı · Butik", "butik@tedarikhub.test"],
-              ["Satıcı · Demir Tekstil", "merter-uretim@tedarikhub.test"],
+              ["Alıcı · Kerem (proje firması)", "proje@tedarikhub.test"],
+              ["Satıcı · Demir Ahşap Mobilya", "demir-ahsap@tedarikhub.test"],
+              ["Atölye · Ayşe (onay bekliyor)", "ozturk-atolye@tedarikhub.test"],
             ].map(([label, mail]) => (
               <button
                 key={mail}

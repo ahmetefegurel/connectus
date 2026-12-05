@@ -27,11 +27,13 @@ const loginSchema = z.object({ email: z.string().min(1), password: z.string() })
 
 /**
  * YALNIZCA GELİŞTİRME (enableDevRoutes): hızlı test girişleri. Prod'da kapalı.
- * admin/admin → demo alıcı (butik), satici/satici → demo satıcı (Demir Tekstil)
+ * admin/admin → demo alıcı (Kerem, proje firması), satici/satici → demo satıcı (Demir Ahşap Mobilya),
+ * uretici/uretici → doğrulama bekleyen atölye (Ayşe; profil asistanı ve belge kontrolü demosu)
  */
 const DEV_LOGINS: Record<string, { password: string; email: string }> = {
-  admin: { password: "admin", email: "butik@tedarikhub.test" },
-  satici: { password: "satici", email: "merter-uretim@tedarikhub.test" },
+  admin: { password: "admin", email: "proje@tedarikhub.test" },
+  satici: { password: "satici", email: "demir-ahsap@tedarikhub.test" },
+  uretici: { password: "uretici", email: "ozturk-atolye@tedarikhub.test" },
 };
 
 const updateOrgSchema = z.object({

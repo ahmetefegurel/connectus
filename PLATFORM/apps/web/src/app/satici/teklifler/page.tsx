@@ -4,7 +4,8 @@ import { formatTL, tlToKurus } from "@tedarikhub/shared";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { fmtDate, PageHead, useLoad } from "@/components/dashboard";
-import { ErrorBox, RequireRole } from "@/components/ui";
+import { SourceTag } from "@/components/connectus";
+import { aiErrorText, ErrorBox, RequireRole } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { QUOTE_STATUS, type QuoteStatus, type RfqBase } from "../../hesabim/teklifler/shared";
 
@@ -23,6 +24,19 @@ interface SellerRfq extends RfqBase {
   quoteCount: number;
   myQuote: MyQuote | null;
   sectorMatch: boolean;
+  /** ConnectUs: bu talebe uygunluğum (S skoru) ya da elenme nedenim */
+  fit: { pass: boolean; score: number | null; reasons: string[]; facts: string[] } | null;
+}
+
+interface OfferSuggestion {
+  suggested: { low: number; high: number } | null;
+  band: { min: number; median: number; max: number; n: number } | null;
+  catalog: { productId: string; title: string; unitPrice: number; packs: number } | null;
+  leadTimeDays: number | null;
+  leadNote: string;
+  capacityNote: string;
+  note: string;
+  source: string;
 }
 
 interface MyProduct {
@@ -38,6 +52,25 @@ function QuoteForm({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProd
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sug, setSug] = useState<OfferSuggestion | null>(null);
+  const [sugBusy, setSugBusy] = useState(false);
+
+  const suggest = async () => {
+    setSugBusy(true);
+    setError(null);
+    try {
+      const r = await api<OfferSuggestion>("/seller/ai/offer-suggest", { body: { rfqId: rfq.id } });
+      setSug(r);
+      if (r.suggested && !price) setPrice(String(r.suggested.high / 100).replace(".", ","));
+      if (r.leadTimeDays != null && !lead) setLead(String(Math.min(90, r.leadTimeDays)));
+      if (r.catalog && !productId) setProductId(r.catalog.productId);
+      if (!note) setNote(r.note);
+    } catch (e) {
+      setError(aiErrorText(e));
+    } finally {
+      setSugBusy(false);
+    }
+  };
 
   const priceNum = Number(price.replace(",", "."));
   const total = price && Number.isFinite(priceNum) && priceNum > 0 ? tlToKurus(priceNum) * rfq.quantity : null;
@@ -67,6 +100,23 @@ function QuoteForm({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProd
 
   return (
     <form className="stack" onSubmit={submit} style={{ gap: 0, borderTop: "1px solid var(--line)", paddingTop: 14 }}>
+      <div className="ai-box stack" style={{ marginBottom: 14 }}>
+        <div className="row-between" style={{ flexWrap: "wrap" }}>
+          <span><strong>Teklif asistanı</strong> <span className="subtle">— fiyat aralığı, termin ve not önerir</span></span>
+          <button type="button" className="btn btn-sm" onClick={suggest} disabled={sugBusy}>{sugBusy ? "Hesaplanıyor…" : sug ? "Yeniden öner" : "AI ile öner"}</button>
+        </div>
+        {sug && (
+          <div className="stack" style={{ gap: 6 }}>
+            <div>
+              {sug.suggested ? <>Önerilen birim fiyat: <strong className="num">{formatTL(sug.suggested.low)} – {formatTL(sug.suggested.high)}</strong></> : "Fiyat aralığı için yeterli veri yok."}
+              {sug.catalog && <span className="subtle"> · kataloğunuzda {sug.catalog.title}: {formatTL(sug.catalog.unitPrice)}</span>}
+              {sug.band && <span className="subtle"> · benzer taleplere verilen {sug.band.n} teklif: {formatTL(sug.band.min)}–{formatTL(sug.band.max)}</span>}
+            </div>
+            <div className="subtle">{sug.leadNote} {sug.capacityNote}</div>
+            <SourceTag source={sug.source} what="Not" />
+          </div>
+        )}
+      </div>
       <div className="grid-2">
         <div className="field">
           <label htmlFor={`p-${rfq.id}`}>Birim fiyat (TL, KDV hariç)</label>
@@ -110,6 +160,7 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
           <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 4 }}>
             {rfq.category && <span className="eyebrow">{rfq.category.sector} · {rfq.category.name}</span>}
             {rfq.sectorMatch && <span className="badge badge-brand">Sektörünüze uygun</span>}
+            {rfq.fit?.pass && rfq.fit.score != null && <span className="badge badge-ok" title={rfq.fit.facts.join(" · ")}>AI uyum {rfq.fit.score}</span>}
           </div>
           <h3 style={{ margin: 0 }}>{rfq.title}</h3>
           <div className="subtle" style={{ marginTop: 4 }}>Alıcı: {rfq.buyer.masked} · {rfq.buyer.city} · {fmtDate(rfq.createdAt)}</div>
@@ -123,6 +174,11 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
         <div><div className="muted">Termin</div><strong>{fmtDate(rfq.neededBy)}</strong></div>
       </div>
       {rfq.description && <p className="subtle" style={{ margin: 0, whiteSpace: "pre-wrap" }}>{rfq.description}</p>}
+      {rfq.fit && (rfq.fit.pass ? (
+        rfq.fit.facts.length > 0 && <div className="subtle">Neden uygunsunuz: {rfq.fit.facts.join(" · ")}</div>
+      ) : (
+        <div className="subtle warn">Alıcının şartlarına uymuyorsunuz: {rfq.fit.reasons.join("; ")}</div>
+      ))}
       {q ? (
         <div className="alert alert-ok">
           <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
@@ -149,14 +205,14 @@ function RfqCard({ rfq, products, onSent }: { rfq: SellerRfq; products: MyProduc
 function SellerRfqs() {
   const { data, error, reload } = useLoad<SellerRfq[]>("/seller/rfqs");
   const { data: products } = useLoad<MyProduct[]>("/seller/products");
-  const [filter, setFilter] = useState<"all" | "match" | "pending">("all");
+  const [filter, setFilter] = useState<"all" | "match" | "ai" | "pending">("all");
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   useEffect(() => setQ(params.get("q") ?? ""), [params]);
   const fold = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
   const words = fold(q).split(/\s+/).filter(Boolean);
   const list = (data ?? [])
-    .filter((r) => (filter === "match" ? r.sectorMatch : filter === "pending" ? !r.myQuote : true))
+    .filter((r) => (filter === "match" ? r.sectorMatch : filter === "ai" ? r.fit?.pass : filter === "pending" ? !r.myQuote : true))
     .filter((r) => {
       if (!words.length) return true;
       const hay = fold([r.title, r.description, r.category?.name, r.category?.sector, r.deliveryCity, r.unit].filter(Boolean).join(" "));
@@ -166,13 +222,14 @@ function SellerRfqs() {
   return (
     <div className="stack">
       <PageHead eyebrow="Satıcı paneli · Satış" title="Teklif" accent="talepleri" />
-      <p className="subtle">Alıcıların açık talepleri. Sektörünüze uygun olanlar önce listelenir; her talebe bir teklif verebilirsiniz.</p>
+      <p className="subtle">Alıcıların açık talepleri. Sektörünüze uygun olanlar önce listelenir; AI her talebin şartlarını (ürün grubu, kapasite, minimum sipariş, belge, termin) profilinizle karşılaştırıp uyum skorunu ya da elenme nedenini gösterir.</p>
       <div className="search" style={{ maxWidth: 520 }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Taleplerde ara: domates, koli, İzmir…" aria-label="Alıcı taleplerinde ara" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Taleplerde ara: sandalye, menteşe, Ankara…" aria-label="Alıcı taleplerinde ara" />
       </div>
       <div className="chips">
         <button className={`chip${filter === "all" ? " active" : ""}`} onClick={() => setFilter("all")}>Tümü</button>
         <button className={`chip${filter === "match" ? " active" : ""}`} onClick={() => setFilter("match")}>Sektörüme uygun</button>
+        <button className={`chip${filter === "ai" ? " active" : ""}`} onClick={() => setFilter("ai")}>Şartlarına uyduklarım (AI)</button>
         <button className={`chip${filter === "pending" ? " active" : ""}`} onClick={() => setFilter("pending")}>Teklif vermediklerim</button>
       </div>
       <ErrorBox error={error} />

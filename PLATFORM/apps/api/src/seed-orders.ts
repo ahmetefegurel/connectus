@@ -23,21 +23,21 @@ interface Plan {
 const S1 = DEMO_ACCOUNTS.seller1;
 const S2 = DEMO_ACCOUNTS.seller2;
 const PLANS: Plan[] = [
-  { seller: S1, q: "Midi", packs: 12, daysAgo: 29, to: "COMPLETED", method: "CARD_INSTALLMENT", review: [5, 5, 4, "Seri dağılımı eksiksiz, kumaş kalitesi beklediğimiz gibi.", "Teşekkürler Ayşe Hanım, yeni renkler önümüzdeki hafta stokta."] },
-  { seller: S2, q: "", packs: 8, daysAgo: 26, to: "COMPLETED", method: "BANK_TRANSFER", review: [4, 5, 5, "Hızlı kargo, paketleme düzgün."] },
-  { seller: S1, q: "Tişört", packs: 20, daysAgo: 23, to: "COMPLETED", method: "CARD" , review: [5, 4, 5, "Penye kalitesi çok iyi, müşterilerimiz memnun."] },
-  { seller: S1, q: "", packs: 10, daysAgo: 19, to: "COMPLETED", method: "CARD_INSTALLMENT" },
-  { seller: "perpa-elektronik@tedarikhub.test", q: "", packs: 4, daysAgo: 16, to: "COMPLETED", method: "CARD" },
-  { seller: S1, q: "Midi", packs: 15, daysAgo: 13, to: "COMPLETED", method: "BANK_TRANSFER" },
-  { seller: "gebze-ambalaj@tedarikhub.test", q: "Kargo", packs: 10, daysAgo: 11, to: "COMPLETED", method: "CARD" },
-  { seller: S1, q: "Tişört", packs: 14, daysAgo: 8, to: "COMPLETED", method: "CARD_INSTALLMENT" },
-  { seller: S2, q: "", packs: 6, daysAgo: 6, to: "DISPUTED", method: "CARD" },
-  { seller: S1, q: "", packs: 12, daysAgo: 1.6, to: "DELIVERED", method: "CARD_INSTALLMENT" },
-  { seller: S1, q: "Midi", packs: 10, daysAgo: 1, to: "SHIPPED", method: "CARD" },
-  { seller: S1, q: "Tişört", packs: 16, daysAgo: 0.3, to: "PAID", method: "BANK_TRANSFER" },
+  { seller: S1, q: "Gürgen Sandalye", packs: 30, daysAgo: 29, to: "COMPLETED", method: "CARD_INSTALLMENT", review: [5, 5, 4, "Döşeme ve vernik kalitesi numuneyle aynı, otel restoranına kuruldu.", "Teşekkürler Kerem Bey, yeni kumaş kartelamız önümüzdeki hafta hazır."] },
+  { seller: S2, q: "Menteşe", packs: 8, daysAgo: 26, to: "COMPLETED", method: "BANK_TRANSFER", review: [4, 5, 5, "Hızlı kargo, kutular düzgün."] },
+  { seller: S1, q: "Yemek Masası", packs: 6, daysAgo: 23, to: "COMPLETED", method: "CARD", review: [5, 4, 5, "Masif meşe tabla çok kaliteli, müşterilerimiz memnun."] },
+  { seller: S1, q: "Komodin", packs: 10, daysAgo: 19, to: "COMPLETED", method: "CARD_INSTALLMENT" },
+  { seller: "istanbul-kilit@tedarikhub.test", q: "", packs: 4, daysAgo: 16, to: "COMPLETED", method: "CARD" },
+  { seller: S1, q: "Gürgen Sandalye", packs: 25, daysAgo: 13, to: "COMPLETED", method: "BANK_TRANSFER" },
+  { seller: "konya-baglanti@tedarikhub.test", q: "Sunta", packs: 20, daysAgo: 11, to: "COMPLETED", method: "CARD" },
+  { seller: S1, q: "Kafe Sandalyesi", packs: 20, daysAgo: 8, to: "COMPLETED", method: "CARD_INSTALLMENT" },
+  { seller: S2, q: "Ray", packs: 6, daysAgo: 6, to: "DISPUTED", method: "CARD" },
+  { seller: S1, q: "Gardırop", packs: 4, daysAgo: 1.6, to: "DELIVERED", method: "CARD_INSTALLMENT" },
+  { seller: S1, q: "Gürgen Sandalye", packs: 15, daysAgo: 1, to: "SHIPPED", method: "CARD" },
+  { seller: S1, q: "Kafe Sandalyesi", packs: 16, daysAgo: 0.3, to: "PAID", method: "BANK_TRANSFER" },
 ];
 
-const address = { fullName: "Ayşe Yılmaz", phone: "05321234567", city: "İzmir", district: "Konak", line: "Kemeraltı Çarşısı No:12" };
+const address = { fullName: "Kerem Yıldırım", phone: "05321234567", city: "Ankara", district: "Çankaya", line: "Kızılay Atatürk Bulvarı No:112" };
 const HOUR = 3_600_000;
 
 export async function seedDemoOrders(db: Db) {

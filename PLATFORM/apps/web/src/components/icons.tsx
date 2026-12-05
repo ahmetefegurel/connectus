@@ -51,23 +51,6 @@ export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: numb
 }
 
 export const SECTOR_ICON: Record<string, IconName> = {
-  Tekstil: "shirt",
-  Gıda: "food",
-  "Meyve & Sebze": "apple",
-  Kırtasiye: "pen",
-  "Ev & Yaşam": "sofa",
-  "Kozmetik & Temizlik": "drop",
-  Elektronik: "plug",
-  Ambalaj: "package",
-  "Yapı & Hırdavat": "tool",
-  Oyuncak: "toy",
   Mobilya: "sofa",
-  Bebek: "heart",
-  Pet: "heart",
-  Otomotiv: "truck",
-  "Bahçe & Tarım": "apple",
-  "Spor & Outdoor": "bolt",
-  Aksesuar: "spark",
-  HoReCa: "food",
-  Sağlık: "shield",
+  Hırdavat: "tool",
 };

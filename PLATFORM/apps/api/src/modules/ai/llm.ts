@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { noteCall } from "./context";
 import { MockLlm } from "./mock-llm";
+import { FallbackLlm } from "./router";
 
 /**
  * Sağlayıcıdan bağımsız model katmanı.
@@ -41,6 +43,9 @@ export interface ChatRequest {
 export interface ChatResponse {
   content: string | null;
   toolCalls: ToolCall[];
+  /** Cevabı üreten model ve token kullanımı (şeffaflık paneli için) */
+  model?: string;
+  usage?: { input: number; output: number };
 }
 
 export interface Llm {
@@ -53,7 +58,15 @@ export interface Llm {
   embed(texts: string[]): Promise<number[][] | null>;
 }
 
-export class AiError extends Error {}
+export class AiError extends Error {
+  constructor(
+    message: string,
+    /** Sağlayıcının HTTP durum kodu (varsa); erişim kesici 401/402/403'te modeli bir süre atlar */
+    public status?: number,
+  ) {
+    super(message);
+  }
+}
 
 export interface LlmConfig {
   providerName: string;
@@ -88,7 +101,7 @@ export class OpenAiCompatibleLlm implements Llm {
       signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 60_000),
     });
     const text = await res.text();
-    if (!res.ok) throw new AiError(`Model sağlayıcısı hata döndü (${res.status}): ${text.slice(0, 300)}`);
+    if (!res.ok) throw new AiError(`Model sağlayıcısı hata döndü (${res.status}): ${text.slice(0, 300)}`, res.status);
     return JSON.parse(text);
   }
 
@@ -120,7 +133,12 @@ export class OpenAiCompatibleLlm implements Llm {
     }
     const msg = data.choices?.[0]?.message;
     if (!msg) throw new AiError("Model boş yanıt döndü");
-    return { content: msg.content ?? null, toolCalls: msg.tool_calls ?? [] };
+    const model = String(data.model ?? body.model);
+    const usage = data.usage
+      ? { input: Number(data.usage.prompt_tokens ?? 0), output: Number(data.usage.completion_tokens ?? 0) }
+      : undefined;
+    noteCall(this.providerName, model, usage);
+    return { content: msg.content ?? null, toolCalls: msg.tool_calls ?? [], model, usage };
   }
 
   async embed(texts: string[]): Promise<number[][] | null> {
@@ -198,6 +216,24 @@ export function safeJson(text: string): unknown {
 export function llmFromEnv(env: NodeJS.ProcessEnv = process.env): Llm | null {
   // Test modu: gerçek model olmadan AI ekranlarını denemek için (bkz. mock-llm.ts)
   if (env.AI_PROVIDER === "mock") return new MockLlm();
+  const primary = primaryFromEnv(env);
+  // Yedek model (ör. Claude): Muse erişilemezse ya da hata verirse aynı istek buna gider.
+  const fallback =
+    env.AI_FALLBACK_API_KEY && env.AI_FALLBACK_BASE_URL && env.AI_FALLBACK_MODEL
+      ? new OpenAiCompatibleLlm({
+          providerName: env.AI_FALLBACK_PROVIDER_NAME || "Claude",
+          baseUrl: env.AI_FALLBACK_BASE_URL,
+          apiKey: env.AI_FALLBACK_API_KEY,
+          model: env.AI_FALLBACK_MODEL,
+          visionModel: env.AI_FALLBACK_VISION_MODEL,
+          timeoutMs: env.AI_TIMEOUT_MS ? Number(env.AI_TIMEOUT_MS) : undefined,
+        })
+      : null;
+  if (primary && fallback) return new FallbackLlm(primary, fallback);
+  return primary ?? fallback;
+}
+
+function primaryFromEnv(env: NodeJS.ProcessEnv): Llm | null {
   if (!env.AI_API_KEY || !env.AI_BASE_URL || !env.AI_MODEL) return null;
   return new OpenAiCompatibleLlm({
     providerName: env.AI_PROVIDER_NAME || "Muse Glimmer",
