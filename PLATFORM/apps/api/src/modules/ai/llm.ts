@@ -76,6 +76,8 @@ export interface LlmConfig {
   visionModel?: string;
   embeddingModel?: string;
   timeoutMs?: number;
+  /** Düşünen modellerde (Muse Glimmer) düşünme bütçesi: low | medium | high. Boşsa gönderilmez. OpenRouter "reasoning.effort" biçimi. */
+  reasoningEffort?: string;
 }
 
 export class OpenAiCompatibleLlm implements Llm {
@@ -112,6 +114,7 @@ export class OpenAiCompatibleLlm implements Llm {
       temperature: req.temperature ?? 0.2,
       max_tokens: req.maxTokens ?? 1500,
     };
+    if (this.cfg.reasoningEffort) body.reasoning = { effort: this.cfg.reasoningEffort };
     if (req.tools?.length) {
       body.tools = req.tools;
       body.tool_choice = "auto";
@@ -243,5 +246,6 @@ function primaryFromEnv(env: NodeJS.ProcessEnv): Llm | null {
     visionModel: env.AI_VISION_MODEL,
     embeddingModel: env.AI_EMBED_MODEL,
     timeoutMs: env.AI_TIMEOUT_MS ? Number(env.AI_TIMEOUT_MS) : undefined,
+    reasoningEffort: env.AI_REASONING_EFFORT || undefined,
   });
 }

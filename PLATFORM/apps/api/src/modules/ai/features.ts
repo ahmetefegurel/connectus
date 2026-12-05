@@ -387,6 +387,16 @@ export async function runSourcingAgent(
         history.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
       }
     }
+    // Adım sınırı doldu: araçsız son bir çağrıyla eldeki bulgulardan cevabı yazdır (yoksa kullanıcı boş cevap görür)
+    if (toolCalls > 0) {
+      history.push({ role: "user", content: "Araç kullanmayı bırak. Şimdiye kadar bulduklarınla son önerini kısa ve net yaz: ürün, adet, fiyat (KDV dahil toplam) ve neden." });
+      try {
+        const last = await llm.chat({ messages: history, temperature: 0.2 });
+        if (last.content?.trim()) return finalize(last.content, steps, seen, cart, toolCalls);
+      } catch {
+        /* aşağıdaki sabit metne düş */
+      }
+    }
     return finalize("Araştırmayı tamamladım; önerimi aşağıda görebilirsiniz.", steps, seen, cart, toolCalls);
   });
 }
