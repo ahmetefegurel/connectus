@@ -1,0 +1,27 @@
+{
+  "name": "tedarikhub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Yerli 1688 - Türkiye B2B hazır giyim toptan tedarik pazaryeri",
+  "workspaces": [
+    "packages/*",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @tedarikhub/api",
+    "dev:web": "npm run dev -w @tedarikhub/web",
+    "db:generate": "npm run db:generate -w @tedarikhub/api",
+    "db:seed": "npm run db:seed -w @tedarikhub/api",
+    "test": "npm test -w @tedarikhub/shared && npm test -w @tedarikhub/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@rolldown/binding-darwin-arm64": "^1.3.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

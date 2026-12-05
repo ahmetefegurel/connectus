@@ -1,0 +1,142 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { requireOrgType } from "../../app";
+import { AppError, badRequest } from "../../lib/core";
+import { AiError } from "../ai/llm";
+import { safeFetch, tryJson } from "./fetch";
+import { dedupe, extractFromHtml, fromShopify, fromWoo, parseTextCatalog, productLinks, rowsToProducts, type RawProduct } from "./parse";
+import { enrich, extractFromImage, extractFromText, MAX_IMPORT, pdfText, publishImport, publishItem } from "./service";
+
+const FILE_LIMIT = 12 * 1024 * 1024;
+
+/**
+ * Katalog içe aktarma: satıcı web sitesini, PDF/fotoğraf kataloğunu ya da Excel listesini verir;
+ * ürünler çıkarılır, kategori/paket/piyasa fiyatı/mükerrer eşleştirmesi yapılır, kontrol ekranında düzenlenip toplu yayınlanır.
+ */
+export async function catalogImportRoutes(app: FastifyInstance) {
+  const { db } = app.ctx;
+  const seller = { preHandler: requireOrgType("SELLER") };
+  const wrap = async <T>(fn: () => Promise<T>) => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof AiError) throw new AppError(502, "AI_ERROR", e.message);
+      throw e;
+    }
+  };
+
+  app.post("/seller/catalog-import/url", seller, async (req) => {
+    const { url } = z.object({ url: z.string().min(4).max(500) }).parse(req.body);
+    const orgId = req.user.orgId;
+    const page = await safeFetch(url);
+    if (page.status >= 400) throw badRequest("FETCH_FAILED", `Site ${page.status} döndü`);
+    const origin = new URL(page.url).origin;
+    let products: RawProduct[] = [];
+    let method = "";
+
+    // 1) Doğrudan ürün akışı (JSON adresi verilmişse)
+    if (/json/.test(page.contentType)) {
+      const j = JSON.parse(page.body);
+      products = Array.isArray(j) ? fromWoo(j) : fromShopify(j, origin);
+      method = Array.isArray(j) ? "WooCommerce API" : "Shopify ürün akışı";
+    }
+    // 2) Bilinen e-ticaret altyapıları: tüm ürünler tek istekte
+    if (!products.length && /cdn\.shopify|Shopify\.theme|shopify-section/i.test(page.body)) {
+      const j = await tryJson(`${origin}/products.json?limit=250`);
+      if (j) (products = fromShopify(j, origin)), (method = "Shopify ürün akışı");
+    }
+    if (!products.length && /woocommerce|wp-content/i.test(page.body)) {
+      const j = await tryJson(`${origin}/wp-json/wc/store/v1/products?per_page=100`);
+      if (j) (products = fromWoo(j)), (method = "WooCommerce API");
+    }
+    // 3) Sayfadaki yapılandırılmış veri (schema.org JSON-LD / Open Graph)
+    const html = extractFromHtml(page.body, page.url);
+    if (!products.length && html.products.length > 1) (products = html.products), (method = html.method);
+    // 4) Liste sayfası: ürün bağlantılarını gez
+    if (!products.length) {
+      const links = productLinks(page.body, page.url);
+      if (links.length >= 2) {
+        const found: RawProduct[] = [];
+        for (let i = 0; i < links.length; i += 6) {
+          const batch = await Promise.all(
+            links.slice(i, i + 6).map((l) =>
+              safeFetch(l)
+                .then((r) => extractFromHtml(r.body, r.url).products.map((p) => ({ ...p, sourceUrl: p.sourceUrl ?? r.url })))
+                .catch(() => []),
+            ),
+          );
+          found.push(...batch.flat());
+        }
+        if (found.length) (products = dedupe(found)), (method = `${links.length} ürün sayfası tarandı (JSON-LD)`);
+      }
+    }
+    if (!products.length && html.products.length) (products = html.products), (method = html.method);
+    // 5) Hiçbiri yoksa: sayfa metnini model yapılandırır
+    if (!products.length && html.text.length > 40) {
+      if (app.ctx.llm) {
+        products = (await wrap(() => extractFromText(db, app.ctx.llm!, orgId, html.text, page.url))).products;
+        method = `AI ile sayfa metninden (${app.ctx.llm.model})`;
+      } else {
+        products = parseTextCatalog(html.text);
+        method = "Sayfa metninden fiyat listesi";
+      }
+    }
+    if (!products.length) throw badRequest("NO_PRODUCTS", "Bu sayfada ürün bulunamadı. Ürün listesi ya da kategori sayfasının adresini deneyin.");
+    const items = await enrich(db, orgId, products, { vatIncluded: true, llm: app.ctx.llm });
+    return { source: page.url, method, total: products.length, items };
+  });
+
+  app.post("/seller/catalog-import/file", { ...seller, bodyLimit: FILE_LIMIT + 8192 }, async (req) => {
+    const body = z
+      .object({
+        name: z.string().max(200),
+        data: z
+          .string()
+          .regex(/^data:(application\/pdf|image\/(jpeg|png|webp)|text\/(plain|csv));base64,/, "PDF, JPG, PNG veya TXT yükleyin")
+          .max(FILE_LIMIT, "Dosya 9 MB'tan küçük olmalı"),
+      })
+      .parse(req.body);
+    const orgId = req.user.orgId;
+    const mime = body.data.slice(5, body.data.indexOf(";"));
+    const buf = Buffer.from(body.data.slice(body.data.indexOf(",") + 1), "base64");
+    let products: RawProduct[];
+    let method: string;
+    if (mime.startsWith("image/")) {
+      const r = await wrap(() => extractFromImage(db, app.ctx.llm, orgId, body.data));
+      products = r.products;
+      method = r.method;
+    } else {
+      const text = mime === "application/pdf" ? await pdfText(buf) : buf.toString("utf8");
+      if (text.replace(/\s/g, "").length < 30) throw badRequest("SCANNED_PDF", "PDF'te metin yok (taranmış olabilir). Sayfaların fotoğrafını ya da ekran görüntüsünü yükleyin.");
+      if (app.ctx.llm) {
+        products = (await wrap(() => extractFromText(db, app.ctx.llm!, orgId, text, body.name))).products;
+        method = `${mime === "application/pdf" ? "PDF metni" : "Metin"} + AI (${app.ctx.llm.model})`;
+      } else {
+        products = parseTextCatalog(text);
+        method = "PDF metni (kurallı ayrıştırma)";
+      }
+    }
+    if (!products.length) throw badRequest("NO_PRODUCTS", "Dosyada ürün ve fiyat satırı bulunamadı.");
+    const items = await enrich(db, orgId, dedupe(products), { vatIncluded: false, llm: app.ctx.llm });
+    return { source: body.name, method, total: products.length, items };
+  });
+
+  app.post("/seller/catalog-import/rows", { ...seller, bodyLimit: 4 * 1024 * 1024 }, async (req) => {
+    const body = z
+      .object({
+        name: z.string().max(200).default("tablo"),
+        headers: z.array(z.string().max(200)).min(1).max(60),
+        rows: z.array(z.array(z.unknown()).max(60)).min(1).max(5000),
+      })
+      .parse(req.body);
+    const { products, mapping } = rowsToProducts(body.headers, body.rows);
+    if (!products.length) throw badRequest("NO_PRODUCTS", "Tabloda ürün adı sütunu bulunamadı.");
+    const items = await enrich(db, req.user.orgId, products, { vatIncluded: false, llm: app.ctx.llm });
+    return { source: body.name, method: "Excel/CSV sütun eşleştirme", mapping, total: products.length, items };
+  });
+
+  app.post("/seller/catalog-import/publish", { ...seller, bodyLimit: 2 * 1024 * 1024 }, async (req) => {
+    const body = z.object({ items: z.array(publishItem).min(1).max(MAX_IMPORT), publish: z.boolean().default(true) }).parse(req.body);
+    return publishImport(db, req.user.orgId, req.user.userId, body.items, body.publish);
+  });
+}

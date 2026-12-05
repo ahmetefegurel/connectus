@@ -1,0 +1,128 @@
+import { membershipRoutes } from "./modules/membership/routes";
+import cors from "@fastify/cors";
+import jwt from "@fastify/jwt";
+import { DEFAULT_FEE_CONFIG, type FeeConfig } from "@tedarikhub/shared";
+import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import { ZodError } from "zod";
+import type { Db } from "./db/client";
+import type { Integrations } from "./integrations";
+import { aiRoutes } from "./modules/ai/routes";
+import type { Llm } from "./modules/ai/llm";
+import { AppError, forbidden, systemClock, type Clock } from "./lib/core";
+import { adminRoutes } from "./modules/admin/routes";
+import { catalogRoutes } from "./modules/catalog/routes";
+import { identityRoutes } from "./modules/identity/routes";
+import { messagingRoutes } from "./modules/messaging/routes";
+import { reviewRoutes } from "./modules/reviews/routes";
+import { rfqRoutes } from "./modules/rfq/routes";
+import { financeRoutes } from "./modules/finance/routes";
+import { pnlRoutes } from "./modules/finance/pnl";
+import { catalogImportRoutes } from "./modules/catalog-import/routes";
+import { devRoutes } from "./modules/trade/dev-routes";
+import { tradeRoutes } from "./modules/trade/routes";
+
+export interface AuthUser {
+  userId: string;
+  orgId: string;
+  orgType: "BUYER" | "SELLER" | "PLATFORM";
+  role: "OWNER" | "STAFF" | "ADMIN";
+}
+
+declare module "@fastify/jwt" {
+  interface FastifyJWT {
+    payload: AuthUser;
+    user: AuthUser;
+  }
+}
+
+export interface AppContext {
+  db: Db;
+  integrations: Integrations;
+  clock: Clock;
+  feeConfig: FeeConfig;
+  enableDevRoutes: boolean;
+  /** null: AI yapılandırılmamış; AI uçları 503 döner, mesaj kaçak sınıflandırması atlanır */
+  llm: Llm | null;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    ctx: AppContext;
+  }
+}
+
+export async function buildApp(opts: {
+  db: Db;
+  integrations: Integrations;
+  jwtSecret: string;
+  clock?: Clock;
+  feeConfig?: FeeConfig;
+  enableDevRoutes?: boolean;
+  logger?: boolean;
+  llm?: Llm | null;
+}) {
+  const app = Fastify({ logger: opts.logger ?? false });
+  app.decorate("ctx", {
+    db: opts.db,
+    integrations: opts.integrations,
+    clock: opts.clock ?? systemClock,
+    feeConfig: opts.feeConfig ?? DEFAULT_FEE_CONFIG,
+    enableDevRoutes: opts.enableDevRoutes ?? false,
+    llm: opts.llm ?? null,
+  } satisfies AppContext);
+
+  await app.register(cors, { origin: true });
+  await app.register(jwt, { secret: opts.jwtSecret, sign: { expiresIn: "7d" } });
+
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof ZodError) {
+      return reply.status(400).send({
+        code: "VALIDATION_ERROR",
+        message: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "),
+      });
+    }
+    if (err instanceof AppError) {
+      return reply.status(err.statusCode).send({ code: err.code, message: err.message });
+    }
+    const e = err as { statusCode?: number; message?: string };
+    if (e.statusCode && e.statusCode < 500) {
+      return reply.status(e.statusCode).send({ code: "REQUEST_ERROR", message: e.message });
+    }
+    app.log.error(err);
+    return reply.status(500).send({ code: "INTERNAL", message: "Beklenmeyen bir hata oluştu" });
+  });
+
+  app.get("/health", async () => ({ ok: true }));
+
+  await app.register(identityRoutes);
+  await app.register(catalogRoutes);
+  await app.register(tradeRoutes);
+  await app.register(messagingRoutes);
+  await app.register(adminRoutes);
+  await app.register(aiRoutes);
+  await app.register(reviewRoutes);
+  await app.register(financeRoutes);
+  await app.register(pnlRoutes);
+  await app.register(catalogImportRoutes);
+  await app.register(rfqRoutes);
+  await app.register(membershipRoutes);
+  if (opts.enableDevRoutes) await app.register(devRoutes);
+
+  return app;
+}
+
+// ── Yetkilendirme yardımcıları ──
+export async function requireAuth(req: FastifyRequest, _reply: FastifyReply) {
+  try {
+    await req.jwtVerify();
+  } catch {
+    throw new AppError(401, "UNAUTHORIZED", "Oturum açmanız gerekiyor");
+  }
+}
+
+export function requireOrgType(...types: AuthUser["orgType"][]) {
+  return async (req: FastifyRequest, reply: FastifyReply) => {
+    await requireAuth(req, reply);
+    if (!types.includes(req.user.orgType)) throw forbidden();
+  };
+}

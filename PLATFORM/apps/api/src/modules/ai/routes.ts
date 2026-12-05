@@ -1,0 +1,70 @@
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { requireAuth, requireOrgType } from "../../app";
+import { conversations } from "../../db/schema";
+import { AppError, forbidden, notFound } from "../../lib/core";
+import { draftListingFromImage, runSourcingAgent, suggestReply } from "./features";
+import { AiError } from "./llm";
+
+const IMAGE_LIMIT = 8 * 1024 * 1024;
+const dataUrl = z
+  .string()
+  .regex(/^data:image\/(jpeg|png|webp);base64,/, "Görsel data URL (jpeg/png/webp) olmalı")
+  .max(IMAGE_LIMIT, "Görsel çok büyük, 1600px altına küçültün");
+
+export async function aiRoutes(app: FastifyInstance) {
+  const { db } = app.ctx;
+  const llmOrFail = () => {
+    if (!app.ctx.llm) throw new AppError(503, "AI_DISABLED", "AI modeli yapılandırılmamış (AI_BASE_URL / AI_API_KEY / AI_MODEL)");
+    return app.ctx.llm;
+  };
+  const wrap = async <T>(fn: () => Promise<T>) => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (e instanceof AiError) throw new AppError(502, "AI_ERROR", e.message);
+      throw e;
+    }
+  };
+
+  app.get("/ai/status", async () => {
+    const llm = app.ctx.llm;
+    return llm
+      ? { enabled: true, mock: "isMock" in llm, provider: llm.providerName, model: llm.model, visionModel: llm.visionModel, embeddingModel: llm.embeddingModel }
+      : { enabled: false };
+  });
+
+  app.post(
+    "/ai/listing-draft",
+    { preHandler: requireOrgType("SELLER"), bodyLimit: IMAGE_LIMIT + 4096 },
+    async (req) => {
+      const body = z.object({ image: dataUrl, hint: z.string().max(300).optional() }).parse(req.body);
+      const llm = llmOrFail();
+      return wrap(() => draftListingFromImage(db, llm, req.user.orgId, body.image, body.hint));
+    },
+  );
+
+  app.post("/ai/agent", { preHandler: requireOrgType("BUYER"), bodyLimit: IMAGE_LIMIT + 65536 }, async (req) => {
+    const body = z
+      .object({
+        messages: z
+          .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().min(1).max(4000) }))
+          .min(1)
+          .max(20),
+        image: dataUrl.optional(),
+      })
+      .parse(req.body);
+    const llm = llmOrFail();
+    return wrap(() => runSourcingAgent(db, llm, req.user.orgId, { messages: body.messages, imageDataUrl: body.image }));
+  });
+
+  app.post<{ Params: { id: string } }>("/ai/conversations/:id/suggest-reply", { preHandler: requireAuth }, async (req) => {
+    const id = z.uuid().parse(req.params.id);
+    const conv = await db.query.conversations.findFirst({ where: eq(conversations.id, id) });
+    if (!conv) throw notFound("Sohbet");
+    if (conv.buyerOrgId !== req.user.orgId && conv.sellerOrgId !== req.user.orgId) throw forbidden();
+    const llm = llmOrFail();
+    return wrap(() => suggestReply(db, llm, req.user.orgId, id));
+  });
+}

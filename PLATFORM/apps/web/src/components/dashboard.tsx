@@ -1,0 +1,169 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { api, errMsg } from "@/lib/api";
+import { useAuth } from "@/lib/store";
+
+export interface DashItem {
+  href: string;
+  label: string;
+  /** Yalnızca tam eşleşmede aktif (ör. panel kökü) */
+  exact?: boolean;
+  /** Panel dışına çıkan bağlantı */
+  external?: boolean;
+  count?: number;
+}
+export interface DashGroup {
+  label: string;
+  items: DashItem[];
+}
+
+const VERIFICATION: Record<string, { label: string; tone: string }> = {
+  VERIFIED: { label: "Doğrulanmış firma", tone: "badge-ok" },
+  PENDING: { label: "Doğrulama bekliyor", tone: "badge-warn" },
+  REJECTED: { label: "Doğrulama reddedildi", tone: "badge-danger" },
+};
+
+export function VerificationBadge({ status }: { status: string }) {
+  const v = VERIFICATION[status] ?? { label: status, tone: "" };
+  return <span className={`badge ${v.tone}`}>{v.label}</span>;
+}
+
+/** Alibaba "My Alibaba" tarzı sol menülü panel iskeleti. 900px altında menü yatay çiplere döner. */
+export function DashboardShell({ title, groups, children }: { title: string; groups: DashGroup[]; children: ReactNode }) {
+  const path = usePathname();
+  const { me } = useAuth();
+  // En uzun eşleşen bağlantı aktif olur (ör. /satici/finans/islemler, /satici/finans'ı ezmesin)
+  const all = groups.flatMap((g) => g.items).filter((i) => !i.external);
+  const activeHref = all
+    .filter((i) => (i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/")))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
+  return (
+    <div className="dash">
+      <aside className="dash-nav" aria-label={`${title} menüsü`}>
+        <div className="dash-org">
+          <div className="eyebrow">{title}</div>
+          {me && (
+            <>
+              <strong>{me.org.legalName}</strong>
+              <VerificationBadge status={me.org.verificationStatus} />
+            </>
+          )}
+        </div>
+        {groups.map((g) => (
+          <nav className="dash-group" key={g.label} aria-label={g.label}>
+            <div className="eyebrow">{g.label}</div>
+            {g.items.map((i) => (
+              <Link
+                key={i.href}
+                href={i.href}
+                className={`dash-link ${i.href === activeHref ? "active" : ""}`}
+                aria-current={i.href === activeHref ? "page" : undefined}
+              >
+                <span>{i.label}</span>
+                {i.count ? <span className="dash-count">{i.count}</span> : i.external ? <span className="ext">↗</span> : null}
+              </Link>
+            ))}
+          </nav>
+        ))}
+      </aside>
+      <div className="dash-main">{children}</div>
+    </div>
+  );
+}
+
+/** Sayfa başlığı: mono eyebrow + tek italik serif kelime */
+export function PageHead({ eyebrow, title, accent, children }: { eyebrow: string; title: string; accent?: string; children?: ReactNode }) {
+  return (
+    <div className="dash-head">
+      <div>
+        <div className="eyebrow">{eyebrow}</div>
+        <h1>
+          {title} {accent && <span className="serif">{accent}</span>}
+        </h1>
+      </div>
+      {children && <div className="row" style={{ flexWrap: "wrap" }}>{children}</div>}
+    </div>
+  );
+}
+
+export function Kpi({ label, value, hint, accent }: { label: string; value: ReactNode; hint?: ReactNode; accent?: boolean }) {
+  return (
+    <div className={`kpi ${accent ? "kpi-accent" : ""}`}>
+      <span className="eyebrow">{label}</span>
+      <span className="kpi-value">{value}</span>
+      {hint && <span className="subtle">{hint}</span>}
+    </div>
+  );
+}
+
+/** Basit GET yükleyici */
+export function useLoad<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const reload = useCallback(() => {
+    if (!path) return;
+    setError(null);
+    api<T>(path)
+      .then(setData)
+      .catch((e) => setError(errMsg(e)));
+  }, [path]);
+  useEffect(reload, [reload]);
+  return { data, error, reload, setData };
+}
+
+export function fmtDate(d: string | Date | null | undefined, withTime = false) {
+  if (!d) return "—";
+  const x = new Date(d);
+  return withTime
+    ? x.toLocaleString("tr-TR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : x.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+/** baz puan → "%3" / "%1,99" */
+export function fmtBps(bps: number) {
+  return `%${(bps / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+}
+
+export function hoursLabel(h: number) {
+  return h % 24 === 0 && h >= 96 ? `${h / 24} gün` : `${h} saat`;
+}
+
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  CARD: "Kart (tek çekim)",
+  CARD_INSTALLMENT: "Ticari kart taksit",
+  BANK_TRANSFER: "Havale / EFT",
+};
+
+export function Stars({ value }: { value: number }) {
+  const full = Math.round(value);
+  return (
+    <span className="stars-static" aria-label={`5 üzerinden ${value.toLocaleString("tr-TR")}`}>
+      {"★".repeat(full)}
+      <span className="off">{"★".repeat(5 - full)}</span>
+    </span>
+  );
+}
+
+export function StarInput({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+  return (
+    <div className="stars" role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={value === n}
+          aria-label={`${n} yıldız`}
+          className={n <= value ? "on" : ""}
+          onClick={() => onChange(n)}
+        >
+          ★
+        </button>
+      ))}
+    </div>
+  );
+}

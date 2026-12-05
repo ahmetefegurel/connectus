@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Ayrı monorepo (Al Götür platformu), kendi araçlarıyla derlenir
+    "PLATFORM/**",
   ]),
 ]);
 

@@ -1,0 +1,177 @@
+import { detectTaxId } from "@tedarikhub/shared";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { requireAuth } from "../../app";
+import { organizations, orgDocuments, users } from "../../db/schema";
+import { AppError, audit, badRequest, conflict, hashPassword, isValidTrIban, notFound, verifyPassword } from "../../lib/core";
+
+const registerSchema = z.object({
+  orgType: z.enum(["BUYER", "SELLER"]),
+  legalName: z.string().min(2),
+  taxId: z.string().regex(/^\d{10,11}$/, "VKN 10, TCKN 11 haneli olmalı"),
+  taxOffice: z.string().min(2),
+  mersisNo: z.string().optional(),
+  city: z.string().min(2),
+  district: z.string().optional(),
+  address: z.string().optional(),
+  sellerKind: z.enum(["MANUFACTURER", "WHOLESALER"]).optional(),
+  email: z.email(),
+  password: z.string().min(8, "Şifre en az 8 karakter olmalı"),
+  fullName: z.string().min(2),
+  phone: z.string().optional(),
+  kvkkConsent: z.literal(true, { message: "KVKK aydınlatma metni onayı zorunlu" }),
+});
+
+const loginSchema = z.object({ email: z.string().min(1), password: z.string() });
+
+/**
+ * YALNIZCA GELİŞTİRME (enableDevRoutes): hızlı test girişleri. Prod'da kapalı.
+ * admin/admin → demo alıcı (butik), satici/satici → demo satıcı (Demir Tekstil)
+ */
+const DEV_LOGINS: Record<string, { password: string; email: string }> = {
+  admin: { password: "admin", email: "butik@tedarikhub.test" },
+  satici: { password: "satici", email: "merter-uretim@tedarikhub.test" },
+};
+
+const updateOrgSchema = z.object({
+  iban: z.string().optional(),
+  eInvoiceProvider: z.string().optional(),
+  address: z.string().optional(),
+  district: z.string().optional(),
+});
+
+const documentSchema = z.object({
+  kind: z.enum(["VERGI_LEVHASI", "IMZA_SIRKULERI", "MERSIS", "TICARET_SICIL", "DUKKAN_FOTO"]),
+  url: z.url(),
+});
+
+export async function identityRoutes(app: FastifyInstance) {
+  const { db, integrations } = app.ctx;
+
+  app.post("/auth/register", async (req, reply) => {
+    const body = registerSchema.parse(req.body);
+    // Karar 7: yalnızca vergi levhalı tacirler (VKN'li şirket veya TCKN'li şahıs şirketi)
+    const taxIdType = detectTaxId(body.taxId);
+    if (!taxIdType) throw badRequest("INVALID_TAX_ID", "Geçersiz VKN/TCKN");
+    if (body.orgType === "SELLER" && !body.sellerKind) {
+      throw badRequest("SELLER_KIND_REQUIRED", "Satıcı tipi (Üretici/Toptancı) seçilmeli");
+    }
+    const taxpayer = await integrations.taxpayer.verify(body.taxId);
+    if (!taxpayer.active) {
+      throw badRequest("TAXPAYER_NOT_ACTIVE", "GİB kayıtlarında aktif mükellefiyet bulunamadı");
+    }
+    const existingUser = await db.query.users.findFirst({ where: eq(users.email, body.email) });
+    if (existingUser) throw conflict("EMAIL_TAKEN", "Bu e-posta ile kayıtlı bir hesap var");
+
+    const passwordHash = await hashPassword(body.password);
+    const result = await db.transaction(async (tx) => {
+      const [org] = await tx
+        .insert(organizations)
+        .values({
+          type: body.orgType,
+          legalName: body.legalName,
+          taxIdType,
+          taxId: body.taxId,
+          taxOffice: body.taxOffice,
+          mersisNo: body.mersisNo,
+          city: body.city,
+          district: body.district,
+          address: body.address,
+          sellerKind: body.orgType === "SELLER" ? body.sellerKind : null,
+          // Alıcı: GİB aktif mükellef sorgusu yeterli. Satıcı: saha/görüntülü doğrulama bekler (Karar 15)
+          verificationStatus: body.orgType === "BUYER" ? "VERIFIED" : "PENDING",
+          verifiedAt: body.orgType === "BUYER" ? new Date() : null,
+        })
+        .onConflictDoNothing()
+        .returning();
+      if (!org) throw conflict("ORG_EXISTS", "Bu vergi numarasıyla kayıtlı bir firma var");
+      const [user] = await tx
+        .insert(users)
+        .values({
+          orgId: org.id,
+          email: body.email,
+          passwordHash,
+          fullName: body.fullName,
+          phone: body.phone,
+          role: "OWNER",
+          kvkkConsentAt: new Date(),
+        })
+        .returning();
+      await audit(tx, user!.id, "REGISTER", "organization", org.id, { orgType: body.orgType });
+      return { org, user: user! };
+    });
+
+    const token = app.jwt.sign({
+      userId: result.user.id,
+      orgId: result.org.id,
+      orgType: result.org.type,
+      role: result.user.role,
+    });
+    return reply.status(201).send({ token, orgId: result.org.id, verificationStatus: result.org.verificationStatus });
+  });
+
+  app.post("/auth/login", async (req) => {
+    const body = loginSchema.parse(req.body);
+    const dev = app.ctx.enableDevRoutes ? DEV_LOGINS[body.email.trim().toLowerCase()] : undefined;
+    if (dev && dev.password === body.password) {
+      const u = await db.query.users.findFirst({ where: eq(users.email, dev.email) });
+      const o = u && (await db.query.organizations.findFirst({ where: eq(organizations.id, u.orgId) }));
+      if (u && o) return { token: app.jwt.sign({ userId: u.id, orgId: o.id, orgType: o.type, role: u.role }), orgType: o.type };
+    }
+    const user = await db.query.users.findFirst({ where: eq(users.email, body.email.trim()) });
+    if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
+      throw new AppError(401, "INVALID_CREDENTIALS", "E-posta veya şifre hatalı");
+    }
+    const org = await db.query.organizations.findFirst({ where: eq(organizations.id, user.orgId) });
+    if (!org) throw notFound("Firma");
+    const token = app.jwt.sign({ userId: user.id, orgId: org.id, orgType: org.type, role: user.role });
+    return { token, orgType: org.type };
+  });
+
+  app.get("/me", { preHandler: requireAuth }, async (req) => {
+    const user = await db.query.users.findFirst({ where: eq(users.id, req.user.userId) });
+    const org = await db.query.organizations.findFirst({ where: eq(organizations.id, req.user.orgId) });
+    if (!user || !org) throw notFound("Kullanıcı");
+    return {
+      user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role },
+      org: {
+        id: org.id,
+        type: org.type,
+        legalName: org.legalName,
+        taxIdType: org.taxIdType,
+        city: org.city,
+        sellerKind: org.sellerKind,
+        manufacturerBadge: org.manufacturerBadge,
+        verificationStatus: org.verificationStatus,
+        hasIban: Boolean(org.iban),
+        hasPspAccount: Boolean(org.pspSubMerchantKey),
+        completedOrderCount: org.completedOrderCount,
+      },
+    };
+  });
+
+  app.patch("/orgs/me", { preHandler: requireAuth }, async (req) => {
+    const body = updateOrgSchema.parse(req.body);
+    if (body.iban !== undefined) {
+      const iban = body.iban.replace(/\s+/g, "").toUpperCase();
+      if (!isValidTrIban(iban)) throw badRequest("INVALID_IBAN", "Geçersiz IBAN");
+      // Not: Unvan-IBAN eşleşmesi PSP alt üye işyeri kaydında banka tarafından doğrulanır
+      body.iban = iban;
+    }
+    await db.update(organizations).set(body).where(eq(organizations.id, req.user.orgId));
+    await audit(db, req.user.userId, "UPDATE_ORG", "organization", req.user.orgId, {
+      fields: Object.keys(body),
+    });
+    return { ok: true };
+  });
+
+  app.post("/orgs/me/documents", { preHandler: requireAuth }, async (req, reply) => {
+    const body = documentSchema.parse(req.body);
+    const [doc] = await db
+      .insert(orgDocuments)
+      .values({ orgId: req.user.orgId, kind: body.kind, url: body.url })
+      .returning();
+    return reply.status(201).send(doc);
+  });
+}
