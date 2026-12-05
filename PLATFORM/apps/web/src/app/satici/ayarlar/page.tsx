@@ -8,7 +8,7 @@ export default function StoreSettings() {
   const { data, error } = useProfile();
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Mağaza" title="Mağaza" accent="ayarları">
+      <PageHead eyebrow="Firmam · Mağaza" title="Mağaza" accent="ayarları">
         {data && <Link className="btn" href={`/magaza/${data.org.id}`}>Mağaza sayfamı görüntüle</Link>}
       </PageHead>
       <OrgProfileCards profile={data} error={error} />

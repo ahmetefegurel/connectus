@@ -1,6 +1,6 @@
 # Al Götür · İlerleme
 
-_Son güncelleme: 5 Ara 19:40_
+_Son güncelleme: 5 Ara 19:50_
 
 **Ne:** Mobilya ve hırdavat için B2B toptan pazar yeri (arkadaşın Al Götür platformu + ConnectUs AI katmanı). Case **A3: Economy & Productivity**.
 **Uygulama:** `PLATFORM/` (npm workspaces: Fastify API + Next.js web + Expo satıcı mobil). Kökteki eski ConnectUs Next.js uygulaması kaldırıldı; özellikleri Al Götür'e taşındı.
@@ -14,6 +14,7 @@ _Son güncelleme: 5 Ara 19:40_
 - ConnectUs taşındı: AI ile talep yazma + HS, eşleştirme (S ve G, elenme nedenleri), satıcı talep listesinde uyum skoru, belge AI kontrolü, profil asistanı, AI Mod 4 sekme (sepet · karşılaştır · denetim · pazarlık), üretici AI Asistanı, mağaza sayfasında güven kartı, AI paneli
 - Testler: 69 API + 16 iş kuralı, hepsi geçiyor (modelsiz akış dahil)
 - **Satıcı karnesi + akıllı eşleştirme (`/eslestir`):** 18 mobilya hırdavatı tedarikçisi (teker, ayak, menteşe, ray, amortisör, kulp, vida, sünger, kumaş, levha) ve onlarla 1.600 simüle esnaf pazarlığı. Sohbetlerden 10 metrik (anlaşma, sorunsuz teslim, termin, hız, pazarlık, çözüm üretme/yaratıcılık, çeşitlilik, büyük sipariş, platform içi güven, fiyat). Alıcı "10 bin A kalite teker, başım ağrımasın" yazar → nedenli sıralama, risk uyarısı, hazır ilk mesaj; sohbet ekranında satıcı riski + sıradaki adım. Doğrulama: ilk öneri gerçekten en uygun %82 (klasik arama %51, rastgele %22). Veri `npm run synth -w @tedarikhub/api`
+- Gezinme sadeleşti: sol menü tek ana menü (alıcı: Keşfet, AI Asistan, Taleplerim, Mesajlar, Firmam · satıcı: Firmam, Alıcı talepleri, AI Asistan, Mesajlar); siparişler, ürünler, ürün ekleme, katalog aktarma ve finans "Firmam" içinde; üst menüde tekrar yok; dar ekranda alt çubuk; `/eslestir` AI Asistan sekmelerinden açılıyor; AI Asistan'da yazma kutusunun altında hazır görevler
 - Gereksizler silindi: eski katalog fotoğrafları (398 dosya, ~42 MB), tekstil/gıda tohum dosyaları, eski kök uygulama
 
 ## Sırada

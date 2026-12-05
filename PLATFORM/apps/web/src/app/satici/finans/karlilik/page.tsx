@@ -55,7 +55,7 @@ export default function Profitability() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Finans" title="Kârlılık ve" accent="vergi">
+      <PageHead eyebrow="Firmam · Finans" title="Kârlılık ve" accent="vergi">
         <div className="chips">
           {PERIODS.map((x) => (
             <button key={x.days} className={`chip ${days === x.days ? "active" : ""}`} onClick={() => setDays(x.days)}>

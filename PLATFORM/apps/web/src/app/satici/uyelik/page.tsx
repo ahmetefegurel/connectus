@@ -64,7 +64,7 @@ export default function MyPlan() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Mağaza" title="Üyelik" accent="paketim" />
+      <PageHead eyebrow="Firmam · Mağaza" title="Üyelik" accent="paketim" />
       <ErrorBox error={error ?? err} />
       {msg && <div className="alert alert-ok">{msg}</div>}
 

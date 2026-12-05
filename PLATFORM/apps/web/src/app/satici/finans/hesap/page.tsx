@@ -57,7 +57,7 @@ export default function PayoutAccount() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Finans" title="Ödeme" accent="hesabı" />
+      <PageHead eyebrow="Firmam · Finans" title="Ödeme" accent="hesabı" />
       <ErrorBox error={error} />
       <div className="grid-2" style={{ alignItems: "start" }}>
         <div className="card stack">

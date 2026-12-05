@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DashboardShell, useLoad, type DashGroup } from "@/components/dashboard";
+import { usePathname } from "next/navigation";
+import { DashboardShell, SubTabs, useLoad, type DashGroup } from "@/components/dashboard";
 import { RequireRole } from "@/components/ui";
 import { useAuth } from "@/lib/store";
 import "../dashboard.css";
@@ -11,62 +12,63 @@ interface Counts {
   lowStock: unknown[];
 }
 
+/** Sol menüde ayrı yer alan sayfalar Firmam menüsü olmadan tam genişlikte açılır */
+const FULL_WIDTH = ["/satici/teklifler", "/satici/ai"];
+
+const PRODUCT_TABS = [
+  { href: "/satici/urun-ekle", label: "Fotoğrafla tek ürün (AI)" },
+  { href: "/satici/katalog-aktar", label: "Toplu: katalog, Excel, web sitesi" },
+];
+const FINANCE_TABS = [
+  { href: "/satici/finans", label: "Bakiye ve hakediş", exact: true },
+  { href: "/satici/finans/karlilik", label: "Kârlılık ve vergi" },
+  { href: "/satici/finans/islemler", label: "İşlem geçmişi" },
+  { href: "/satici/finans/hesap", label: "Ödeme hesabı" },
+];
+
 function SellerShell({ children }: { children: ReactNode }) {
   const { me } = useAuth();
+  const path = usePathname();
   const { data } = useLoad<Counts>("/dashboard/seller/stats");
+  if (FULL_WIDTH.some((p) => path === p || path.startsWith(p + "/"))) return <>{children}</>;
   const orderCount = data ? data.actions.shipNeeded + data.actions.disputes : 0;
   const groups: DashGroup[] = [
     {
-      label: "Satış",
+      label: "Satışlar",
       items: [
-        { href: "/satici", label: "Genel Bakış", exact: true },
+        { href: "/satici", label: "Genel bakış", exact: true },
         { href: "/satici/siparisler", label: "Siparişler", count: orderCount },
-        { href: "/satici/teklifler", label: "Teklif Talepleri" },
+        { href: "/satici/degerlendirmeler", label: "Değerlendirmeler" },
       ],
     },
     {
-      label: "AI",
-      items: [
-        { href: "/satici/ai", label: "AI Asistan" },
-        { href: "/satici/profil-ai", label: "Profil ve Belgeler" },
-      ],
-    },
-    {
-      label: "Katalog",
+      label: "Ürünler",
       items: [
         { href: "/satici/urunler", label: "Ürünlerim", count: data?.lowStock.length },
-        { href: "/satici/urun-ekle", label: "Yeni Ürün (AI)" },
-        { href: "/satici/katalog-aktar", label: "Katalog Aktar" },
+        { href: "/satici/urun-ekle", label: "Ürün ekle", also: ["/satici/katalog-aktar"] },
       ],
     },
     {
-      label: "Finans",
+      label: "Para",
       items: [
-        { href: "/satici/finans", label: "Bakiye ve Hakediş", exact: true },
-        { href: "/satici/finans/karlilik", label: "Kârlılık ve Vergi" },
-        { href: "/satici/finans/islemler", label: "İşlem Geçmişi" },
-        { href: "/satici/finans/hesap", label: "Ödeme Hesabı" },
-      ],
-    },
-    {
-      label: "Müşteri",
-      items: [
-        { href: "/mesajlar", label: "Mesajlar", external: true },
-        { href: "/satici/degerlendirmeler", label: "Değerlendirmeler" },
+        { href: "/satici/finans", label: "Finans" },
+        { href: "/satici/uyelik", label: "Üyelik paketim" },
       ],
     },
     {
       label: "Mağaza",
       items: [
-        { href: "/satici/uyelik", label: "Üyelik Paketim" },
+        { href: "/satici/profil-ai", label: "Profil ve belgeler" },
+        { href: "/satici/ayarlar", label: "Mağaza ayarları" },
         { href: "/satici/analiz", label: "Analiz" },
         ...(me ? [{ href: `/magaza/${me.org.id}`, label: "Mağaza sayfam", external: true }] : []),
-        { href: "/satici/ayarlar", label: "Mağaza Ayarları" },
       ],
     },
   ];
+  const tabs = path.startsWith("/satici/finans") ? FINANCE_TABS : PRODUCT_TABS.some((t) => path.startsWith(t.href)) ? PRODUCT_TABS : null;
   return (
-    <DashboardShell title="Satıcı Merkezi" groups={groups}>
+    <DashboardShell title="Firmam" groups={groups}>
+      {tabs && <SubTabs items={tabs} />}
       {children}
     </DashboardShell>
   );

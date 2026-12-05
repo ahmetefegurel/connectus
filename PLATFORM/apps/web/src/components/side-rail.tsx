@@ -12,28 +12,26 @@ interface Item {
   label: string;
   icon: IconName;
   exact?: boolean;
+  /** Bu alt yollar başka bir menü öğesine ait (ör. Firmam ≠ Taleplerim) */
+  not?: string[];
+  /** Bu öğeye ait diğer sayfalar (ör. AI Asistan → /eslestir) */
+  also?: string[];
 }
 
+/** Sol menü = uygulamanın tek ana menüsü. Her yer bir kez: ayrıntılar "Firmam" içinde. */
 const BUYER: Item[] = [
-  { href: "/", label: "Ana sayfa", icon: "home", exact: true },
-  { href: "/ajan", label: "Ajan", icon: "spark" },
-  { href: "/eslestir", label: "Eşleştir", icon: "swap" },
-  { href: "/hesabim/siparisler", label: "Siparişler", icon: "box" },
-  { href: "/hesabim/teklifler", label: "Teklif iste", icon: "quote" },
+  { href: "/", label: "Keşfet", icon: "home", exact: true },
+  { href: "/ajan", label: "AI Asistan", icon: "spark", also: ["/eslestir"] },
+  { href: "/hesabim/teklifler", label: "Taleplerim", icon: "quote" },
   { href: "/mesajlar", label: "Mesajlar", icon: "chat" },
-  { href: "/hesabim/favoriler", label: "Favoriler", icon: "heart" },
-  { href: "/hesabim", label: "Hesabım", icon: "user", exact: true },
+  { href: "/hesabim", label: "Firmam", icon: "store", not: ["/hesabim/teklifler"] },
 ];
 
 const SELLER: Item[] = [
-  { href: "/satici", label: "Merkez", icon: "home", exact: true },
-  { href: "/satici/urun-ekle", label: "Stüdyo", icon: "camera" },
-  { href: "/satici/siparisler", label: "Siparişler", icon: "box" },
-  { href: "/satici/teklifler", label: "Talepler", icon: "quote" },
-  { href: "/satici/ai", label: "AI", icon: "spark" },
+  { href: "/satici", label: "Firmam", icon: "store", not: ["/satici/teklifler", "/satici/ai"] },
+  { href: "/satici/teklifler", label: "Alıcı talepleri", icon: "quote" },
+  { href: "/satici/ai", label: "AI Asistan", icon: "spark" },
   { href: "/mesajlar", label: "Mesajlar", icon: "chat" },
-  { href: "/satici/finans", label: "Finans", icon: "wallet" },
-  { href: "/satici/urunler", label: "Ürünlerim", icon: "store" },
 ];
 
 /** Giriş/kayıt ve yönetim ekranlarında gizlenir. */
@@ -50,7 +48,8 @@ export function SideRail() {
 
   const seller = me?.org.type === "SELLER";
   const items = seller ? SELLER : BUYER;
-  const active = (i: Item) => (i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/"));
+  const under = (p: string) => path === p || path.startsWith(p + "/");
+  const active = (i: Item) => (i.exact ? path === i.href : (under(i.href) && !(i.not ?? []).some(under)) || (i.also ?? []).some(under));
 
   // Demo ortamında alıcı ↔ satıcı görünümü arasında geçiş (aynı firmanın iki paneli gibi)
   const switchView = async () => {

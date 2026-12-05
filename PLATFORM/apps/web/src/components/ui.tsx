@@ -93,18 +93,12 @@ export function Header() {
             </>
           ) : role === "SELLER" ? (
             <>
-              {nl("/satici", "Satıcı Merkezi", true)}
-              {nl("/satici/urun-ekle", <><span className="status-dot" /> &nbsp;Ürün Stüdyosu</>)}
-              {nl("/satici/siparisler", "Siparişler")}
-              {nl("/mesajlar", "Mesajlar")}
+              <span className="subtle nav-desktop" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{me?.org.legalName}</span>
               <button className="btn btn-ghost btn-sm" onClick={() => { logout(); router.push("/"); }}>Çıkış</button>
             </>
           ) : me ? (
             <>
-              {nl("/ajan", <><span className="status-dot" /> &nbsp;Tedarik Ajanı</>)}
-              {nl("/eslestir", "Satıcı Eşleştir")}
-              {nl("/hesabim", "Hesabım")}
-              {nl("/mesajlar", "Mesajlar")}
+              <span className="subtle nav-desktop" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{me.org.legalName}</span>
               {cart}
               <button className="btn btn-ghost btn-sm" onClick={() => { logout(); router.push("/"); }}>Çıkış</button>
             </>
@@ -113,7 +107,6 @@ export function Header() {
               <button className="btn btn-ghost btn-sm" onClick={() => openOnboarding()}>
                 Nasıl çalışır?
               </button>
-              {nl("/ajan", "Tedarik Ajanı")}
               {cart}
               {nl("/giris", "Giriş")}
               <Link href="/kayit" className="btn btn-primary btn-sm">

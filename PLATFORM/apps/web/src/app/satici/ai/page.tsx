@@ -81,7 +81,7 @@ export default function SellerAi() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · AI" title="AI" accent="asistan">
+      <PageHead eyebrow="Firmam · AI" title="AI" accent="asistan">
         <Link className="btn btn-sm" href="/satici/profil-ai">Profil ve belgeler</Link>
       </PageHead>
       <p className="subtle" style={{ margin: 0 }}>

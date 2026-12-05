@@ -14,28 +14,45 @@ import { aiErrorText, ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { BuyerRfqDetail, MyRfq } from "../hesabim/teklifler/shared";
 
-export type AiMod = "sepet" | "karsilastir" | "denetim" | "pazarlik";
+export type AiMod = "sepet" | "eslestir" | "karsilastir" | "denetim" | "pazarlik";
 
 const MODS: { k: AiMod; title: string; text: string; qs: string[] }[] = [
   { k: "sepet", title: "Ürün bul ve sepet", text: "Kataloğu tarar, fiyat motoruyla sepet önerir", qs: [] },
+  { k: "eslestir", title: "Satıcı eşleştir", text: "Satıcı karnesiyle nedenli sıralama ve ilk mesaj", qs: [] },
   { k: "karsilastir", title: "Tedarikçi karşılaştır", text: "Teklifleri ve uygun üreticileri yan yana koyar", qs: ["Hangi tedarikçiyi seçmeliyim?", "En ucuz teklif neden önerilmedi?", "Belgesi doğrulanmış olan hangisi?"] },
   { k: "denetim", title: "Tedarikçi denetimi", text: "Kimlik, belge, kapasite ve geçmişi kontrol eder", qs: ["Bu firma güvenilir mi?", "Belgeleri gerçekten doğrulanmış mı?", "Hangi riskler var?"] },
   { k: "pazarlik", title: "AI pazarlık", text: "Karşı teklif ve satıcıya mesaj taslağı", qs: ["Bu teklifte ne kadar indirim isteyebilirim?", "Satıcıya karşı teklif mesajı yaz"] },
 ];
 
 export function AiModeTabs({ mod, onChange, cart }: { mod: AiMod; onChange: (m: AiMod) => void; cart: ReactNode }) {
+  const router = useRouter();
   const active = MODS.find((m) => m.k === mod) ?? MODS[0]!;
   return (
     <div className="stack">
       <div className="aimode-tabs" role="tablist" aria-label="AI Mod">
         {MODS.map((m) => (
-          <button key={m.k} role="tab" aria-selected={mod === m.k} className={`aimode-tab${mod === m.k ? " active" : ""}`} onClick={() => onChange(m.k)}>
+          <button key={m.k} role="tab" aria-selected={mod === m.k} className={`aimode-tab${mod === m.k ? " active" : ""}`} onClick={() => (m.k === "eslestir" ? router.push("/eslestir") : onChange(m.k))}>
             <strong>{m.title}</strong>
             <span className="subtle">{m.text}</span>
           </button>
         ))}
       </div>
       {mod === "sepet" ? cart : mod === "karsilastir" ? <CompareMod qs={active.qs} /> : mod === "denetim" ? <VetMod qs={active.qs} /> : <NegotiateMod qs={active.qs} />}
+    </div>
+  );
+}
+
+/** Ajan dışındaki AI sayfalarında (ör. /eslestir) aynı sekme sırası */
+export function AiModeNav({ current }: { current: AiMod }) {
+  const router = useRouter();
+  return (
+    <div className="aimode-tabs" role="tablist" aria-label="AI Mod" style={{ marginBottom: 20 }}>
+      {MODS.map((m) => (
+        <button key={m.k} role="tab" aria-selected={current === m.k} className={`aimode-tab${current === m.k ? " active" : ""}`} onClick={() => router.push(m.k === "eslestir" ? "/eslestir" : m.k === "sepet" ? "/ajan" : `/ajan?mod=${m.k}`)}>
+          <strong>{m.title}</strong>
+          <span className="subtle">{m.text}</span>
+        </button>
+      ))}
     </div>
   );
 }

@@ -40,6 +40,16 @@ interface Turn {
   result?: AgentResult;
 }
 
+/** Alibaba AI Mode gibi: yazma kutusunun altında hazır görevler */
+const TEMPLATES = [
+  "Otel restoranı için 40 döşemeli ahşap sandalye, adet 2.000 TL altı, üretici olsun",
+  "Kafeme 30 istiflenebilir metal sandalye ve 8 masa",
+  "Atölyem için 10 kutu frenli menteşe ve 50 takım çekmece rayı",
+  "Mağazam için 10 adet 160x200 yaylı yatak, Kayseri'den",
+  "Nalbur rafım için akülü matkap ve şeffaf silikon, en uygun fiyat",
+  "Ofis kurulumu: 20 ergonomik ofis koltuğu ve 10 çalışma masası",
+];
+
 const TOOL_LABEL: Record<string, string> = {
   search_products: "katalog arama",
   get_product: "ürün detayı",
@@ -203,6 +213,13 @@ function Agent() {
             Gönder
           </button>
         </form>
+        <div className="template-qs">
+          {TEMPLATES.map((t) => (
+            <button key={t} type="button" className="chip" disabled={busy} onClick={() => void send(t, null)}>
+              {t}
+            </button>
+          ))}
+        </div>
       </div>
 
       <aside className="card proposal">

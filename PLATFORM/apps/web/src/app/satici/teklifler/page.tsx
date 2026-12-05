@@ -221,7 +221,7 @@ function SellerRfqs() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Satıcı paneli · Satış" title="Teklif" accent="talepleri" />
+      <PageHead eyebrow="Alıcı talepleri" title="Teklif" accent="talepleri" />
       <p className="subtle">Alıcıların açık talepleri. Sektörünüze uygun olanlar önce listelenir; AI her talebin şartlarını (ürün grubu, kapasite, minimum sipariş, belge, termin) profilinizle karşılaştırıp uyum skorunu ya da elenme nedenini gösterir.</p>
       <div className="search" style={{ maxWidth: 520 }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Taleplerde ara: sandalye, menteşe, Ankara…" aria-label="Alıcı taleplerinde ara" />

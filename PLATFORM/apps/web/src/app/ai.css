@@ -58,3 +58,14 @@
 
 /* AI Mod (/ajan) dashboard.css'i yüklemez: aynı döküm tablosu */
 .ai-scope .breakdown, .grid-2 .breakdown { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; font-size: 14px; }
+
+/* ── Sadeleştirilmiş gezinme: sol menü dar ekranda alt çubuk olur; Firmam alt sayfaları sekme ── */
+.subtabs { margin-bottom: 18px; }
+@media (max-width: 1179px) {
+  .rail { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; justify-content: center; background: color-mix(in srgb, var(--stone) 94%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  .rail .rail-items { flex-direction: row; gap: 2px; justify-content: space-around; width: 100%; max-width: 560px; }
+  .rail .rail-bottom { display: none; }
+  .rail .rail-item { flex: 1; padding: 6px 2px; font-size: 10.5px; }
+  body:has(.rail) main.container { padding-bottom: 96px; }
+  .header .nav .nav-desktop { display: none; }
+}

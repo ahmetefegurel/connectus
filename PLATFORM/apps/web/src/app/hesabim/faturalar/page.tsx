@@ -23,7 +23,7 @@ export default function BuyerInvoices() {
   const { data, error } = useLoad<Invoice[]>("/finance/invoices");
   return (
     <div className="stack">
-      <PageHead eyebrow="Hesabım · Finans" title="Faturalar" accent="e-Belge" />
+      <PageHead eyebrow="Firmam · Finans" title="Faturalar" accent="e-Belge" />
       <p className="muted" style={{ maxWidth: "70ch" }}>
         Platformda faturasız satış yoktur: satıcı her sipariş için e-Fatura veya e-Arşiv fatura keser ve ETTN numarasını kargodan önce sisteme
         girer. ETTN ile faturayı GİB portalından da doğrulayabilirsiniz.

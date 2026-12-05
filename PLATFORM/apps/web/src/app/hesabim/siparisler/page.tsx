@@ -26,7 +26,7 @@ export default function BuyerOrders() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Hesabım · Alışveriş" title="Siparişlerim" accent="tümü" />
+      <PageHead eyebrow="Firmam · Alışveriş" title="Siparişlerim" accent="tümü" />
       <div className="chips" role="tablist">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} className={`chip ${tab === t.key ? "active" : ""}`} onClick={() => setTab(t.key)}>

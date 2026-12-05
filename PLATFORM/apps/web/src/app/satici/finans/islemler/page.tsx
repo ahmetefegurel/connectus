@@ -19,7 +19,7 @@ export default function SellerTransactions() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Satıcı Merkezi · Finans" title="İşlem" accent="geçmişi" />
+      <PageHead eyebrow="Firmam · Finans" title="İşlem" accent="geçmişi" />
       <p className="muted" style={{ maxWidth: "72ch" }}>
         Her satır, ödeme kuruluşunun hesabınıza yaptığı bir aktarımı veya itiraz sonucunda alıcıya yapılan iadeyi gösterir. Net aktarım = brüt
         − hizmet bedeli − KDV − işlem bedeli − stopaj.

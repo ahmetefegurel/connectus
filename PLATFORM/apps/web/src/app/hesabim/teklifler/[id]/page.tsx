@@ -208,7 +208,7 @@ function Detail() {
       <div>
         <Link href="/hesabim/teklifler" className="subtle">← Teklif talepleri</Link>
       </div>
-      <PageHead eyebrow="Hesabım · Teklif talebi" title={rfq.title}>
+      <PageHead eyebrow="Taleplerim" title={rfq.title}>
         <span className={`badge ${st.tone}`}>{st.label}</span>
         {rfq.status === "OPEN" && (
           <button className="btn btn-sm" onClick={close} disabled={busy !== null}>Talebi kapat</button>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ErrorBox, RequireBuyer } from "@/components/ui";
+import { AiModeNav } from "../ajan/modes";
 import { api, errMsg } from "@/lib/api";
 
 type Metric = "kapanis" | "sorunsuz" | "termin" | "hiz" | "esneklik" | "yaraticilik" | "cesitlilik" | "buyukSiparis" | "guven" | "fiyat";
@@ -297,6 +298,7 @@ function Match() {
 
   return (
     <div className="mt-page">
+      <AiModeNav current="eslestir" />
       <div className="mt-hero">
         <div className="eyebrow">Mobilya hırdavatı · Akıllı satıcı eşleştirme</div>
         <h1>Ne lazım, nasıl bir satıcı istiyorsun? Kendi dilinle yaz.</h1>

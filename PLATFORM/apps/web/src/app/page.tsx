@@ -317,22 +317,20 @@ function UserCard() {
       <div className="panel user-card">
         <span className="eyebrow">Satıcı görünümü</span>
         <h3 style={{ margin: "6px 0 10px", fontSize: 20 }}>{me.org.legalName}</h3>
-        <p className="muted">Bu sayfa alıcıların gördüğü vitrin. Siparişler, talepler ve finans Satıcı Merkezi’nde.</p>
+        <p className="muted">Bu sayfa alıcıların gördüğü vitrin. Siparişler, ürünler ve finans Firmam’da; alıcı talepleri solda.</p>
         <Link href="/satici" className="btn btn-primary btn-block">
-          Satıcı Merkezi’ne git
+          Firmam’a git
         </Link>
-        <Link href="/satici/teklifler" className="btn btn-block" style={{ marginTop: 8 }}>
-          Alıcı taleplerini gör
-        </Link>
+
       </div>
     );
 
   const first = (me.user?.fullName ?? me.org.legalName).split(" ")[0];
   const quick: { href: string; icon: IconName; label: string; n?: number }[] = [
-    { href: "/sepet", icon: "cart", label: "Sepet", n: lines.length },
-    { href: "/hesabim/siparisler", icon: "box", label: "Siparişler" },
+    { href: "/hesabim/teklifler", icon: "quote", label: "Taleplerim" },
+    { href: "/hesabim/siparisler", icon: "box", label: "Siparişlerim" },
     { href: "/hesabim/favoriler", icon: "heart", label: "Favoriler" },
-    { href: "/hesabim/teklifler", icon: "quote", label: "Teklif iste" },
+    { href: "/sepet", icon: "cart", label: "Sepet", n: lines.length },
   ];
   return (
     <div className="panel user-card">
@@ -349,11 +347,8 @@ function UserCard() {
           </Link>
         ))}
       </div>
-      <Link href="/ajan" className="btn btn-primary btn-block" style={{ marginTop: 12 }}>
-        <Icon name="spark" size={16} /> Ajana ihtiyacını yaz
-      </Link>
-      <Link href="/hesabim" className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 4 }}>
-        Hesabım →
+      <Link href="/hesabim" className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 10 }}>
+        Firmam →
       </Link>
     </div>
   );

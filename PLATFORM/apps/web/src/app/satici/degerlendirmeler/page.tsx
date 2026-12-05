@@ -48,7 +48,7 @@ export default function SellerReviews() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Müşteri" title="Değerlendirme" accent="karnesi" />
+      <PageHead eyebrow="Firmam · Müşteri" title="Değerlendirme" accent="karnesi" />
       <ErrorBox error={error} />
       <div className="kpi-grid">
         <Kpi

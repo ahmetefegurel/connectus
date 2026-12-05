@@ -27,7 +27,7 @@ function SellerOrders() {
   return (
     <div className="stack">
       <div>
-        <div className="eyebrow">Satıcı paneli</div>
+        <div className="eyebrow">Firmam · Satışlar</div>
         <h1>
           Siparişler <span className="serif">gelen</span>
         </h1>

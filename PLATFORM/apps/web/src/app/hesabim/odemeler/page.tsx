@@ -25,7 +25,7 @@ export default function BuyerPayments() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Hesabım · Finans" title="Ödemeler &" accent="cüzdan" />
+      <PageHead eyebrow="Firmam · Finans" title="Ödemeler &" accent="cüzdan" />
       <ErrorBox error={sum.error ?? tx.error} />
 
       <div className="kpi-grid">

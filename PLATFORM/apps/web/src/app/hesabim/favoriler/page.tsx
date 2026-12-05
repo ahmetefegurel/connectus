@@ -47,7 +47,7 @@ export default function BuyerFavorites() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Hesabım · Alışveriş" title="Favori" accent="ürünler" />
+      <PageHead eyebrow="Firmam · Alışveriş" title="Favori" accent="ürünler" />
       <p className="subtle">Favoriler bu tarayıcıda saklanır; başka cihazda görünmez.</p>
       {!items && <div className="empty">Yükleniyor…</div>}
       {items && items.length === 0 && (

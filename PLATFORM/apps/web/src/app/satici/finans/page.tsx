@@ -13,7 +13,7 @@ export default function SellerBalance() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Finans" title="Bakiye ve" accent="hakediş">
+      <PageHead eyebrow="Firmam · Finans" title="Bakiye ve" accent="hakediş">
         <Link className="btn" href="/satici/finans/islemler">İşlem geçmişini aç</Link>
       </PageHead>
       <ErrorBox error={error} />

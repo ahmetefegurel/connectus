@@ -138,7 +138,7 @@ export default function ProfileAi() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · AI" title="Profil ve" accent="belgeler" />
+      <PageHead eyebrow="Firmam · AI" title="Profil ve" accent="belgeler" />
       <p className="subtle" style={{ margin: 0 }}>
         Alıcı talepleri; kapasitenize, minimum siparişinize, terminize ve belgelerinize göre size eşleşir. Asistanla birkaç dakikada doldurun,
         belgenizi yükleyin: AI belgeyi okur, kurallar profilinizle tutarlılığını kontrol eder, güven skorunuz güncellenir.

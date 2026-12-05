@@ -22,7 +22,7 @@ export default function SellerAnalytics() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Mağaza" title="Satış" accent="analizi" />
+      <PageHead eyebrow="Firmam · Mağaza" title="Satış" accent="analizi" />
       <ErrorBox error={error} />
       <div className="kpi-grid">
         <Kpi label="Ciro (30 gün)" value={s ? formatTL(s.last30Days.gross) : "…"} hint={s ? change(s.last30Days.gross, s.previous30Days.gross) : undefined} />

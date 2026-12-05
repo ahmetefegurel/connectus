@@ -14,6 +14,8 @@ export interface DashItem {
   /** Panel dışına çıkan bağlantı */
   external?: boolean;
   count?: number;
+  /** Aynı menü öğesinin kapsadığı diğer sayfalar (ör. Ürün ekle → katalog aktar) */
+  also?: string[];
 }
 export interface DashGroup {
   label: string;
@@ -37,8 +39,9 @@ export function DashboardShell({ title, groups, children }: { title: string; gro
   const { me } = useAuth();
   // En uzun eşleşen bağlantı aktif olur (ör. /satici/finans/islemler, /satici/finans'ı ezmesin)
   const all = groups.flatMap((g) => g.items).filter((i) => !i.external);
+  const hit = (h: string, exact?: boolean) => (exact ? path === h : path === h || path.startsWith(h + "/"));
   const activeHref = all
-    .filter((i) => (i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/")))
+    .filter((i) => hit(i.href, i.exact) || (i.also ?? []).some((a) => hit(a)))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
   return (
@@ -72,6 +75,23 @@ export function DashboardShell({ title, groups, children }: { title: string; gro
       </aside>
       <div className="dash-main">{children}</div>
     </div>
+  );
+}
+
+/** Aynı konunun alt sayfaları arasında geçiş (sol menüde tek öğe, sayfada sekme) */
+export function SubTabs({ items }: { items: { href: string; label: string; exact?: boolean }[] }) {
+  const path = usePathname();
+  return (
+    <nav className="chips subtabs" aria-label="Alt sayfalar">
+      {items.map((i) => {
+        const on = i.exact ? path === i.href : path === i.href || path.startsWith(i.href + "/");
+        return (
+          <Link key={i.href} href={i.href} className={`chip${on ? " active" : ""}`} aria-current={on ? "page" : undefined}>
+            {i.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 

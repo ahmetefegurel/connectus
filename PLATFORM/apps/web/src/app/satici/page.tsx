@@ -85,7 +85,7 @@ export default function SellerOverview() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Satıcı Merkezi · Genel bakış" title="Mağazanız" accent="bugün">
+      <PageHead eyebrow="Firmam · Genel bakış" title="Mağazanız" accent="bugün">
         <Link className="btn btn-primary" href="/satici/urun-ekle">Fotoğraftan ürün ekle</Link>
       </PageHead>
       <ErrorBox error={stats.error ?? fin.error} />

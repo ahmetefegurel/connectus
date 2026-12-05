@@ -265,7 +265,7 @@ function BuyerRfqs() {
   const { data, error, reload } = useLoad<MyRfq[]>("/rfqs/mine");
   return (
     <div className="stack">
-      <PageHead eyebrow="Hesabım · Alımlar" title="Teklif" accent="talepleri" />
+      <PageHead eyebrow="Taleplerim" title="Teklif" accent="talepleri" />
       <p className="subtle">Bir kez yaz, ilgili satıcılar teklif versin. AI talebini yapılandırır, uygun üreticileri skorlar ve elenenlerin nedenini gösterir; teklifleri yan yana karşılaştırıp en uygununu seçin.</p>
       <RfqForm onCreated={reload} />
       <ErrorBox error={error} />

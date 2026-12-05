@@ -98,7 +98,7 @@ export default function SellerProducts() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Satıcı Merkezi · Katalog" title="Ürünlerim" accent="vitrin">
+      <PageHead eyebrow="Firmam · Katalog" title="Ürünlerim" accent="vitrin">
         <button className="btn" disabled={busy || !data?.length} onClick={confirm}>
           {busy ? "Teyit ediliyor…" : "Fiyatları ve stokları teyit et"}
         </button>

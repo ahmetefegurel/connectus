@@ -1,7 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DashboardShell, type DashGroup } from "@/components/dashboard";
+import { usePathname } from "next/navigation";
+import { DashboardShell, SubTabs, type DashGroup } from "@/components/dashboard";
 import { RequireRole } from "@/components/ui";
 import "../dashboard.css";
 
@@ -9,41 +10,51 @@ const GROUPS: DashGroup[] = [
   {
     label: "Alışveriş",
     items: [
-      { href: "/hesabim", label: "Genel Bakış", exact: true },
+      { href: "/hesabim", label: "Genel bakış", exact: true },
       { href: "/hesabim/siparisler", label: "Siparişlerim" },
-      { href: "/hesabim/teklifler", label: "Teklif Talepleri" },
       { href: "/hesabim/favoriler", label: "Favoriler" },
     ],
   },
   {
-    label: "Finans",
-    items: [
-      { href: "/hesabim/odemeler", label: "Ödemeler ve Cüzdan" },
-      { href: "/hesabim/faturalar", label: "Faturalarım" },
-    ],
+    label: "Para",
+    items: [{ href: "/hesabim/odemeler", label: "Ödemeler ve faturalar", also: ["/hesabim/faturalar"] }],
   },
   {
-    label: "İletişim",
+    label: "Firma",
     items: [
-      { href: "/mesajlar", label: "Mesajlar", external: true },
+      { href: "/hesabim/firma", label: "Firma ve adresler", also: ["/hesabim/adresler"] },
       { href: "/hesabim/degerlendirmeler", label: "Değerlendirmelerim" },
-    ],
-  },
-  {
-    label: "Hesap",
-    items: [
-      { href: "/hesabim/firma", label: "Firma Bilgileri" },
-      { href: "/hesabim/adresler", label: "Adreslerim" },
     ],
   },
 ];
 
+/** Sol menüde ayrı yer alan sayfalar (Taleplerim) Firmam menüsü olmadan tam genişlikte açılır */
+const FULL_WIDTH = ["/hesabim/teklifler"];
+const PAY_TABS = [
+  { href: "/hesabim/odemeler", label: "Ödemeler ve cüzdan" },
+  { href: "/hesabim/faturalar", label: "Faturalar" },
+];
+const ORG_TABS = [
+  { href: "/hesabim/firma", label: "Firma bilgileri" },
+  { href: "/hesabim/adresler", label: "Adresler" },
+];
+
+function BuyerShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  if (FULL_WIDTH.some((p) => path === p || path.startsWith(p + "/"))) return <>{children}</>;
+  const tabs = PAY_TABS.some((t) => path.startsWith(t.href)) ? PAY_TABS : ORG_TABS.some((t) => path.startsWith(t.href)) ? ORG_TABS : null;
+  return (
+    <DashboardShell title="Firmam" groups={GROUPS}>
+      {tabs && <SubTabs items={tabs} />}
+      {children}
+    </DashboardShell>
+  );
+}
+
 export default function BuyerAccountLayout({ children }: { children: ReactNode }) {
   return (
     <RequireRole roles={["BUYER"]}>
-      <DashboardShell title="Hesabım" groups={GROUPS}>
-        {children}
-      </DashboardShell>
+      <BuyerShell>{children}</BuyerShell>
     </RequireRole>
   );
 }

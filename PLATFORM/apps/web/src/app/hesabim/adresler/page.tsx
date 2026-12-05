@@ -64,7 +64,7 @@ export default function BuyerAddresses() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Hesabım · Hesap" title="Teslimat" accent="adresleri">
+      <PageHead eyebrow="Firmam · Hesap" title="Teslimat" accent="adresleri">
         {editing === null && <button className="btn btn-primary" onClick={() => startEdit()}>Yeni adres ekle</button>}
       </PageHead>
       <p className="subtle">Adres defteri bu tarayıcıda saklanır. Ödeme adımında adresi siparişe ayrıca girersiniz.</p>

@@ -16,7 +16,7 @@ export default function BuyerOverview() {
 
   return (
     <div className="stack-lg">
-      <PageHead eyebrow="Hesabım · Genel bakış" title="Hoş geldiniz," accent={me?.user.fullName.split(" ")[0]} />
+      <PageHead eyebrow="Firmam · Genel bakış" title="Hoş geldiniz," accent={me?.user.fullName.split(" ")[0]} />
       <ErrorBox error={sum.error ?? orders.error} />
 
       <div className="kpi-grid">

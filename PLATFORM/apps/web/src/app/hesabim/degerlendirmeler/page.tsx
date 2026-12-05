@@ -79,7 +79,7 @@ export default function BuyerReviews() {
 
   return (
     <div className="stack">
-      <PageHead eyebrow="Hesabım · İletişim" title="Siparişlerinizi" accent="puanlayın" />
+      <PageHead eyebrow="Firmam · İletişim" title="Siparişlerinizi" accent="puanlayın" />
       <p className="muted" style={{ maxWidth: "70ch" }}>
         Tamamlanan siparişlerinizi ürün kalitesi, satıcı iletişimi ve teslimat açısından puanlayın. Puanlar satıcının mağaza sayfasında görünür;
         firma adınız kısaltılarak gösterilir.
