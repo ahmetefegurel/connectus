@@ -27,6 +27,7 @@ create table if not exists manufacturer_profiles (
   embedding    vector({{EMBED_DIM}}),
   trust_score  integer not null default 0,
   published    boolean not null default false,
+  demo_offer   jsonb,                        -- yalnızca tohum: talebe uyarsa eklenen örnek teklif
   updated_at   timestamptz not null default now()
 );
 

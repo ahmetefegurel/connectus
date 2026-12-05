@@ -15,7 +15,10 @@ export function matchFacts(req: MatchRequest, m: Manufacturer): string[] {
     facts.push(`Aylık kapasite ${fmt(f.aylik_kapasite)} adet, talebin ${(f.aylik_kapasite / demand).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} katı`);
   }
   const certs = (f.sertifikalar ?? []).filter((c) => req.certifications.includes(c));
-  if (certs.length) facts.push(`${certs.map((c) => CERT_LABEL[c]).join(", ")} sertifikası beyan edilmiş`);
+  const verified = certs.filter((c) => m.verifiedDocs?.includes(c));
+  const declaredOnly = certs.filter((c) => !m.verifiedDocs?.includes(c));
+  if (verified.length) facts.push(`${verified.map((c) => CERT_LABEL[c]).join(", ")} belgesi AI kontrolünden geçti`);
+  if (declaredOnly.length) facts.push(`${declaredOnly.map((c) => CERT_LABEL[c]).join(", ")} sertifikası beyan edilmiş`);
   if (f.termin_gun != null) facts.push(`Termin ${f.termin_gun} gün${req.leadTimeDays ? ` (talep ${req.leadTimeDays})` : ""}`);
   if (f.moq != null) facts.push(`Minimum sipariş ${fmt(f.moq)}`);
   if (f.ihracat_ulkeleri?.length) facts.push(`İhracat: ${f.ihracat_ulkeleri.join(", ")}`);

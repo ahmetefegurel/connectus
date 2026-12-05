@@ -44,7 +44,12 @@
    },
    "published": true,
    "persona": null,
-   "identity_verified": true
+   "identity_verified": true,
+   "demo_teklif": {
+    "birim_fiyat_tl": 96,
+    "termin_gun": 35,
+    "not": "Baskı dahil, numune 5 iş günü."
+   }
   },
   {
    "slug": "pamukkusu",
@@ -90,7 +95,12 @@
    },
    "published": true,
    "persona": null,
-   "identity_verified": true
+   "identity_verified": true,
+   "demo_teklif": {
+    "birim_fiyat_tl": 89,
+    "termin_gun": 40,
+    "not": "3.000 adetin altında fiyat değişir."
+   }
   },
   {
    "slug": "incir-tekstil",

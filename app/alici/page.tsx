@@ -1,6 +1,7 @@
 "use client";
 
 import { Shell } from "@/components/shell";
+import Link from "next/link";
 import { useState } from "react";
 import type { StepMeta } from "@/lib/ai/rfq";
 import type { RfqPipelineResult } from "@/lib/rfq/pipeline";
@@ -33,7 +34,7 @@ export default function BuyerPage() {
   }
 
   return (
-    <Shell who="Kerem · Kuzey Basic Giyim (alıcı)">
+    <Shell who="Kerem · Kuzey Basic Giyim (alıcı)" nav={[{ href: "/alici", label: "Yeni talep" }, { href: "/alici/teklifler", label: "Teklifler" }]}>
       <h1 className="text-2xl font-semibold tracking-tight">Ne üretilmesini istiyorsun?</h1>
       <p className="mt-1 text-neutral-600">Tek cümleyle yaz: ürün, miktar, sertifika, teslim yeri ve süre.</p>
 
@@ -86,7 +87,7 @@ function LoadingState() {
 function Results({ res }: { res: RfqPipelineResult }) {
   const r = res.rfq;
   const chips: [string, string | null][] = [
-    ["Ürün", [r.urun, r.urunDetay].filter(Boolean).join(" · ")],
+    ["Ürün", [r.urun.charAt(0).toLocaleUpperCase("tr-TR") + r.urun.slice(1), r.urunDetay].filter(Boolean).join(" · ")],
     ["Miktar", r.miktar != null ? `${nf.format(r.miktar)} ${r.birim}${PERIOD[r.periyot]}` : null],
     ["Sertifika", r.sertifikalar.length ? r.sertifikalar.map((c) => CERT[c] ?? c).join(", ") : null],
     ["Teslim", r.teslimSehri],
@@ -203,7 +204,12 @@ function Results({ res }: { res: RfqPipelineResult }) {
         </details>
       )}
 
-      <p className="text-xs text-neutral-500">Toplam {res.totalMs} ms · talep no {res.rfqId.slice(0, 8)}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-neutral-500">Toplam {res.totalMs} ms · talep no {res.rfqId.slice(0, 8)}</p>
+        <Link href="/alici/teklifler" className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white">
+          Teklifleri gör →
+        </Link>
+      </div>
     </div>
   );
 }

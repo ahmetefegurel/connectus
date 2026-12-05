@@ -1,6 +1,6 @@
 # ConnectUs · İlerleme
 
-_Son güncelleme: 5 Ara 14:35_
+_Son güncelleme: 5 Ara 15:10_
 
 **Ne:** Tekstil üreticilerini (İstanbul + Bursa) doğrulayıp alıcıyla eşleştiren B2B web uygulaması. Case **A3: Economy & Productivity**.
 **Demo:** Ayşe (üretici) ürünlerini yazar, sohbetle profilini doldurur, belge yükler → Kerem (alıcı) tek cümle talep yazar, Ayşe'yi uygun üreticiler arasında görür → teklif.
@@ -15,11 +15,12 @@ _Son güncelleme: 5 Ara 14:35_
 - S4 üretici ekranı: ürün → HS, keşif sohbeti (5 tool), canlı profil, yayına alma
 - Karanlık modda okunmama düzeltildi
 - S5 belge analizi: yükleme (Storage), görselden bilgi (DocExtract), 7 tutarlılık kuralı, güven skoru 50 → 100, alıcı kartında "AI kontrolünden geçti" rozeti; 3 örnek belge (biri tutarsız + gömülü talimat)
+- S6 teklif akışı: Ayşe isimsiz talebi görür ve teklif verir (/uretici/talepler); Kerem teklifleri tabloda karşılaştırır (/alici/teklifler); 2 rakip teklif tohumdan, "örnek teklif" etiketli
+- **Demo döngüsü uçtan uca çalışıyor** (modelsiz, yedeklerle): sertifika sonrası Ayşe aramada 1. sırada
 
 ## Sırada
 - [ ] **Model erişimi** (Vercel kart + bütçe) → `npm run smoke`, `npm run embed` — 20:00'den önce şart
 - [ ] Vercel deploy (isteğe bağlı, ücretsiz) — akşam
-- [ ] S6 teklif akışı
 - [ ] S7 şeffaflık paneli
 - [ ] S8 sağlamlaştırma · S10 README · deck
 

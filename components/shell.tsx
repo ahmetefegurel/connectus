@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 // Tüm demo ekranlarının kabuğu. Renkler burada sabit: sistem karanlık modda olsa da
 // zemin açık, yazı koyu kalır (globals.css'teki prefers-color-scheme ayarından etkilenmez).
-export function Shell({ children, who, wide = false }: { children: ReactNode; who?: string; wide?: boolean }) {
+export function Shell({ children, who, wide = false, nav = [] }: { children: ReactNode; who?: string; wide?: boolean; nav?: { href: string; label: string }[] }) {
   return (
     <div className="min-h-screen w-full bg-stone-50 text-neutral-900 [color-scheme:light]">
       <header className="border-b border-neutral-200 bg-white">
@@ -12,7 +12,14 @@ export function Shell({ children, who, wide = false }: { children: ReactNode; wh
             <span className="grid h-7 w-7 place-items-center rounded-md bg-neutral-900 text-xs font-bold text-white">CU</span>
             ConnectUs
           </Link>
-          {who && <span className="text-sm text-neutral-600">{who}</span>}
+          <div className="flex items-center gap-5">
+            {nav.map((n) => (
+              <Link key={n.href} href={n.href} className="text-sm font-medium text-neutral-700 hover:text-neutral-900">
+                {n.label}
+              </Link>
+            ))}
+            {who && <span className="text-sm text-neutral-600">{who}</span>}
+          </div>
         </div>
       </header>
       <main className={`mx-auto w-full px-6 py-10 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>{children}</main>

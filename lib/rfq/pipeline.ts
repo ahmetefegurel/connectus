@@ -5,6 +5,7 @@ import { formatHs, suggestHs, type HsCandidate, type HsPick } from "@/lib/ai/hs"
 import { parseRfq, type StepMeta } from "@/lib/ai/rfq";
 import type { Rfq } from "@/lib/ai/schemas";
 import { db } from "@/lib/db";
+import { addSampleOffers } from "@/lib/offers";
 import { runMatching, type MatchResult, type RejectedResult } from "@/lib/match/engine";
 import type { MatchRequest } from "@/lib/match/types";
 
@@ -83,6 +84,7 @@ export async function runRfqPipeline(text: string, buyerOrgId?: string | null): 
     rfqSummary: rfqSummary(parsed.rfq, hs.picks),
     rfqEmbedding: embedding,
   });
+  await addSampleOffers(row.id, matched.matches.map((m) => m.orgId));
 
   return {
     rfqId: row.id,
