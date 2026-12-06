@@ -180,3 +180,7 @@
 .or-divider { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 13px; font-weight: 600; }
 .or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
 @media (max-width: 900px) { .rfq-ai-ex { grid-template-columns: 1fr; } }
+.aimode-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.aimode-row .aimode-count { top: 50%; transform: translateY(-50%); right: 16px; }
+@media (max-width: 700px) { .aimode-row.cols-3 { grid-template-columns: 1fr; } }
+.aimode-row .aimode-tab.active .aimode-count { background: var(--copper); color: var(--copper-ink); }

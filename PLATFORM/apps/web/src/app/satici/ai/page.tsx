@@ -90,7 +90,7 @@ export default function SellerAi() {
         notları Muse Glimmer yazar (model yoksa kural yedeği). Her çağrı üst menüdeki AI panelinde görünür.
       </p>
 
-      <div className="aimode-tabs">
+      <div className="aimode-tabs aimode-row cols-3" role="tablist" aria-label="AI asistan">
         {TABS.map((t) => (
           <button key={t.k} className={`aimode-tab${tab === t.k ? " active" : ""}`} onClick={() => setTab(t.k)} aria-pressed={tab === t.k}>
             <span className="aimode-ico"><Icon name={t.icon} size={20} /></span>
