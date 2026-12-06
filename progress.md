@@ -21,6 +21,7 @@ _Son güncelleme: 5 Ara 19:50_
 - Gereksizler silindi: eski katalog fotoğrafları (398 dosya, ~42 MB), tekstil/gıda tohum dosyaları, eski kök uygulama
 - **KVKK:** yasal metinler (`/yasal`: Aydınlatma, Açık Rıza, Üyelik, Çerez, Ticari İleti), kayıtta zorunlu onaylar + isteğe bağlı açık rızalar (varsayılan kapalı), "Gizlilik ve izinler" ekranı (aç/kapat + geçmiş), onay kayıtları silinmeyen tabloda. Yapay zekâ rızası yoksa modele hiç gidilmez (ajan ekranında tek tık rıza kartı); sohbet analizi iki tarafın da rızasıyla. Çerez bilgilendirmesi, sayfa altı yasal bağlantılar. Şirket bilgileri `packages/shared/src/legal.ts` içinde köşeli parantezle bekliyor; metinler avukata onaylatılmalı
 - CORS düzeltmesi: tarayıcıdan PUT/PATCH engelleniyordu (satıcı IBAN ve stok güncelleme dahil)
+- **Güvenlik:** OWASP API Top 10 / ASVS / PCI DSS'e göre 77 uç incelendi, canlı saldırı denendi. Düzeltildi: istek sınırı (giriş, kayıt, teslim PIN'i, AI), ücretsiz paket yükseltme, `NODE_ENV` unutulunca açık kalan ödeme simülasyonu, aynı vergi no ile kendi ürününü alma, kapanmış talep sızıntısı, CORS, güvenlik başlıkları, JWT algoritması, giriş zamanlama sızıntısı. `docs/GUVENLIK.md`
 
 ## Sırada
 - [ ] Model anahtarı (`.env`: `AI_*` Muse, `AI_FALLBACK_*` Claude) → gerçek modelle bir tur dene

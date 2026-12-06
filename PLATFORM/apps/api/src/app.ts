@@ -6,6 +6,7 @@ import jwt from "@fastify/jwt";
 import { DEFAULT_FEE_CONFIG, type FeeConfig } from "@tedarikhub/shared";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
+import { registerSecurity } from "./lib/security";
 import type { Db } from "./db/client";
 import type { Integrations } from "./integrations";
 import { aiRoutes } from "./modules/ai/routes";
@@ -65,8 +66,14 @@ export async function buildApp(opts: {
   enableDevRoutes?: boolean;
   logger?: boolean;
   llm?: Llm | null;
+  /** İstek sınırlama (main.ts açar; testler kendi kuralını sınar) */
+  rateLimit?: boolean;
+  production?: boolean;
+  /** İzinli tarayıcı kökenleri; boşsa geliştirmede hepsi, prod'da hiçbiri */
+  corsOrigins?: string[];
+  trustProxy?: boolean;
 }) {
-  const app = Fastify({ logger: opts.logger ?? false });
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false });
   app.decorate("ctx", {
     db: opts.db,
     integrations: opts.integrations,
@@ -77,8 +84,15 @@ export async function buildApp(opts: {
   } satisfies AppContext);
 
   // @fastify/cors varsayılanı yalnızca GET/HEAD/POST; PUT/PATCH/DELETE de tarayıcıdan çağrılıyor
-  await app.register(cors, { origin: true, methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] });
-  await app.register(jwt, { secret: opts.jwtSecret, sign: { expiresIn: "7d" } });
+  // Belirteç çerezde değil Authorization başlığında taşındığı için CSRF yüzeyi yok; yine de prod'da yalnızca kendi sitemiz
+  const origins = opts.corsOrigins ?? [];
+  await app.register(cors, {
+    origin: origins.length ? origins : !opts.production,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  });
+  // Algoritma sabit: başlıkta "none" ya da başka algoritma ile gelen belirteç reddedilir
+  await app.register(jwt, { secret: opts.jwtSecret, sign: { expiresIn: "7d", algorithm: "HS256" }, verify: { algorithms: ["HS256"] } });
+  registerSecurity(app, { rateLimit: opts.rateLimit ?? false, production: opts.production ?? false });
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ZodError) {

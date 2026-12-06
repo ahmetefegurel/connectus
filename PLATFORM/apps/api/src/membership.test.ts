@@ -29,7 +29,8 @@ async function login(key: string, email: string) {
 beforeAll(async () => {
   handle = await createDb();
   await seed(handle.db);
-  app = await buildApp({ db: handle.db, integrations: mockIntegrations(), jwtSecret: "test" });
+  // Demo modu (mock PSP): ücretli paket ücreti tahsil edilmiş sayılır
+  app = await buildApp({ db: handle.db, integrations: mockIntegrations(), jwtSecret: "test", enableDevRoutes: true });
   await login("buyer", DEMO_ACCOUNTS.buyer);
   await login("s1", DEMO_ACCOUNTS.seller1);
   await login("s2", DEMO_ACCOUNTS.seller2);

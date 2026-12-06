@@ -31,6 +31,15 @@ export async function assertCanQuote(db: DbOrTx, orgId: string, now: Date) {
 
 export async function membershipRoutes(app: FastifyInstance) {
   const { db, clock } = app.ctx;
+  /**
+   * Ücretli paket ancak ödeme alınabiliyorsa açılır. Demo/geliştirmede (mock PSP) ücret tahsil edilmiş sayılır;
+   * gerçek ortamda PSP abonelik entegrasyonu gelene kadar ücretli pakete geçiş kapalıdır (ücretsiz yükseltme açığı).
+   */
+  const assertPaymentAvailable = (paid: boolean) => {
+    if (paid && !app.ctx.enableDevRoutes) {
+      throw new AppError(503, "SUBSCRIPTION_PAYMENT_UNAVAILABLE", "Ücretli paketler ödeme altyapısı bağlanınca açılacak.");
+    }
+  };
 
   app.get("/membership/plans", async () => MEMBERSHIP_PLANS);
 
@@ -74,6 +83,7 @@ export async function membershipRoutes(app: FastifyInstance) {
     const body = z.object({ tier: z.enum(["BASLANGIC", "GUMUS", "ALTIN"]), period: z.enum(["MONTHLY", "YEARLY"]).default("MONTHLY") }).parse(req.body);
     const plan = planFor(body.tier as MembershipTier);
     const now = clock.now();
+    assertPaymentAvailable(plan.monthlyPrice > 0);
     const renewsAt = plan.monthlyPrice === 0 ? null : new Date(now.getTime() + (body.period === "YEARLY" ? 365 : 30) * 86_400_000);
     // Demo: üyelik ücreti kayıtlı kartla tahsil edilmiş sayılır (gerçekte PSP abonelik API'si)
     const [u] = await db
@@ -111,6 +121,7 @@ export async function membershipRoutes(app: FastifyInstance) {
     const plan = buyerPlanFor(body.tier);
     const now = clock.now();
     const free = plan.monthlyPrice === 0;
+    assertPaymentAvailable(!free);
     const renewsAt = free ? null : new Date(now.getTime() + (body.period === "YEARLY" ? 365 : 30) * 86_400_000);
     // Demo: ücret kayıtlı kartla tahsil edilmiş sayılır
     const [u] = await db

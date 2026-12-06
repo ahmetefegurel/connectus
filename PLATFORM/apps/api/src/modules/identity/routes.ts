@@ -1,7 +1,7 @@
 import { detectTaxId } from "@tedarikhub/shared";
 import { OPTIONAL_CONSENTS, type ConsentKind } from "@tedarikhub/shared";
 import { recordConsent } from "../consent/service";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../../app";
@@ -29,7 +29,9 @@ const registerSchema = z.object({
   consents: z.object({ ai_yurtdisi: z.boolean(), sohbet_analizi: z.boolean(), ticari_ileti: z.boolean() }).partial().optional(),
 });
 
-const loginSchema = z.object({ email: z.string().min(1), password: z.string() });
+/** Var olmayan kullanıcıda karşılaştırılan sahte özet (zamanlama ile kullanıcı sızdırmamak için) */
+const DUMMY_HASH = "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(86) + "==";
+const loginSchema = z.object({ email: z.string().min(1).max(320), password: z.string().max(200) });
 
 /**
  * YALNIZCA GELİŞTİRME (enableDevRoutes): hızlı test girişleri. Prod'da kapalı.
@@ -69,7 +71,8 @@ export async function identityRoutes(app: FastifyInstance) {
     if (!taxpayer.active) {
       throw badRequest("TAXPAYER_NOT_ACTIVE", "GİB kayıtlarında aktif mükellefiyet bulunamadı");
     }
-    const existingUser = await db.query.users.findFirst({ where: eq(users.email, body.email) });
+    body.email = body.email.trim().toLowerCase();
+    const existingUser = await db.query.users.findFirst({ where: sql`lower(${users.email}) = ${body.email}` });
     if (existingUser) throw conflict("EMAIL_TAKEN", "Bu e-posta ile kayıtlı bir hesap var");
 
     const passwordHash = await hashPassword(body.password);
@@ -131,8 +134,10 @@ export async function identityRoutes(app: FastifyInstance) {
       const o = u && (await db.query.organizations.findFirst({ where: eq(organizations.id, u.orgId) }));
       if (u && o) return { token: app.jwt.sign({ userId: u.id, orgId: o.id, orgType: o.type, role: u.role }), orgType: o.type };
     }
-    const user = await db.query.users.findFirst({ where: eq(users.email, body.email.trim()) });
-    if (!user || !(await verifyPassword(body.password, user.passwordHash))) {
+    const user = await db.query.users.findFirst({ where: sql`lower(${users.email}) = ${body.email.trim().toLowerCase()}` });
+    // Kullanıcı yoksa da aynı süre harca: yanıt süresinden kayıtlı e-posta çıkarılamasın
+    const ok = await verifyPassword(body.password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !ok) {
       throw new AppError(401, "INVALID_CREDENTIALS", "E-posta veya şifre hatalı");
     }
     const org = await db.query.organizations.findFirst({ where: eq(organizations.id, user.orgId) });

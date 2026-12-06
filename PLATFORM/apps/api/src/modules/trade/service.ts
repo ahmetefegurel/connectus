@@ -134,7 +134,11 @@ export async function createCheckout(
 ) {
   const { db, integrations, clock } = ctx;
   const priced = await priceCart(db, input.items);
-  if (priced.sellerGroups.some((g) => g.seller.id === actor.orgId)) {
+  // Aynı vergi numarasıyla açılmış alıcı hesabından kendi ürününü almak (sahte sipariş, güven puanı şişirme) engellenir
+  const sellerIds = priced.sellerGroups.map((g) => g.seller.id);
+  const parties = await db.select({ id: organizations.id, taxId: organizations.taxId }).from(organizations).where(inArray(organizations.id, [actor.orgId, ...sellerIds]));
+  const buyerTax = parties.find((p) => p.id === actor.orgId)?.taxId;
+  if (sellerIds.includes(actor.orgId) || parties.some((p) => p.id !== actor.orgId && buyerTax && p.taxId === buyerTax)) {
     throw badRequest("SELF_PURCHASE", "Kendi ürününüzü satın alamazsınız");
   }
   const charge = quoteBuyerCharge(priced.totals.gross, input.method, input.installments);

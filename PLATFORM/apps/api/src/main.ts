@@ -38,5 +38,9 @@ const app = await buildApp({
   enableDevRoutes: config.enableDevRoutes,
   logger: true,
   llm: llmFromEnv(),
+  rateLimit: true,
+  production: config.production,
+  corsOrigins: config.corsOrigins,
+  trustProxy: config.trustProxy,
 });
 await app.listen({ port: config.port, host: "0.0.0.0" });

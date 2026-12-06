@@ -300,6 +300,10 @@ Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri i
 
 Yayından önce: köşeli parantezli şirket bilgileri doldurulmalı, metinler hukuk danışmanına onaylatılmalı, saklama sürelerini uygulayan silme işi ve İYS kaydı eklenmeli.
 
+## Güvenlik
+
+OWASP API Security Top 10, ASVS ve PCI DSS kapsamına göre gözden geçirildi. Kart bilgisi sunucuya hiç gelmez (ödeme sayfası PSP'de). Fiyat ve yetki kararları sunucuda; tüm uçlar firma bazında yetkili. İstek sınırı (giriş, kayıt, teslim PIN'i, yapay zekâ), güvenlik başlıkları, sabit belirteç algoritması, prod'da kapalı geliştirme uçları. Bulgular, düzeltmeler ve açık kalanlar: [docs/GUVENLIK.md](docs/GUVENLIK.md); testler `apps/api/src/security.test.ts`.
+
 ## Canlıya çıkmadan önce yapılacaklar
 
 - [ ] **PSP seçimi ve gerçek adaptör** (`PspAdapter`): alt üye işyeri, sanal IBAN, kısmi iade, webhook imzası. PSP çağrıları şu an DB transaction'ı içinde: gerçek entegrasyonda idempotency key + outbox deseni gerekir
@@ -313,7 +317,7 @@ Yayından önce: köşeli parantezli şirket bilgileri doldurulmalı, metinler h
 - [ ] Arama: katalog büyüyünce aynı analiz zinciriyle Meilisearch/Typesense/OpenSearch'e taşıma (şu an bellek içi BM25, ~2000 ürüne kadar)
 - [ ] Üyelik: PSP abonelik API'si, otomatik yenileme ve fatura
 - [ ] Katalog aktarma: büyük kataloglar için arka plan işi ve ilerleme, ürün görsellerinin kendi depomuza kopyalanması, taranmış PDF'de sayfa → görsel dönüşümü
-- [ ] Rate limiting, refresh token, şifre sıfırlama, e-posta/SMS doğrulama
+- [ ] Refresh token, şifre sıfırlama, e-posta/SMS doğrulama, stok ayırma, ödeme isteğinde tekrar anahtarı (ayrıntı: [docs/GUVENLIK.md](docs/GUVENLIK.md))
 
 ## Lisans
 

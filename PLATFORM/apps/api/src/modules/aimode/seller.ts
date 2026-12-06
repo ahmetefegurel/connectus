@@ -85,6 +85,11 @@ const noteSchema = z.object({ not: z.string().max(500).describe("Teklife eklenec
 export async function suggestOffer(db: DbOrTx, llm: Llm | null, orgId: string, rfqId: string) {
   const rfq = await db.query.rfqs.findFirst({ where: eq(rfqs.id, rfqId) });
   if (!rfq) throw notFound("Teklif talebi");
+  // GET /rfqs/:id ile aynı kural: kapanmış talebi yalnızca teklif vermiş satıcı görür
+  if (rfq.status !== "OPEN") {
+    const quoted = await db.query.rfqQuotes.findFirst({ where: and(eq(rfqQuotes.rfqId, rfq.id), eq(rfqQuotes.sellerOrgId, orgId)) });
+    if (!quoted) throw notFound("Teklif talebi");
+  }
   const [me] = await loadSellers(db, { onlyOrgIds: [orgId] });
   if (!me) throw notFound("Satıcı");
   const req = rfqToRequest(rfq);
