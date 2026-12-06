@@ -56,7 +56,7 @@ export function PlansGrid({
         const isCurrent = current === p.tier;
         const featured = p.tier === "ALTIN";
         return (
-          <div key={p.tier} className={`plan${featured ? " plan-featured copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
+          <div key={p.tier} className={`plan${featured ? " plan-featured plan-gold copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
             <div className="row-between">
               <span className="eyebrow">{p.tagline}</span>
               {isCurrent && <span className="badge badge-ok">Mevcut paket</span>}
@@ -173,7 +173,7 @@ export function BuyerPlansGrid({
         const featured = p.tier === "ALTIN";
         const price = period === "YEARLY" ? p.yearlyMonthlyPrice : p.monthlyPrice;
         return (
-          <div key={p.tier} className={`plan${featured ? " plan-featured copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
+          <div key={p.tier} className={`plan${featured ? " plan-featured plan-gold copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
             <div className="row-between">
               <span className="eyebrow">{p.tagline}</span>
               {isCurrent && <span className="badge badge-ok">Mevcut paket</span>}

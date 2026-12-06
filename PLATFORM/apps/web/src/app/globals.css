@@ -505,6 +505,17 @@ td.r, th.r { text-align: right; }
 .logo-word span { color: var(--copper); }
 .plan.plan-featured { background: var(--copper-gradient); color: var(--copper-ink); box-shadow: 0 30px 60px -30px rgba(93, 46, 28, .6); }
 .plan-featured .plan-perks li { color: rgba(251, 243, 232, .92); }
+/* Altın Paket kartı: bakır zeminin üstünden altın bir parıltı geçer (Gümüş kartındaki parıltıyla aynı ritim) */
+.plan.plan-featured.plan-gold {
+  background:
+    linear-gradient(115deg, transparent 32%, rgba(255, 214, 140, .38) 44%, rgba(255, 244, 214, .55) 49%, rgba(255, 214, 140, .38) 54%, transparent 66%) 0% 0 / 260% 100% repeat-x,
+    var(--copper-gradient);
+  border: 1px solid rgba(234, 193, 141, .55);
+  animation: gold-shine 6s linear infinite;
+}
+/* 162,5% = katmanın tam bir genişliği (260% boyutta): döngü atlamasız birleşir */
+@keyframes gold-shine { from { background-position: 0% 0, 0 0; } to { background-position: 162.5% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .plan.plan-featured.plan-gold { animation: none; } }
 .plan-featured .eyebrow { color: rgba(251, 243, 232, .7); }
 
 /* ── Kârlılık ve vergi ── */
