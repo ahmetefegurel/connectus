@@ -85,7 +85,7 @@ export function TrustCard({ trust, title = "Güven skoru", children }: { trust: 
     <div className="card stack">
       <div className="row-between" style={{ alignItems: "flex-start" }}>
         <div>
-          <div className="eyebrow">ConnectUs · G</div>
+          <div className="eyebrow">Al Götür · Güven skoru</div>
           <h3 style={{ margin: "4px 0 0" }}>{title}</h3>
         </div>
         <ScoreRing value={trust.score} />

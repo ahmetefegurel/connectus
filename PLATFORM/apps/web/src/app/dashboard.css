@@ -20,8 +20,10 @@
 .dash-chev { display: inline-flex; color: var(--ink-3); opacity: 0.55; transition: transform 220ms var(--ease-out), opacity 180ms; }
 .dash-link:hover { background: var(--copper-tint); }
 .dash-link:hover .dash-chev { opacity: 1; transform: translateX(2px); color: var(--copper-deep); }
-.dash-link.active { background: var(--ink); color: var(--paper); font-weight: 600; }
-.dash-link.active > svg, .dash-link.active .dash-chev { color: var(--paper); opacity: 1; }
+/* Seçili sayfa: siyah değil; bakır tonlu zemin, solda bakır çizgi */
+.dash-link.active { background: linear-gradient(90deg, var(--copper-tint) 0%, #fff8ef 100%); color: var(--copper-deep); font-weight: 700; box-shadow: inset 3px 0 0 var(--copper), 0 8px 18px -14px rgba(164,86,48,.55); }
+.dash-link.active > svg, .dash-link.active .dash-chev { color: var(--copper); opacity: 1; }
+.dash-link.active .dash-count { background: var(--copper); color: var(--copper-ink); }
 .dash-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--copper); color: var(--copper-ink); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .dash-main { min-width: 0; }
 
