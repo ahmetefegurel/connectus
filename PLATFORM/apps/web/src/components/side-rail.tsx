@@ -28,6 +28,7 @@ const BUYER: Item[] = [
 ];
 
 const SELLER: Item[] = [
+  { href: "/", label: "Ana sayfa", icon: "home", exact: true },
   { href: "/satici", label: "Firmam", icon: "store", not: ["/satici/teklifler", "/satici/ai"] },
   { href: "/satici/teklifler", label: "Alıcı talepleri", icon: "quote" },
   { href: "/satici/ai", label: "AI Asistan", icon: "spark" },
