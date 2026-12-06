@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-label="Al Götür: mobilya ve hırdavat için AI destekli B2B tedarik">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a140c"/>
+      <stop offset=".55" stop-color="#7a3b20"/>
+      <stop offset="1" stop-color="#d9965e"/>
+    </linearGradient>
+    <linearGradient id="mk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c46a3c"/>
+      <stop offset=".55" stop-color="#a45630"/>
+      <stop offset="1" stop-color="#5d2e1c"/>
+    </linearGradient>
+    <pattern id="ln" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+      <line x1="0" y1="0" x2="6" y2="0" stroke="#ffffff" stroke-opacity=".035" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="360" rx="28" fill="url(#bg)"/>
+  <rect width="1280" height="360" rx="28" fill="url(#ln)"/>
+  <g transform="translate(88 92) scale(2.6)">
+    <rect width="64" height="64" rx="18" fill="url(#mk)" stroke="#fbf3e8" stroke-opacity=".25"/>
+    <path d="M14 44 26 16h4l12 28" stroke="#fbf3e8" stroke-width="6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M19 34h16" stroke="#fbf3e8" stroke-width="5" stroke-linecap="round"/>
+    <path d="M36 46h14M44 40l6 6-6 6" stroke="#eac18d" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="320" y="150" fill="#fbf3e8" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="76" font-weight="800" letter-spacing="-2">Al <tspan fill="#eac18d">Götür</tspan></text>
+  <text x="322" y="205" fill="#fbf3e8" fill-opacity=".92" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="34">Mobilya ve hırdavatta, ihtiyacını yaz; doğru üretici gelsin.</text>
+  <g font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="600">
+    <rect x="322" y="246" width="300" height="42" rx="21" fill="#fbf3e8" fill-opacity=".14" stroke="#fbf3e8" stroke-opacity=".35"/>
+    <text x="472" y="274" fill="#fbf3e8" text-anchor="middle">A3 · Economy &amp; Productivity</text>
+    <rect x="636" y="246" width="240" height="42" rx="21" fill="#fbf3e8" fill-opacity=".14" stroke="#fbf3e8" stroke-opacity=".35"/>
+    <text x="756" y="274" fill="#fbf3e8" text-anchor="middle">Meta Muse Glimmer</text>
+    <rect x="890" y="246" width="190" height="42" rx="21" fill="#fbf3e8" fill-opacity=".14" stroke="#fbf3e8" stroke-opacity=".35"/>
+    <text x="985" y="274" fill="#fbf3e8" text-anchor="middle">B2B pazar yeri</text>
+  </g>
+</svg>

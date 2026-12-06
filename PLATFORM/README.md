@@ -79,25 +79,7 @@ Belge kontrolü için örnek belgeler: `apps/web/public/ornek-belgeler/` (E1 bel
 
 ## Mimari
 
-```
-            ┌────────────── apps/web (Next.js) ──────────────┐     apps/seller-mobile (Expo)
-            │ Katalog · Tedarik Ajanı · Sepet · Sipariş       │            │
-            │ Satıcı: Ürün Stüdyosu · Mesajlar + AI taslak    │            │
-            └───────────────────────┬────────────────────────┘            │
-                                    │ REST + JWT                           │
-┌───────────────────────────────────▼──────────────────────────────────────▼──┐
-│ apps/api (Fastify modüler monolit)                                          │
-│  identity · catalog · trade · messaging · admin · ai                        │
-│      │                    │                         │                       │
-│      │       packages/shared (fiyat motoru, KDV, hakediş, durum makinesi)   │
-│      │                    ▲   AI araçları fiyatı buradan alır               │
-│  ai/llm.ts ──────► OpenAI uyumlu uç (Muse Glimmer) : chat · vision · embed  │
-│  ai/search.ts ───► product_embeddings + anahtar kelime (hibrit retrieval)   │
-│  integrations/ ──► PSP (alt üye işyeri escrow) · kargo · GİB mükellef       │
-└───────────────────────────────┬─────────────────────────────────────────────┘
-                                ▼
-                 PostgreSQL (dev: gömülü PGlite) · ai_runs denetim kaydı
-```
+Genel mimari diyagramı ve bir talebin uçtan uca yolculuğu kök [README](../README.md#mimari) dosyasında (Mermaid).
 
 İlke: **model karar vermez, araç çağırır.** Fiyat, KDV, minimum sipariş ve stok kontrolü deterministik fiyat motorunda (`packages/shared/src/pricing.ts`) yapılır. Model yalnızca bu araçları seçer ve sonuçları açıklar. Ajanın önerdiği sepet tutarı, ödemede tahsil edilen tutarla aynı koddan gelir.
 
@@ -115,7 +97,7 @@ Belge kontrolü için örnek belgeler: `apps/web/public/ornek-belgeler/` (E1 bel
 | Özellik | Teknik | Nerede |
 |---|---|---|
 | **Tedarik ajanı** (alıcı) | **Tool calling**: `search_products`, `get_product`, `quote`, `propose_cart`; en fazla 8 adımlık döngü. Model fiyat uyduramaz: `quote` motoru MOQ/kademe hatası döndürür, model düzeltip tekrar dener | `features.ts › runSourcingAgent`, `POST /ai/agent`, web `/ajan` |
-| **Retrieval** | Hibrit arama: 0.7 × embedding kosinüs + 0.3 × anahtar kelime (Türkçe ek ayıklama: "elbiseler" → "elbise"); bütçe, üretici rozeti, kategori, renk filtreleri | `search.ts › hybridSearch` |
+| **Retrieval** | Hibrit arama: 0.7 × embedding kosinüs + 0.3 × anahtar kelime (Türkçe ek ayıklama: "sandalyeler" → "sandalye"); bütçe, üretici rozeti, kategori, renk filtreleri | `search.ts › hybridSearch` |
 | **Fotoğraftan ilan** (satıcı) | **Vision + structured output**: JSON Schema ile `response_format` (`json_schema`, desteklenmezse `json_object`), Zod doğrulama, şemaya uymazsa tek onarım turu. Fiyat önerisi modelden değil, benzer ilanların retrieval sonucundan gelir | `features.ts › draftListingFromImage`, `POST /ai/listing-draft`, web `/satici/urun-ekle` |
 | **Mesaj cevap taslağı** (satıcı) | Structured output (`reply`, `intent`, `facts_used`); sistem mesajına sohbetteki ürünün kademe ve stok bilgisi katalogdan eklenir (grounding) | `features.ts › suggestReply`, `POST /ai/conversations/:id/suggest-reply` |
 | **Katalog okuma** (satıcı) | **Vision + structured output** (`catalog_extract` şeması): fiyat listesi/katalog fotoğrafı doğrudan görsel modele gider; PDF ve web sayfası metni parçalara bölünüp paralel yapılandırılır. Arama motorunun emin olamadığı ürünler tek bir çağrıyla modele sınıflandırılır (`catalog_categorize`). Model yoksa/test modunda Tesseract OCR + kurallı ayrıştırıcı | `catalog-import/service.ts`, `POST /seller/catalog-import/*`, web `/satici/katalog-aktar` |
@@ -187,8 +169,8 @@ Satıcı Merkezi › Finans › Kârlılık ve Vergi (`GET /dashboard/seller/pnl
 Deterministik, dış servis gerektirmeyen arama (`apps/api/src/modules/catalog/search-engine.ts`). Elasticsearch/Lucene'in temel adımlarının küçük bir uygulaması:
 
 1. **Normalleştirme:** Türkçe küçük harf + katlama (İ/ı, ş, ğ, ü, ö, ç), noktalama temizliği.
-2. **Kök bulma:** hafif Türkçe ek budayıcı (`elbiseler` → `elbise`, `domatesi` → `domates`).
-3. **Kavram sözlüğü:** `kıyafet`, `giyim`, `konfeksiyon` → Tekstil sektörü; `manav` → Meyve & Sebze; `tişört` ↔ `t-shirt`; `kot` ↔ `jean` gibi eş anlamlılar ve üst kavramlar.
+2. **Kök bulma:** hafif Türkçe ek budayıcı (`sandalyeler` → `sandalye`, `menteşeleri` → `menteşe`).
+3. **Kavram sözlüğü:** `nalbur` → Hırdavat sektörü; `çekyat`, `berjer`, `chester` → koltuk ve kanepe; `ray` → mobilya aksesuarı; `otel`, `kafe`, `teras` → kafe ve bahçe mobilyası gibi eş anlamlılar ve üst kavramlar.
 4. **Yazım düzeltme:** sözlükteki terimlere Damerau-Levenshtein uzaklığı (4–6 harfte 1, 7+ harfte 2 hata) ve önek eşleşmesi. Arayüz "Bunu mu demek istediniz" gösterir.
 5. **Sıralama:** alan ağırlıklı BM25 (başlık 3, kategori 2,2, özellikler 1,4, satıcı 1, açıklama 0,8; k1 = 1,2, b = 0,75), kavram eşleşmesine bonus. Önce tüm kelimeleri karşılayanlar, hiçbiri yoksa "kelimelerden biri" moduna düşer.
 
