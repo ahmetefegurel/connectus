@@ -72,7 +72,8 @@ Kurallar:
       categorySlug: category?.slug,
       limit: 5,
     });
-    const prices = similar.map((s) => minNetUnitPrice(s.doc)).sort((a, b) => a - b);
+    // Aralık en benzer 3 ilandan: aynı kategorideki farklı ürünler (koltuk yanında masa) aralığı şişirmesin
+    const prices = similar.slice(0, 3).map((s) => minNetUnitPrice(s.doc)).sort((a, b) => a - b);
     const priceHint = prices.length
       ? { minUnitPrice: prices[0]!, maxUnitPrice: prices[prices.length - 1]!, basedOn: prices.length }
       : null;

@@ -30,7 +30,8 @@ interface DraftResult {
 
 type Unit = "adet" | "kg" | "litre" | "metre" | "paket";
 const UNITS: Unit[] = ["adet", "kg", "litre", "metre", "paket"];
-const PACK_NAMES = ["koli", "kasa", "çuval", "teneke", "paket", "düzine", "rulo"];
+// Mobilya ve hırdavatta satış paketi (beden serisi giyim içindi, burada kullanılmaz)
+const PACK_NAMES = ["koli", "kutu", "paket", "takım", "palet", "makara", "rulo"];
 const DEFAULT_ATTRS = [
   { k: "Malzeme", v: "" },
   { k: "Menşei", v: "" },
@@ -57,14 +58,14 @@ export function ProductStudio() {
   const [unit, setUnit] = useState<Unit>("adet");
   const [packName, setPackName] = useState("koli");
   const [colors, setColors] = useState("");
-  const [packType, setPackType] = useState<"SERI" | "KOLI">("SERI");
+  const [packType, setPackType] = useState<"SERI" | "KOLI">("KOLI");
   const [sizes, setSizes] = useState<{ size: string; count: number }[]>([
     { size: "S", count: 1 },
     { size: "M", count: 2 },
     { size: "L", count: 2 },
     { size: "XL", count: 1 },
   ]);
-  const [pieces, setPieces] = useState(12);
+  const [pieces, setPieces] = useState(1);
   const [moq, setMoq] = useState(2);
   const [stock, setStock] = useState(50);
   const [tiers, setTiers] = useState<{ minPacks: number; tl: string }[]>([
@@ -104,13 +105,14 @@ export function ProductStudio() {
       const a = Object.entries(d.attributes).filter(([, v]) => v).map(([k, v]) => ({ k, v }));
       setAttrs(a.length ? a : DEFAULT_ATTRS);
       setColors(d.colors.join(", "));
-      setPackType(d.packType);
+      setPackType("KOLI");
       setUnit(d.unit);
-      setPackName(d.packType === "SERI" ? "seri" : d.packName || "koli");
-      if (d.packType === "SERI" && d.assortment.length) setSizes(d.assortment);
-      if (d.packType === "KOLI") setPieces(d.piecesPerPack);
+      setPackName(d.packName || "koli");
+      setPieces(d.piecesPerPack);
       if (r.priceHint) {
-        const mid = Math.round((r.priceHint.minUnitPrice + r.priceHint.maxUnitPrice) / 2 / 100);
+        // Başlangıç fiyatı: en benzer 3 ilanın ortanca fiyatı (aralığın ortası farklı ürünlerle kayabiliyor)
+        const top = r.similar.slice(0, 3).map((x) => x.minUnitPrice).sort((a, b) => a - b);
+        const mid = Math.round((top.length ? top[Math.floor(top.length / 2)]! : r.priceHint.minUnitPrice) / 100);
         setTiers([
           { minPacks: 2, tl: String(mid) },
           { minPacks: 10, tl: String(Math.round(mid * 0.92)) },
@@ -286,11 +288,7 @@ export function ProductStudio() {
 
           <hr className="divider" />
           <div className="row">
-            {(["SERI", "KOLI"] as const).map((t) => (
-              <button key={t} type="button" className={`chip ${packType === t ? "active" : ""}`} onClick={() => setPackType(t)}>
-                {t === "SERI" ? "Seri (beden dağılımı)" : "Paket / koli / kasa (sabit miktar)"}
-              </button>
-            ))}
+            <span className="eyebrow">Satış paketi</span>
             <span className="subtle num" style={{ marginLeft: "auto" }}>
               1 {pn} = {perPack} {u}
             </span>
