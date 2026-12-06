@@ -74,8 +74,6 @@ main.container { padding-top: 28px; padding-bottom: 96px; }
 .header { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: saturate(1.2) blur(10px); border-bottom: 1px solid var(--line); }
 .header-inner { display: flex; align-items: center; gap: 22px; height: 68px; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.03em; white-space: nowrap; }
-.logo-mark { width: 26px; height: 26px; border-radius: 8px; background: var(--copper-gradient); position: relative; overflow: hidden; }
-.logo-mark::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 1px, transparent 1px 4px); }
 .search { flex: 1; min-width: 0; display: flex; align-items: center; background: var(--stone); border: 1px solid var(--line); border-radius: 999px; padding: 4px 4px 4px 18px; transition: border-color 200ms; }
 .search:focus-within { border-color: var(--copper); }
 .search input { border: 0; background: transparent; padding: 8px 0; outline: none; }
@@ -498,11 +496,13 @@ td.r, th.r { text-align: right; }
 @media (max-width: 900px) { .plans { grid-template-columns: 1fr; } }
 
 /* Logo */
-.logo-lockup { display: inline-flex; align-items: center; gap: 10px; }
-.logo-svg { flex-shrink: 0; filter: drop-shadow(0 4px 10px rgba(164, 86, 48, .28)); transition: transform 300ms var(--ease-pop); }
-.logo:hover .logo-svg { transform: rotate(-6deg) scale(1.05); }
-.logo-word { font-size: 21px; font-weight: 800; letter-spacing: -0.045em; color: var(--ink); }
-.logo-word span { color: var(--copper); }
+/* Marka renkleri: işaret koyu kahve + bakır, yazı "al" mürekkep + "götür" bakır (gece modunda dark.css açar) */
+:root { --logo-dark: #5d2e1c; --logo-copper: #c46a3c; --logo-ink: #2e2722; --logo-accent: #a45630; }
+.logo-lockup { display: inline-flex; align-items: center; }
+.logo-svg, .logo-word { flex-shrink: 0; display: block; }
+.logo-svg { transition: transform 300ms var(--ease-pop); }
+.logo:hover .logo-svg { transform: scale(1.06); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .plan.plan-featured { background: var(--copper-gradient); color: var(--copper-ink); box-shadow: 0 30px 60px -30px rgba(93, 46, 28, .6); }
 .plan-featured .plan-perks li { color: rgba(251, 243, 232, .92); }
 /* Altın Paket kartı: bakır zeminin üstünden altın bir parıltı geçer (Gümüş kartındaki parıltıyla aynı ritim) */

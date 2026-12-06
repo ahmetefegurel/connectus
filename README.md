@@ -174,6 +174,9 @@ PLATFORM/
 │   └── seller-mobile/    Expo satıcı uygulaması (deneysel, demo kapsamı dışında)
 ├── packages/shared/      Saf TypeScript iş kuralları: fiyat, KDV, hakediş, durum makinesi
 └── docs/                 Ürün kararları · Muse kurulumu · fotoğraf kaynakları
+docs/
+├── brand/                Logo dosyaları (SVG + PNG)
+└── img/                  README görselleri
 ```
 
 Modül modül ayrıntı, sipariş ve ödeme akışı, satıcı karnesinin doğrulaması ve KVKK uygulaması [PLATFORM/README.md](PLATFORM/README.md) dosyasında.
@@ -235,6 +238,17 @@ TypeScript · Next.js 16 · React · Fastify · Drizzle ORM · PostgreSQL / PGli
 |---|---|
 | **Ahmet Efe Gürel** | [@ahmetefegurel](https://github.com/ahmetefegurel) |
 | **Kerem Aydın** | [@muhammetkeremaydin](https://github.com/muhammetkeremaydin) |
+
+## Marka
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/al-gotur-logo-koyu.svg">
+    <img src="docs/brand/al-gotur-logo.svg" alt="Al Götür logosu" height="56">
+  </picture>
+</p>
+
+İşaret iki bloktan oluşur: koyu kahve bloğun ucu bakır bloğun içine geçer. Renkler: koyu kahve `#5d2e1c`, bakır `#c46a3c`, yazıda mürekkep `#2e2722` ve bakır `#a45630`. Logo dosyaları [docs/brand](docs/brand) klasöründe: işaret, yazı ve ikisi birlikte (SVG), gece modu için açık sürüm ve özgün PNG'ler. Sitede logo aynı vektörden çizilir (`apps/web/src/components/logo.tsx`), gece modunda koyu parçalar açılır.
 
 ## Lisans
 
