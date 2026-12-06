@@ -6,6 +6,7 @@ import { isValidVkn, LEGAL_VERSION, planFor } from "@tedarikhub/shared";
 import { categories, consents, organizations, orgAiDocuments, priceTiers, products, productVariants, reviews, rfqQuotes, rfqs, tradeConversations, users } from "./db/schema";
 import { generateDataset, type SynthConversation } from "./synthetic/generate";
 import photos from "./seed-photos.json";
+import titlePhotos from "./seed-photos-titles.json";
 import { hashPassword } from "./lib/core";
 import { seedHsCodes } from "./modules/hs/hs";
 import { ALL_ITEMS, CATEGORIES, SELLERS, type P, type SeedPhoto } from "./seed-catalog";
@@ -275,7 +276,8 @@ export async function seed(db: Db) {
     }
     const piecesPerPack =
       it.packType === "SERI" ? Object.values(it.assortment!).reduce((a, b) => a + b, 0) : it.piecesPerPack!;
-    const photo = it.photo ? PHOTOS[it.photo] : undefined;
+    // Önce ürüne özgü fotoğraf (aynı ailedeki ürünler farklı görünsün), yoksa aile fotoğrafı
+    const photo = (titlePhotos as Record<string, SeedPhoto>)[it.title] ?? (it.photo ? PHOTOS[it.photo] : undefined);
     const [p] = await db
       .insert(products)
       .values({
@@ -473,4 +475,27 @@ async function seedTradeConversations(db: Db, sid: Record<string, string>, now: 
       startedAt: new Date(now.getTime() - c.daysAgo * 86_400_000),
     }));
   for (let i = 0; i < rows.length; i += 250) await db.insert(tradeConversations).values(rows.slice(i, i + 250));
+}
+
+/**
+ * Var olan demo veritabanında ürüne özgü yeni fotoğrafları uygular (veriyi silmeden).
+ * Yalnızca fotoğrafı boş olan ya da hâlâ ortak aile fotoğrafını kullanan tohum ürünleri güncellenir;
+ * satıcının kendi yüklediği ya da katalogdan aktardığı görsellere dokunulmaz.
+ */
+export async function syncCatalogPhotos(db: Db): Promise<number> {
+  const family = new Set(Object.values(photos as Record<string, SeedPhoto>).flatMap((p) => [imageUrl(p.url), p.url]));
+  let n = 0;
+  for (const [title, photo] of Object.entries(titlePhotos as Record<string, SeedPhoto>)) {
+    const url = imageUrl(photo.url);
+    const rows = await db.select({ id: products.id, images: products.images }).from(products).where(eq(products.title, title));
+    for (const r of rows) {
+      if (r.images[0] === url || (r.images.length > 0 && !family.has(r.images[0]!))) continue;
+      await db
+        .update(products)
+        .set({ images: [url], imageCredit: { artist: photo.artist, license: photo.license, page: photo.page } })
+        .where(eq(products.id, r.id));
+      n++;
+    }
+  }
+  return n;
 }

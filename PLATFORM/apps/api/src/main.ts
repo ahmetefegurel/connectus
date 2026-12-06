@@ -3,7 +3,7 @@ import { config } from "./config";
 import { createDb } from "./db/client";
 import { mockIntegrations } from "./integrations";
 import { llmFromEnv } from "./modules/ai/llm";
-import { seed } from "./seed-data";
+import { seed, syncCatalogPhotos } from "./seed-data";
 import { seedDemoOrders } from "./seed-orders";
 
 // Gömülü demo veritabanı eski katalogla (ör. tekstil/gıda) doluysa bir kez sıfırlanır: demo verisi mobilya ve hırdavattır.
@@ -29,6 +29,8 @@ if (!config.databaseUrl) {
     const o = await seedDemoOrders(db).catch((e) => (console.error("Demo siparişleri oluşturulamadı:", e), { orders: 0 }));
     console.log(`Demo verisi yüklendi: katalog + ${o.orders} örnek sipariş (bkz. README → Demo hesaplar)`);
   }
+  const photosUpdated = await syncCatalogPhotos(db);
+  if (photosUpdated) console.log(`Ürün fotoğrafları güncellendi: ${photosUpdated} ürün`);
 }
 // TODO(Faz 1 PSP seçimi sonrası): mockIntegrations yerine gerçek PSP + kargo adaptörleri
 const app = await buildApp({

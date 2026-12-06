@@ -476,3 +476,65 @@ This image was made by Loadmaster (David R.  | CC BY-SA 4.0 | https://commons.wi
 | oyuncak-araba | Jebulon | CC0 | https://commons.wikimedia.org/wiki/File:Yellow_toy_car.jpg |
 | lego-blok | ajay_suresh | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Toy_Blocks_(50995087111).jpg |
 | pelus | Shixart1985 | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Child_plays_with_a_soft_teddy_bear_while_enjoying_a_snack_at_home_in_a_cozy_living_room_setting.jpg |
+
+## Ürüne özgü fotoğraflar (`apps/api/src/seed-photos-titles.json`)
+
+Aynı ailedeki ürünler (teker, kulp, menteşe, vida…) farklı görünsün diye ürün başlığına göre seçildi. Var olan demo veritabanına API açılışında veriyi silmeden uygulanır.
+
+| Ürün | Fotoğrafçı | Lisans | Kaynak |
+|---|---|---|---|
+| 3+3+1 Koltuk Takımı, Keten Kumaş | Microrao | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sofaset_curtain.jpg |
+| Ahşap Kafe Sandalyesi, Döşemesiz (Koli 2) | Dominik Matus | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Thonet_chair_no.18.jpg |
+| Ahşap Kavela 8x35 mm (1000'li Paket) | Jckowal | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Ko%C5%82ki_stolarskie_-_6,8,10,12mm.jpg |
+| Ahşap Tutkalı D3 750 g (Koli 12) | Victuallers | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Pva_wood_glue.jpg |
+| Akıllı Vida 4,2x16 Sivri Uç (Kutu 1000) | Mynameisnatmo | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Black_wood_screw_with_flat_Phillips_head.jpg |
+| Alüminyum Mobilya Kulpu 128 mm (Kutu 50) | Fructibus | CC0 | https://commons.wikimedia.org/wiki/File:Punctured_rectangled_gray_metallic_kitchen_cabinet_handle_-_A.jpg |
+| Alüminyum Profil Kulp 320 mm | B&WDIA | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Furniture_handle.jpg |
+| Avuç Taşlama 115 mm 850 W (Koli 6) | soulfish (Flickr) | CC BY-SA 2.0 | https://commons.wikimedia.org/wiki/File:AngleGrinder.jpg |
+| Ağır Yük Mobilya Tekeri 100 mm Frenli Kauçuk | DMahalko | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Swivel_caster_with_wheel_lock.JPG |
+| Banyo Dolabı 65 cm, Lavabolu | Tomwsulcer | CC0 | https://commons.wikimedia.org/wiki/File:Bathroom_vanity_cabinet_including_sink_and_drawers.jpg |
+| Baza ve Yatak Amortisörü 800 N (Çift) | Joseman70 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Plynove_vzpery.jpg |
+| Berjer, Ahşap Ayaklı (Koli 2) | W.carter | CC0 | https://commons.wikimedia.org/wiki/File:Yellow_upholstered_armchair_in_IKEA_Torp_Uddevalla.jpg |
+| Dekupaj Testere 650 W (Koli 4) | M.Minderhoud | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Decoupeerzaag.jpg |
+| Döner Tablalı Mobilya Tekeri 75 mm Fren Yok | Sbatsche | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Swivel_Caster.jpg |
+| Döşemelik Kadife Kumaş Leke Tutmaz (Top 50 Metre) | Shiva Theerthagiri | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Green_velvet_fabric.jpg |
+| Dübel 8 mm Plastik (Kutu 1000) | Rawlplug/Joanna Korzeniewska-Wieczorek | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Wall_plugs_plastic.jpg |
+| Düğme Kulp Seramik Desenli | Unknown artistUnknown artist | Public domain | https://commons.wikimedia.org/wiki/File:Door_Knob_(CH_18187561).jpg |
+| Ekonomik Dolap Menteşesi 35 mm Frensiz | Pavel Krok | CC BY-SA 2.5 | https://commons.wikimedia.org/wiki/File:Topfscharnier.jpg |
+| Ergonomik Ofis Koltuğu, File Sırt, Amortisörlü (Koli 2) | Waldyrious | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sihoo_M57_mesh_office_chair_01.jpg |
+| Frenli Gömme Dolap Menteşesi 35 mm Yavaş Kapanan | Dvortygirl | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Euro_hinge_1.jpg |
+| Frenli Mobilya Menteşesi 35 mm (Kutu 100) | Hefugo | CC0 | https://commons.wikimedia.org/wiki/File:Furniture_hinge_Key-hole.JPG |
+| Frenli Mobilya Tekeri 50 mm Poliüretan | Dgparham | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Swivel_Caster_with_Poly_Brake.jpg |
+| Gazlı Koltuk Piston Amortisör Ofis Sandalyesi | Forgószék javítás | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sz%C3%A9k_G%C3%A1zlift_.jpg |
+| Hidrolik Kapı Yayı 60 kg (Koli 6) | Wesha | Public domain | https://commons.wikimedia.org/wiki/File:Door_closer.jpg |
+| Kapak Amortisörü 100 N Yukarı Açılım | Hedwig Storch | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Gasdruckfeder_an_der_Klappe_Gartenger%C3%A4te_Box_7040.jpg |
+| Komodin 2 Çekmeceli (Koli 2) | Ajay Suresh from New York, NY, USA | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Nightstand_(49875913303).jpg |
+| Kurbağacık Anahtar 10 inç (Koli 12) | User: MrX | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Chrome_Vanadium_Adjustable_Wrench.jpg |
+| Köşe Dolap Menteşesi 165° Frenli | Stilfehler | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Utrusta_Hinge_153_%C2%B0.jpg |
+| Kırpıntı Sünger ve Elyaf Dolgu 10 kg Çuval | KamillaŚ | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Polyfill.jpg |
+| MDF Lam Beyaz 18 mm 210x280 cm | Btr | CC BY-SA 2.5 | https://commons.wikimedia.org/wiki/File:Holzwerkstoffplatte_(beschichtet).JPG |
+| MDF Levha 18 mm 183x366 (Palet 10 adet) | Vaderluck at English Wikipedia | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:MDF_Sample.jpg |
+| Masif Ceviz Sandalye, Döşemeli (Koli 2) | Oxfordian Kissuth | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Dining_chair_1939.jpg |
+| Metrik Cıvata M8x40 Galvaniz (Kutu 200) | R. Henrik Nilsson | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Late_1900s_zinc_plated_M12_8_G_hex_head_machine_bolt_and_nut_by_ESKA_GmbH_Automotive_Germany_view_1.jpg |
+| Mobilya Tekerleği Frenli 50 mm (Kutu 40) | Aakriti2110 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:51qS9Q6tMGL.jpg |
+| Mutfak Alt Dolap Modülü 80 cm, MDF Lake | Tomwsulcer | Public domain | https://commons.wikimedia.org/wiki/File:Kitchen_cabinets_drawers_installed.jpg |
+| Mutfak Üst Dolap Modülü 80 cm | Stilfehler | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:KraftMaid_Wall_Cabinet_Lazy_Susan.jpg |
+| Naylon Ekonomik Mobilya Tekeri 40 mm | Sbatsche | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Rigid_Caster.jpg |
+| OSB Levha 11 mm 122x244 (Palet 10 adet) | Øyvind Holmstad | CC0 | https://commons.wikimedia.org/wiki/File:OSB-plate.JPG |
+| Orta Sehpa Masif Meşe (Koli 2) | Rwbaldwin0728 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Coffee_table1.jpg |
+| Pirinç Asma Kilit 50 mm (Koli 12) | Shillings1005 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Brass_padlock_with_key.jpg |
+| Rulmanlı Çekmece Rayı 40 cm Beyaz | Fructibus | CC0 | https://commons.wikimedia.org/wiki/File:Bottom_mounting_wheel_drawer_slide_rails_-_50_cm_-_A.jpg |
+| Silikon Sessiz Sandalye Tekeri 50 mm Pimli | Mgkay | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Chair_caster.jpg |
+| Somun M8 Galvaniz (Kutu 500) | Plbcr | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Hex_nut.JPG |
+| Suni Deri Döşemelik 0,9 mm (Top 30 Metre) | Tuanvn291089 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Synthetic_Leather.jpg |
+| Sunta 18 mm Melamin Kaplı 183x366 cm | D-Kuru | CC BY-SA 3.0 at | https://commons.wikimedia.org/wiki/File:Particle_board_close_up-horizontal-f22_PNr%C2%B00101.jpg |
+| Sunta Vidası 4x16 Sarı Kutu 1000'li | Unknown author | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:4_SPAX_screws_with_partial_and_full_thread.jpg |
+| Sunta Vidası 4x40 Sarı Galvaniz (Kutu 1000) | Dmitry Makeev | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Wood_screws.jpg |
+| Teleskopik Çekmece Rayı 45 cm Frenli Tam Açılım | Rollon91 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Telescopic_Rail.jpg |
+| Toplantı Masası 240x120 | Benjamin Child bchild311 | CC0 | https://commons.wikimedia.org/wiki/File:Elegant_boardroom_(Unsplash).jpg |
+| Trifon Vida M8x60 (100'lü Kutu) | Rasbak | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Lag_screw_(02).jpg |
+| Yataklı Köşe Koltuk, Sandıklı | Todo sofas | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Sofa_esquinero_con_chaise_longue.jpg |
+| Yönetici Koltuğu, Deri Görünümlü | Francis Flinch | CC0 | https://commons.wikimedia.org/wiki/File:Leather_executive_chair.jpg |
+| Çalışma Masası 140x70, Metal Ayak | U3145851 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Height_adjustable_workstation.jpg |
+| Çelik Dosya Dolabı 4 Çekmeceli | rrafson | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:File_Cabinet_.jpg |
+| Çelik Kapı Kilidi, Barelli (Koli 10) | Willh26 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Unbranded_Pin_Tumbler_Euro_cylinder_(cropped).jpg |
