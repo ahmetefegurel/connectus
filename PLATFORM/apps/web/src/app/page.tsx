@@ -440,9 +440,8 @@ function AgentBanner() {
         </div>
       </div>
       <div className="hero-meta">
-        <div><strong className="num">0 TL</strong>alıcıya hizmet bedeli, gizli kesinti yok</div>
+        <div><strong>Gizli kesinti yok</strong>tüm bedeller ödemeden önce açıkça görünür</div>
         <div><strong className="num">48–72 sa</strong>teslim sonrası onay süresi</div>
-        <div><strong className="num">12 taksit</strong>ticari kartla, vade farkı açık</div>
       </div>
     </section>
   );
