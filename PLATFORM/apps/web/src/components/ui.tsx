@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { useAuth, useCart, type Me } from "@/lib/store";
 import { AiPanel } from "./ai-panel";
+import { ThemeToggle } from "./theme-toggle";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
 import { TierBadge } from "./membership";
@@ -86,6 +87,7 @@ export function Header() {
           <div style={{ flex: 1 }} />
         )}
         <nav className="nav">
+          <ThemeToggle />
           {!mounted ? null : role === "PLATFORM" ? (
             <>
               {nl("/yonetim", "Yönetim paneli")}

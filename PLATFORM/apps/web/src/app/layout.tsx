@@ -5,10 +5,12 @@ import { CookieNotice } from "@/components/cookie-notice";
 import { LegalFooter } from "@/components/legal";
 import { Onboarding } from "@/components/onboarding";
 import { SideRail } from "@/components/side-rail";
+import { themeBootScript } from "@/components/theme-toggle";
 import { Header } from "@/components/ui";
 import { Providers } from "@/lib/store";
 import "./globals.css";
 import "./ai.css";
+import "./dark.css";
 
 const sans = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-sans", display: "swap" });
 const serif = Instrument_Serif({ subsets: ["latin", "latin-ext"], weight: "400", style: "italic", variable: "--font-serif", display: "swap" });
@@ -21,7 +23,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="tr" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
+    <html lang="tr" className={`${sans.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Gece modu: ilk boyamadan önce uygulanır */}
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body>
         <Providers>
           <Header />
