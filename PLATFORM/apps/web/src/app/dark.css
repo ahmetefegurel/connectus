@@ -5,14 +5,14 @@
  */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #15110e;
-  --paper-2: #211b17;
-  --stone: #1d1814;
-  --line: #342b24;
-  --line-2: #45392f;
+  --paper: #110e0b;
+  --paper-2: #2c251f;
+  --stone: #221c17;
+  --line: #3e342b;
+  --line-2: #56493d;
   --ink: #f1e9de;
-  --ink-2: #d0c4b5;
-  --ink-3: #9d907f;
+  --ink-2: #ddd2c4;
+  --ink-3: #ae9f8e;
 
   --copper: #d58353;
   --copper-deep: #f0b48a;
@@ -46,6 +46,9 @@ html[data-theme="dark"] .dd-btn.primary:hover { background: #fff; }
 html[data-theme="dark"] .cookie-bar { box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
 
 
+/* Kutular zeminden, form alanları kutudan ayrışsın (düşük özgüllük: arama/AI kutularının kendi şeffaf zemini korunur) */
+:where(html[data-theme="dark"]) :is(input, select, textarea) { background-color: var(--paper-2); border-color: var(--line-2); }
+html[data-theme="dark"] .trust-lines { color: var(--ink-2); }
 html[data-theme="dark"] .btn-primary:hover { background: #fff; border-color: #fff; }
 html[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--ink-3); }
 
