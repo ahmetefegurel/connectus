@@ -96,7 +96,7 @@ export const TIER_RANK: Record<MembershipTier, number> = { BASLANGIC: 0, GUMUS: 
 
 /**
  * Alıcı üyelik paketleri. Alıcıdan güvenli ödeme bedeli alınmaz; paketler talep hacmi,
- * ekip ve kurumsal satın alma araçları içindir. Yıllık ödeme = aylık × 12 (indirimsiz).
+ * ekip ve kurumsal satın alma araçları içindir. Yıllık ödemede satıcı paketleri gibi %20 indirim.
  */
 export interface BuyerPlan {
   tier: MembershipTier;
@@ -104,6 +104,8 @@ export interface BuyerPlan {
   tagline: string;
   /** Aylık ücret, kuruş (KDV hariç) */
   monthlyPrice: number;
+  /** Yıllık ödemede aylık karşılık, kuruş (%20 indirimli, 12 ay tek seferde faturalanır) */
+  yearlyMonthlyPrice: number;
   /** Aynı anda açık teklif talebi (null = sınırsız) */
   maxActiveRfqs: number | null;
   /** Talep başına alınabilecek geri teklif (null = sınırsız) */
@@ -121,6 +123,7 @@ export const BUYER_PLANS: BuyerPlan[] = [
     name: "Başlangıç",
     tagline: "Satın almaya ücretsiz başla",
     monthlyPrice: 0,
+    yearlyMonthlyPrice: 0,
     maxActiveRfqs: 3,
     maxQuotesPerRfq: 10,
     teamUsers: 1,
@@ -139,6 +142,7 @@ export const BUYER_PLANS: BuyerPlan[] = [
     name: "Gümüş Paket",
     tagline: "Düzenli alım yapan firmalar için",
     monthlyPrice: 99_000,
+    yearlyMonthlyPrice: 79_000,
     maxActiveRfqs: 25,
     maxQuotesPerRfq: null,
     teamUsers: 3,
@@ -157,6 +161,7 @@ export const BUYER_PLANS: BuyerPlan[] = [
     name: "Altın Paket",
     tagline: "Kurumsal satın alma ekipleri için",
     monthlyPrice: 249_000,
+    yearlyMonthlyPrice: 199_000,
     maxActiveRfqs: null,
     maxQuotesPerRfq: null,
     teamUsers: null,

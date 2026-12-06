@@ -65,7 +65,7 @@ export default function BuyerPlan() {
           </h2>
           <p className="subtle" style={{ margin: "6px 0 0" }}>Alıcıdan güvenli ödeme bedeli alınmaz; kesinti satıcı tarafındadır.</p>
         </div>
-        <PeriodToggle period={period} setPeriod={setPeriod} save={null} />
+        <PeriodToggle period={period} setPeriod={setPeriod} />
       </div>
       <BuyerPlansGrid current={data?.tier} onChoose={setPending} busy={busy} period={period} />
 
@@ -74,12 +74,12 @@ export default function BuyerPlan() {
           <div className="ob-card" style={{ width: "min(480px, 100%)" }} onClick={(e) => e.stopPropagation()}>
             <span className="eyebrow">Paket değişikliği</span>
             <h2 style={{ margin: "8px 0 12px" }}>{next.name}</h2>
-            {next.monthlyPrice > 0 && <PeriodToggle period={period} setPeriod={setPeriod} save={null} />}
+            {next.monthlyPrice > 0 && <PeriodToggle period={period} setPeriod={setPeriod} />}
             <table>
               <tbody>
                 <tr>
                   <td className="muted">Tutar</td>
-                  <td className="r num">{next.monthlyPrice === 0 ? "Ücretsiz" : `${formatTL(yearly ? next.monthlyPrice * 12 : next.monthlyPrice)} + KDV`}</td>
+                  <td className="r num">{next.monthlyPrice === 0 ? "Ücretsiz" : `${formatTL(yearly ? next.yearlyMonthlyPrice * 12 : next.monthlyPrice)} + KDV${yearly ? " (yıllık)" : " (aylık)"}`}</td>
                 </tr>
                 <tr>
                   <td className="muted">Açık teklif talebi</td>

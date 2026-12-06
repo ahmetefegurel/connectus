@@ -152,7 +152,7 @@ export function BuyerTierBadge({ tier }: { tier?: string | null }) {
   return null;
 }
 
-/** Alıcı paketleri: yıllık = aylık × 12 */
+/** Alıcı paketleri: satıcı paketleri gibi aylık fiyat; yıllıkta %20 indirimli aylık karşılık, yıllık faturalanır */
 export function BuyerPlansGrid({
   current,
   onChoose,
@@ -171,7 +171,7 @@ export function BuyerPlansGrid({
       {BUYER_PLANS.map((p) => {
         const isCurrent = current === p.tier;
         const featured = p.tier === "ALTIN";
-        const price = p.monthlyPrice;
+        const price = period === "YEARLY" ? p.yearlyMonthlyPrice : p.monthlyPrice;
         return (
           <div key={p.tier} className={`plan${featured ? " plan-featured copper" : ""}${p.tier === "GUMUS" ? " plan-silver" : ""}${isCurrent ? " plan-current" : ""}`}>
             <div className="row-between">
@@ -185,13 +185,13 @@ export function BuyerPlansGrid({
                 <strong>Ücretsiz</strong>
               ) : (
                 <>
-                  <strong className="num">{formatTL(period === "YEARLY" ? price * 12 : price).replace(",00", "")}</strong>
-                  <span>{period === "YEARLY" ? "/yıl + KDV" : "/ay + KDV"}</span>
+                  <strong className="num">{formatTL(price).replace(",00", "")}</strong>
+                  <span>/ay + KDV</span>
                 </>
               )}
             </div>
             <div className="plan-sub">
-              {price === 0 ? "Kart gerekmez" : period === "YEARLY" ? `Tek ödeme · aylık ${formatTL(price).replace(",00", "")}'a denk` : `Yıllık ${formatTL(price * 12).replace(",00", "")} tek ödeme`}
+              {price === 0 ? "Kart gerekmez" : period === "YEARLY" ? `Yıllık ${formatTL(price * 12).replace(",00", "")} tek ödeme` : "Aylık yenilenir, istediğin an iptal"}
             </div>
             <ul className="plan-perks">
               {p.perks.map((x) => (

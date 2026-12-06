@@ -119,7 +119,7 @@ export async function membershipRoutes(app: FastifyInstance) {
       .where(eq(organizations.id, req.user.orgId))
       .returning();
     await audit(db, req.user.userId, "MEMBERSHIP_CHANGE", "organization", req.user.orgId, { tier: plan.tier, period: body.period, side: "BUYER" });
-    const charged = free ? 0 : body.period === "YEARLY" ? plan.monthlyPrice * 12 : plan.monthlyPrice;
+    const charged = free ? 0 : body.period === "YEARLY" ? plan.yearlyMonthlyPrice * 12 : plan.monthlyPrice;
     return { tier: u!.membershipTier, period: u!.membershipPeriod, renewsAt: u!.membershipRenewsAt, charged };
   });
 }
