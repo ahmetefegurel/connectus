@@ -13,14 +13,14 @@ export function TierBadge({ tier }: { tier?: string | null }) {
 
 export type Period = "MONTHLY" | "YEARLY";
 
-export function PeriodToggle({ period, setPeriod }: { period: Period; setPeriod: (p: Period) => void }) {
+export function PeriodToggle({ period, setPeriod, save = "%20 indirim" }: { period: Period; setPeriod: (p: Period) => void; save?: string | null }) {
   return (
     <div className="period-toggle" role="radiogroup" aria-label="Ödeme dönemi">
       <button role="radio" aria-checked={period === "MONTHLY"} className={period === "MONTHLY" ? "active" : ""} onClick={() => setPeriod("MONTHLY")}>
         Aylık
       </button>
       <button role="radio" aria-checked={period === "YEARLY"} className={period === "YEARLY" ? "active" : ""} onClick={() => setPeriod("YEARLY")}>
-        Yıllık <span className="save">%20 indirim</span>
+        Yıllık {save && <span className="save">{save}</span>}
       </button>
     </div>
   );
@@ -158,7 +158,9 @@ export function BuyerPlansGrid({
   onChoose,
   busy,
   cta,
+  period = "MONTHLY",
 }: {
+  period?: Period;
   current?: MembershipTier | null;
   onChoose?: (tier: MembershipTier) => void;
   busy?: boolean;
@@ -183,12 +185,14 @@ export function BuyerPlansGrid({
                 <strong>Ücretsiz</strong>
               ) : (
                 <>
-                  <strong className="num">{formatTL(price).replace(",00", "")}</strong>
-                  <span>/ay + KDV</span>
+                  <strong className="num">{formatTL(period === "YEARLY" ? price * 12 : price).replace(",00", "")}</strong>
+                  <span>{period === "YEARLY" ? "/yıl + KDV" : "/ay + KDV"}</span>
                 </>
               )}
             </div>
-            <div className="plan-sub">{price === 0 ? "Kart gerekmez" : `Yıllık ${formatTL(price * 12).replace(",00", "")} tek ödeme`}</div>
+            <div className="plan-sub">
+              {price === 0 ? "Kart gerekmez" : period === "YEARLY" ? `Tek ödeme · aylık ${formatTL(price).replace(",00", "")}'a denk` : `Yıllık ${formatTL(price * 12).replace(",00", "")} tek ödeme`}
+            </div>
             <ul className="plan-perks">
               {p.perks.map((x) => (
                 <li key={x}>

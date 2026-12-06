@@ -162,3 +162,21 @@
 .vet-opt:hover { background: var(--copper-tint); }
 .vet-opt.on { background: var(--paper-2); box-shadow: inset 3px 0 0 var(--copper); }
 .vet-pick .btn { gap: 8px; }
+
+/* Taleplerim: AI ile doldur kutusu, ajan başlığıyla aynı dil */
+.rfq-ai { display: flex; flex-direction: column; gap: 14px; padding: 26px 28px; border-radius: var(--r-card); }
+.rfq-ai h2 { margin: 6px 0 6px; font-size: clamp(24px, 2.6vw, 32px); letter-spacing: -0.035em; line-height: 1.1; color: #fff; }
+.rfq-ai h2 .serif { color: var(--copper-glow); }
+.rfq-ai .agent-lead { font-size: 14.5px; }
+.rfq-ai-input { margin-top: 0; align-items: center; border-radius: 28px; }
+.rfq-ai-input textarea { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; resize: none; font: inherit; font-size: 16.5px; font-weight: 500; color: var(--ink); padding: 10px 8px; line-height: 1.4; outline: none; }
+.rfq-ai-input textarea::placeholder { color: #9a8c7c; }
+.rfq-ai-ex { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rfq-ai-chip { font: inherit; text-align: left; display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 16px; border: 1px solid rgba(251,243,232,.35); background: rgba(251,243,232,.1); color: rgba(251,243,232,.92); font-size: 13px; line-height: 1.35; cursor: pointer; transition: background 160ms, border-color 160ms, transform 200ms var(--ease-pop); }
+.rfq-ai-chip > svg { flex-shrink: 0; margin-top: 2px; color: var(--copper-glow); }
+.rfq-ai-chip span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rfq-ai-chip b { color: #fff; }
+.rfq-ai-chip:hover { background: rgba(251,243,232,.2); border-color: rgba(251,243,232,.7); transform: translateY(-1px); }
+.or-divider { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 13px; font-weight: 600; }
+.or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+@media (max-width: 900px) { .rfq-ai-ex { grid-template-columns: 1fr; } }

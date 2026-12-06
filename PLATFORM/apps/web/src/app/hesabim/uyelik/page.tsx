@@ -3,7 +3,7 @@
 import { buyerPlanFor, formatTL, type MembershipTier } from "@tedarikhub/shared";
 import { useState } from "react";
 import { fmtDate, Kpi, PageHead, useLoad } from "@/components/dashboard";
-import { BuyerPlansGrid, BuyerTierBadge } from "@/components/membership";
+import { BuyerPlansGrid, BuyerTierBadge, PeriodToggle, usePeriod } from "@/components/membership";
 import { ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 
@@ -18,7 +18,8 @@ interface Me {
 export default function BuyerPlan() {
   const { data, error, reload } = useLoad<Me>("/buyer-membership/me");
   const [pending, setPending] = useState<MembershipTier | null>(null);
-  const [yearly, setYearly] = useState(true);
+  const [period, setPeriod] = usePeriod();
+  const yearly = period === "YEARLY";
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -58,28 +59,22 @@ export default function BuyerPlan() {
       )}
 
       <div className="row-between" style={{ alignItems: "flex-end", flexWrap: "wrap", gap: 12 }}>
-        <h2 style={{ margin: 0 }}>
-          Paketler <span className="serif">ve ayrıcalıklar</span>
-        </h2>
-        <span className="subtle">Alıcıdan güvenli ödeme bedeli alınmaz; kesinti satıcı tarafındadır.</span>
+        <div>
+          <h2 style={{ margin: 0 }}>
+            Paketler <span className="serif">ve ayrıcalıklar</span>
+          </h2>
+          <p className="subtle" style={{ margin: "6px 0 0" }}>Alıcıdan güvenli ödeme bedeli alınmaz; kesinti satıcı tarafındadır.</p>
+        </div>
+        <PeriodToggle period={period} setPeriod={setPeriod} save={null} />
       </div>
-      <BuyerPlansGrid current={data?.tier} onChoose={setPending} busy={busy} />
+      <BuyerPlansGrid current={data?.tier} onChoose={setPending} busy={busy} period={period} />
 
       {next && (
         <div className="ob-backdrop" onClick={() => setPending(null)}>
           <div className="ob-card" style={{ width: "min(480px, 100%)" }} onClick={(e) => e.stopPropagation()}>
             <span className="eyebrow">Paket değişikliği</span>
             <h2 style={{ margin: "8px 0 12px" }}>{next.name}</h2>
-            {next.monthlyPrice > 0 && (
-              <div className="period-toggle" role="radiogroup" aria-label="Ödeme dönemi" style={{ marginBottom: 12 }}>
-                <button role="radio" aria-checked={!yearly} className={!yearly ? "active" : ""} onClick={() => setYearly(false)}>
-                  Aylık
-                </button>
-                <button role="radio" aria-checked={yearly} className={yearly ? "active" : ""} onClick={() => setYearly(true)}>
-                  Yıllık
-                </button>
-              </div>
-            )}
+            {next.monthlyPrice > 0 && <PeriodToggle period={period} setPeriod={setPeriod} save={null} />}
             <table>
               <tbody>
                 <tr>

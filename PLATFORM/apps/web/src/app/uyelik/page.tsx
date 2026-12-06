@@ -27,7 +27,10 @@ export default function PlansPage() {
             </h1>
             <p className="muted">Alıcıdan güvenli ödeme bedeli alınmaz. Paketler talep hacmi, ekip kullanıcıları ve kurumsal satın alma araçları içindir.</p>
           </div>
-          <BuyerPlansGrid cta={me?.org.type === "BUYER" ? { href: "/hesabim/uyelik", label: "Paketimi yönet" } : { href: "/kayit", label: "Alıcı hesabı aç" }} />
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <PeriodToggle period={period} setPeriod={setPeriod} save={null} />
+          </div>
+          <BuyerPlansGrid period={period} cta={me?.org.type === "BUYER" ? { href: "/hesabim/uyelik", label: "Paketimi yönet" } : { href: "/kayit", label: "Alıcı hesabı aç" }} />
         </>
       ) : (
         <>

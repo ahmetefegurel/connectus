@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { fmtDate, PageHead, useLoad } from "@/components/dashboard";
 import { SourceTag } from "@/components/connectus";
+import { Icon, type IconName } from "@/components/icons";
 import { aiErrorText, ErrorBox, RequireRole } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { RFQ_STATUS, RFQ_UNITS, type Category, type MyRfq } from "./shared";
@@ -28,10 +29,10 @@ interface Parsed {
   question: string | null;
 }
 
-const AI_EXAMPLES = [
-  "Otel restoranı için 200 adet döşemeli ahşap sandalye, E1 belgeli, 30 gün içinde Ankara'ya, adet 1.900 TL altı",
-  "Atölyemiz için ayda 100.000 adet 4x40 sunta vidası, İstanbul'a",
-  "Ofis kurulumu: 40 ergonomik ofis koltuğu, ISO 9001'li üretici, 3 hafta içinde İzmir",
+const AI_EXAMPLES: { icon: IconName; tag: string; text: string }[] = [
+  { icon: "sofa", tag: "Otel · restoran", text: "Otel restoranı için 200 adet döşemeli ahşap sandalye, E1 belgeli, 30 gün içinde Ankara'ya, adet 1.900 TL altı" },
+  { icon: "tool", tag: "Atölye", text: "Atölyemiz için ayda 100.000 adet 4x40 sunta vidası, İstanbul'a" },
+  { icon: "factory", tag: "Ofis", text: "Ofis kurulumu: 40 ergonomik ofis koltuğu, ISO 9001'li üretici, 3 hafta içinde İzmir" },
 ];
 
 /** ConnectUs: talebi düz yazıyla anlat → AI formu doldursun (HS kodu, belgeler, termin). */
@@ -54,29 +55,61 @@ function AiRfqBox({ onParsed }: { onParsed: (p: Parsed) => void }) {
     }
   };
   return (
-    <div className="ai-box stack">
-      <div className="row-between" style={{ flexWrap: "wrap" }}>
+    <section className="copper rfq-ai">
+      <div className="row-between" style={{ flexWrap: "wrap", alignItems: "flex-start", gap: 10 }}>
         <div>
-          <div className="eyebrow">AI ile yaz</div>
-          <h3 style={{ margin: "4px 0 0" }}>Talebini düz yazıyla anlat, form kendiliğinden dolsun</h3>
+          <div className="eyebrow">AI ile yaz · en hızlı yol</div>
+          <h2>
+            Talebini tek cümleyle yaz, <span className="serif">form dolsun.</span>
+          </h2>
+          <p className="agent-lead">Ürün, miktar, şehir, termin, bütçe ve belge (E1, FSC, TSE…) yakalanır; HS kodu tablodan seçilir. Sonra aşağıdaki formdan kontrol edip yayınlarsın.</p>
         </div>
         {last && <SourceTag source={last.source} what="Ayrıştırma" />}
       </div>
-      <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Örn. Otel restoranı için 200 adet döşemeli ahşap sandalye, E1 belgeli, 30 gün içinde Ankara'ya" />
-      <div className="chips">
-        {AI_EXAMPLES.map((x) => (
-          <button key={x} type="button" className="chip" onClick={() => { setText(x); void run(x); }}>{x.length > 60 ? `${x.slice(0, 58)}…` : x}</button>
-        ))}
-      </div>
-      <div className="row" style={{ flexWrap: "wrap" }}>
-        <button type="button" className="btn btn-primary btn-sm" disabled={busy || text.trim().length < 3} onClick={() => run(text.trim())}>
-          {busy ? "Ayrıştırılıyor…" : "AI ile doldur"}
+      {/* Dış form (yeni talep) içinde olduğu için form değil: Enter ve buton kendi çalışır */}
+      <div className="composer composer-hero rfq-ai-input">
+        <span className="composer-ico" aria-hidden>
+          <Icon name="spark" size={22} />
+        </span>
+        <textarea
+          rows={2}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              if (!busy && text.trim().length >= 3) void run(text.trim());
+            }
+          }}
+          placeholder="Örn. Otel restoranı için 200 adet döşemeli ahşap sandalye, E1 belgeli, 30 gün içinde Ankara'ya"
+          aria-label="Talebini yaz"
+        />
+        <button type="button" className="btn btn-accent btn-lg" disabled={busy || text.trim().length < 3} onClick={() => run(text.trim())}>
+          {busy ? "Dolduruluyor…" : <>AI ile doldur <Icon name="arrow" size={17} /></>}
         </button>
-        <span className="subtle">Ürün, miktar, şehir, termin, bütçe ve belge (E1, FSC, TSE…) yakalanır; HS kodu tablodan seçilir.</span>
+      </div>
+      <div className="rfq-ai-ex">
+        {AI_EXAMPLES.map((x) => (
+          <button
+            key={x.text}
+            type="button"
+            className="rfq-ai-chip"
+            disabled={busy}
+            onClick={() => {
+              setText(x.text);
+              void run(x.text);
+            }}
+          >
+            <Icon name={x.icon} size={15} />
+            <span>
+              <b>{x.tag}</b> {x.text}
+            </span>
+          </button>
+        ))}
       </div>
       {last?.question && <div className="alert alert-warn">{last.question}</div>}
       <ErrorBox error={error} />
-    </div>
+    </section>
   );
 }
 
@@ -181,6 +214,7 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
     <form className="card stack" onSubmit={submit}>
       <h3 style={{ margin: 0 }}>Yeni talep</h3>
       <AiRfqBox onParsed={applyAi} />
+      <div className="or-divider"><span>ya da formu kendin doldur</span></div>
       <div className="field">
         <label htmlFor="rfq-title">Ürün / başlık</label>
         <input id="rfq-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Örn. Döşemeli ahşap sandalye, ceviz tonu" required />
