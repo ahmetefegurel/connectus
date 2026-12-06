@@ -4,6 +4,7 @@ import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Icon, type IconName } from "@/components/icons";
 import { ErrorBox, RequireBuyer } from "@/components/ui";
 import { AiModeNav } from "../ajan/modes";
 import { api, errMsg } from "@/lib/api";
@@ -64,12 +65,13 @@ interface SellerEvidence {
   examples: { outcome: string; productTitle: string; quantity: number; excerpt: { from: string; text: string }[] }[];
 }
 
-const EXAMPLES = [
-  "10000 tane A kalite mobilya tekeri istiyorum, başım ağrımasın, satıcıyla anlaşabileyim",
-  "Mutfak dolabı için 2000 frenli menteşe, acil lazım",
-  "Ucuz kulp arıyorum 5 bin adet, bütçe sıkı",
-  "Sünger 500 paket, stok yoksa muadil de olur",
-  "Teker, menteşe, ray hepsini tek yerden almak istiyorum",
+const EXAMPLES: { icon: IconName; tag: string; text: string }[] = [
+  { icon: "shield", tag: "Sorunsuz iş", text: "10000 tane A kalite mobilya tekeri istiyorum, başım ağrımasın, satıcıyla anlaşabileyim" },
+  { icon: "clock", tag: "Acil", text: "Mutfak dolabı için 2000 frenli menteşe, acil lazım" },
+  { icon: "wallet", tag: "Bütçe sıkı", text: "Ucuz kulp arıyorum 5 bin adet, bütçe sıkı" },
+  { icon: "box", tag: "Muadil olur", text: "Sünger 500 paket, stok yoksa muadil de olur" },
+  { icon: "tool", tag: "Tek yerden", text: "Teker, menteşe, ray hepsini tek yerden almak istiyorum" },
+  { icon: "factory", tag: "Büyük sipariş", text: "Otel projesi için 3000 adet çekmece rayı, üreticiden, termin önemli" },
 ];
 const METRIC_ORDER: Metric[] = ["sorunsuz", "termin", "guven", "kapanis", "hiz", "esneklik", "yaraticilik", "fiyat", "buyukSiparis", "cesitlilik"];
 const SHORT: Record<Metric, string> = {
@@ -381,29 +383,52 @@ function Match() {
   const important = new Set((res?.intent.topWeights ?? []).map((w) => w.metric));
 
   return (
-    <div className="mt-page">
+    <div className="mt-page stack">
       <AiModeNav current="eslestir" />
-      <div className="mt-hero">
+      <section className={`copper agent-head${res || busy ? " slim" : ""}`}>
         <div className="eyebrow">Mobilya hırdavatı · Akıllı satıcı eşleştirme</div>
-        <h1>Ne lazım, nasıl bir satıcı istiyorsun? Kendi dilinle yaz.</h1>
-        <p className="muted">
-          Sistem binlerce geçmiş pazarlıktan her satıcının gerçekte nasıl çalıştığını çıkarır: sözünde duruyor mu, iade çıkıyor mu, pazarlığa açık mı, stok yetmeyince çözüm
-          buluyor mu. İsteğine en uygun satıcıları nedeniyle birlikte sıralar.
-        </p>
-        <form className="mt-form" onSubmit={submit}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Örn. 10 bin adet A kalite mobilya tekeri, başım ağrımasın" maxLength={500} />
-          <button className="btn btn-primary" disabled={busy || text.trim().length < 3}>
-            {busy ? "Eşleştiriliyor…" : "Satıcı bul"}
+        <h1>
+          Nasıl bir satıcı <span className="serif">istiyorsun?</span>
+        </h1>
+        {!res && !busy && (
+          <p className="agent-lead">
+            Kendi dilinle yaz. Sistem geçmiş pazarlıklardan her satıcının gerçekte nasıl çalıştığını çıkarır: sözünde duruyor mu, iade çıkıyor mu, pazarlığa açık mı. İsteğine en uygun
+            satıcıları nedeniyle sıralar.
+          </p>
+        )}
+        <form className="composer composer-hero" onSubmit={submit}>
+          <span className="composer-ico" aria-hidden>
+            <Icon name="spark" size={22} />
+          </span>
+          <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Örn. 10 bin adet A kalite mobilya tekeri, başım ağrımasın" maxLength={500} aria-label="Ne lazım" autoFocus />
+          <button className="btn btn-accent btn-lg" disabled={busy || text.trim().length < 3}>
+            {busy ? "Eşleştiriliyor…" : <>Satıcı bul <Icon name="arrow" size={17} /></>}
           </button>
         </form>
-        <div className="mt-examples">
-          {EXAMPLES.map((x) => (
-            <button key={x} type="button" className="chip" onClick={() => run(x)} disabled={busy}>
-              {x}
-            </button>
-          ))}
+      </section>
+
+      {!res && !busy && (
+        <div className="agent-examples">
+          <div className="agent-examples-head">
+            <span className="eyebrow">Örnek istekler</span>
+            <span className="subtle">Birine bas, eşleştirme hemen başlasın</span>
+          </div>
+          <div className="agent-ex-grid">
+            {EXAMPLES.map((x) => (
+              <button key={x.text} type="button" className="agent-ex" onClick={() => run(x.text)} disabled={busy}>
+                <span className="agent-ex-ico">
+                  <Icon name={x.icon} size={17} />
+                </span>
+                <span>
+                  <span className="agent-ex-tag">{x.tag}</span>
+                  <span className="agent-ex-text">{x.text}</span>
+                </span>
+                <Icon name="arrow" size={15} />
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
       <ErrorBox error={error} />
 
       {res && (

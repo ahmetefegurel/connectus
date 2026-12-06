@@ -18,11 +18,11 @@ import type { BuyerRfqDetail, MyRfq } from "../hesabim/teklifler/shared";
 export type AiMod = "sepet" | "eslestir" | "karsilastir" | "denetim" | "pazarlik";
 
 const MODS: { k: AiMod; title: string; text: string; icon: IconName; qs: string[] }[] = [
-  { k: "sepet", icon: "cart", title: "Ürün bul ve sepet", text: "Kataloğu tarar, fiyat motoruyla sepet önerir", qs: [] },
-  { k: "eslestir", icon: "spark", title: "Satıcı eşleştir", text: "Satıcı karnesiyle nedenli sıralama ve ilk mesaj", qs: [] },
-  { k: "karsilastir", icon: "table", title: "Tedarikçi karşılaştır", text: "Teklifleri ve uygun üreticileri yan yana koyar", qs: ["Hangi tedarikçiyi seçmeliyim?", "En ucuz teklif neden önerilmedi?", "Belgesi doğrulanmış olan hangisi?"] },
-  { k: "denetim", icon: "shield", title: "Tedarikçi denetimi", text: "Kimlik, belge, kapasite ve geçmişi kontrol eder", qs: ["Bu firma güvenilir mi?", "Belgeleri gerçekten doğrulanmış mı?", "Hangi riskler var?"] },
-  { k: "pazarlik", icon: "chat", title: "AI pazarlık", text: "Karşı teklif ve satıcıya mesaj taslağı", qs: ["Bu teklifte ne kadar indirim isteyebilirim?", "Satıcıya karşı teklif mesajı yaz"] },
+  { k: "sepet", icon: "cart", title: "Ürün bul ve sepet", text: "Katalogdan sepet önerir", qs: [] },
+  { k: "eslestir", icon: "spark", title: "Satıcı eşleştir", text: "Karneyle nedenli sıralar", qs: [] },
+  { k: "karsilastir", icon: "table", title: "Tedarikçi karşılaştır", text: "Teklifleri yan yana koyar", qs: ["Hangi tedarikçiyi seçmeliyim?", "En ucuz teklif neden önerilmedi?", "Belgesi doğrulanmış olan hangisi?"] },
+  { k: "denetim", icon: "shield", title: "Tedarikçi denetimi", text: "Belge ve geçmişi inceler", qs: ["Bu firma güvenilir mi?", "Belgeleri gerçekten doğrulanmış mı?", "Hangi riskler var?"] },
+  { k: "pazarlik", icon: "chat", title: "AI pazarlık", text: "Karşı teklif mesajı yazar", qs: ["Bu teklifte ne kadar indirim isteyebilirim?", "Satıcıya karşı teklif mesajı yaz"] },
 ];
 
 export function AiModeTabs({ mod, onChange, cart }: { mod: AiMod; onChange: (m: AiMod) => void; cart: ReactNode }) {
@@ -48,7 +48,7 @@ export function AiModeTabs({ mod, onChange, cart }: { mod: AiMod; onChange: (m: 
 export function AiModeNav({ current }: { current: AiMod }) {
   const router = useRouter();
   return (
-    <div className="aimode-tabs aimode-row" role="tablist" aria-label="AI Mod" style={{ marginBottom: 20 }}>
+    <div className="aimode-tabs aimode-row" role="tablist" aria-label="AI Mod">
       {MODS.map((m) => (
         <button key={m.k} role="tab" aria-selected={current === m.k} className={`aimode-tab${current === m.k ? " active" : ""}`} onClick={() => router.push(m.k === "eslestir" ? "/eslestir" : m.k === "sepet" ? "/ajan" : `/ajan?mod=${m.k}`)}>
           <span className="aimode-ico"><Icon name={m.icon} size={19} /></span>
@@ -139,29 +139,38 @@ function CompareMod({ qs }: { qs: string[] }) {
   );
 }
 
+type SupplierRow = { id: string; name: string; city: string; district: string | null; manufacturerBadge: boolean; verificationStatus: string };
+
 function VetMod({ qs }: { qs: string[] }) {
   const [q, setQ] = useState("");
-  const [list, setList] = useState<{ id: string; name: string; city: string; district: string | null; manufacturerBadge: boolean; verificationStatus: string }[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<SupplierRow[] | null>(null);
+  const [picked, setPicked] = useState<SupplierRow | null>(null);
   const [trust, setTrust] = useState<Record<string, { score: number; verifiedDocs: string[] }>>({});
   const [data, setData] = useState<VetResult | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => {
-      api<NonNullable<typeof list>>(`/ai/suppliers${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`)
+      api<SupplierRow[]>(`/ai/suppliers${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`)
         .then((rows) => {
           setList(rows);
-          if (rows.length) return api<typeof trust>(`/orgs/trust?ids=${rows.map((r) => r.id).join(",")}`).then(setTrust);
+          const missing = rows.filter((r) => !trust[r.id]).map((r) => r.id);
+          if (missing.length) return api<typeof trust>(`/orgs/trust?ids=${missing.join(",")}`).then((t2) => setTrust((old) => ({ ...old, ...t2 })));
         })
         .catch(() => setList([]));
     }, 250);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
-  const run = async (id: string) => {
-    setBusy(id);
+  const run = async (s: SupplierRow) => {
+    setPicked(s);
+    setOpen(false);
+    setQ("");
+    setBusy(s.id);
     setError(null);
     try {
-      setData(await api<VetResult>("/ai/vet", { body: { sellerOrgId: id } }));
+      setData(await api<VetResult>("/ai/vet", { body: { sellerOrgId: s.id } }));
     } catch (e) {
       setError(aiErrorText(e));
     } finally {
@@ -171,17 +180,46 @@ function VetMod({ qs }: { qs: string[] }) {
   return (
     <div className="stack">
       <Head title="Bu firma" accent="güvenilir mi?" text="Firma kimliği (GİB), üretici rozeti, AI kontrolünden geçmiş belgeler (E1, FSC, TSE…), kapasite raporu ve platform geçmişi tek ekranda. Riskler ve sormanız gerekenler yazılır." />
-      <Templates qs={qs} onPick={() => list?.[0] && run(list[0].id)} />
-      <div className="search" style={{ maxWidth: 520 }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tedarikçi adı: Demir, Siteler, Masko…" aria-label="Tedarikçi ara" />
-      </div>
-      <div className="chips">
-        {(list ?? []).map((s) => (
-          <button key={s.id} className={`chip${data?.seller.id === s.id ? " active" : ""}`} onClick={() => run(s.id)} disabled={busy !== null}>
-            {busy === s.id ? "Denetleniyor…" : s.name} {trust[s.id] && <TrustBadge score={trust[s.id]!.score} />}
+      <Templates qs={qs} onPick={() => (picked ? run(picked) : list?.[0] && run(list[0]))} />
+
+      <div className="vet-pick">
+        <div className="vet-combo">
+          <button type="button" className={`vet-field${open ? " open" : ""}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="listbox">
+            <Icon name="search" size={18} />
+            <span className={picked ? "" : "subtle"}>{picked ? picked.name : "Tedarikçi seç ya da ara"}</span>
+            {picked && trust[picked.id] && <TrustBadge score={trust[picked.id]!.score} />}
+            <Icon name="chevron" size={16} />
           </button>
-        ))}
+          {open && (
+            <div className="vet-menu" role="listbox">
+              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad yaz: Demir, Siteler, Masko…" aria-label="Tedarikçi ara" />
+              <div className="vet-list">
+                {list === null && <div className="subtle" style={{ padding: 12 }}>Yükleniyor…</div>}
+                {list?.length === 0 && <div className="subtle" style={{ padding: 12 }}>Eşleşen tedarikçi yok</div>}
+                {(list ?? []).map((s) => (
+                  <button key={s.id} type="button" role="option" aria-selected={picked?.id === s.id} className={`vet-opt${picked?.id === s.id ? " on" : ""}`} onClick={() => run(s)}>
+                    <span>
+                      <strong>{s.name}</strong>
+                      <small>
+                        {s.city}
+                        {s.manufacturerBadge ? " · Üretici" : ""}
+                      </small>
+                    </span>
+                    {trust[s.id] ? <TrustBadge score={trust[s.id]!.score} /> : <span className="subtle">…</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        {picked && (
+          <Link href={`/magaza/${picked.id}`} className="btn">
+            <Icon name="store" size={16} /> Satıcı sayfasına git <Icon name="arrow" size={15} />
+          </Link>
+        )}
       </div>
+      {open && <div className="dd-shade" onClick={() => setOpen(false)} />}
+      {busy && <div className="subtle">Denetleniyor…</div>}
       <ErrorBox error={error} />
       {data && <VetView data={data} />}
     </div>

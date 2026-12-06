@@ -258,7 +258,7 @@ export function ComparisonView({ data }: { data: ComparisonResult }) {
             <tr>
               <th style={{ minWidth: 130 }}></th>
               {rows.map((r) => (
-                <th key={r.id} className={r.id === report.oneri.id ? "best" : ""} style={{ minWidth: 200 }}>
+                <th key={r.id} className={r.id === report.oneri.id ? "best" : ""} style={{ minWidth: 230 }}>
                   <Link href={`/magaza/${r.id}`}>{r.name}</Link>
                   <div className="subtle" style={{ fontWeight: 400 }}>{r.city}{r.manufacturer ? " · Üretici" : ""}</div>
                   {r.id === report.oneri.id && <span className="badge badge-ok">AI önerisi</span>}
@@ -269,7 +269,7 @@ export function ComparisonView({ data }: { data: ComparisonResult }) {
           <tbody>
             {ROWS.map(([k, label]) => (
               <tr key={k}>
-                <td className="muted" style={{ fontWeight: 600 }}>{label}</td>
+                <th scope="row" className="ct-label">{label}</th>
                 {rows.map((r) => <td key={r.id} className={r.id === report.oneri.id ? "best" : ""}>{cell(r, k)}</td>)}
               </tr>
             ))}
