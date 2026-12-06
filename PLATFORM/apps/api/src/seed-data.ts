@@ -76,12 +76,33 @@ async function syncDemoConsents(db: Db) {
   if (missing.length) await db.insert(consents).values(missing);
 }
 
+/**
+ * Tohumda fotoğrafı tanımlı olup veritabanında fotoğrafsız kalan demo ürünlerine fotoğrafını ekler
+ * (ör. Demir Ahşap'ın ürünleri ilk tohumda fotoğrafsızdı; mağaza sayfası boş kapaklarla görünüyordu).
+ * Yalnızca hiç fotoğrafı olmayan ürüne dokunur; satıcının yüklediği fotoğraf korunur.
+ */
+async function syncDemoPhotos(db: Db) {
+  const PHOTOS = photos as Record<string, SeedPhoto>;
+  const byTitle = new Map(ALL_ITEMS.filter((it) => it.photo && PHOTOS[it.photo]).map((it) => [it.title, PHOTOS[it.photo!]!]));
+  const bare = (await db.select({ id: products.id, title: products.title, images: products.images }).from(products)).filter(
+    (p) => !(p.images as string[] | null)?.length && byTitle.has(p.title),
+  );
+  for (const p of bare) {
+    const photo = byTitle.get(p.title)!;
+    await db
+      .update(products)
+      .set({ images: [imageUrl(photo.url)], imageCredit: { artist: photo.artist, license: photo.license, page: photo.page } })
+      .where(eq(products.id, p.id));
+  }
+}
+
 export async function seed(db: Db) {
   await seedHsCodes(db);
   const existing = await db.query.users.findFirst({ where: eq(users.email, DEMO_ACCOUNTS.admin) });
   if (existing) {
     await syncDemoMembership(db);
     await syncDemoConsents(db);
+    await syncDemoPhotos(db);
     return { seeded: false };
   }
 
