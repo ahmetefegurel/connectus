@@ -167,7 +167,7 @@ sequenceDiagram
 ```
 PLATFORM/
 ├── apps/
-│   ├── api/              Fastify API · Drizzle ORM · 92 otomatik test
+│   ├── api/              Fastify API · Drizzle ORM · 77 API testi
 │   │   └── src/modules/  identity · catalog · trade · rfq · match · hs · docs · profile
 │   │                     aimode · karne · catalog-import · consent · membership · finance · ai
 │   ├── web/              Next.js 16 alıcı ve satıcı arayüzü
@@ -215,7 +215,7 @@ Anahtar girilmezse uygulama kural yedeğiyle çalışır ve arayüzde bu belirti
 ```bash
 cd PLATFORM
 npm run typecheck
-npm test            # 16 iş kuralı + 76 API testi (ajan döngüsü, onarım turu, eşleştirme, KVKK, katalog aktarma)
+npm test            # 16 iş kuralı + 77 API testi (ajan döngüsü, onarım turu, eşleştirme, KVKK, katalog aktarma)
 ```
 
 ## Teknolojiler

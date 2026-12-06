@@ -5,7 +5,10 @@ import { buildApp } from "./app";
 import { createDb, type DbHandle } from "./db/client";
 import { mockIntegrations } from "./integrations";
 import { OpenAiCompatibleLlm } from "./modules/ai/llm";
+import { consents, users } from "./db/schema";
+import { hasConsent } from "./modules/consent/service";
 import { seed } from "./seed-data";
+import { eq } from "drizzle-orm";
 
 /** Geçerli, tohumda olmayan bir VKN üret */
 function vkn(prefix: string) {
@@ -81,4 +84,20 @@ describe("KVKK onayları", () => {
     expect(r.body.intent.family).toBe("teker");
     expect(r.body.results.length).toBeGreaterThan(0);
   });
+
+  it("onaylardan önce tohumlanmış demo veritabanında eksik demo onaylarını tamamlar, geri alınanı ellemez", async () => {
+    const buyer = (await handle.db.select().from(users).where(eq(users.email, "proje@tedarikhub.test")))[0]!;
+    const seller = (await handle.db.select().from(users).where(eq(users.email, "demir-ahsap@tedarikhub.test")))[0]!;
+    // Eski veritabanı: demo alıcının hiç onay kaydı yok; satıcı yapay zekâ onayını bilerek geri almış
+    await handle.db.delete(consents).where(eq(consents.userId, buyer.id));
+    await handle.db.insert(consents).values({ userId: seller.id, orgId: seller.orgId, kind: "ai_yurtdisi", granted: false, version: "test", channel: "web", createdAt: new Date(Date.now() + 1000) });
+    expect(await hasConsent(handle.db, buyer.id, "ai_yurtdisi")).toBe(false);
+
+    await seed(handle.db); // API açılışında çalışan yol (veritabanı zaten dolu)
+
+    expect(await hasConsent(handle.db, buyer.id, "ai_yurtdisi")).toBe(true);
+    expect(await hasConsent(handle.db, buyer.id, "sohbet_analizi")).toBe(true);
+    expect(await hasConsent(handle.db, seller.id, "ai_yurtdisi")).toBe(false);
+  });
 });
+

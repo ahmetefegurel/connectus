@@ -55,11 +55,33 @@ async function syncDemoMembership(db: Db) {
   }
 }
 
+/** Tohumda demo hesaplara verilen onaylar (kurgusal firmalar). Gerçek kullanıcılar kayıtta kendisi seçer. */
+const DEMO_CONSENT_KINDS = ["aydinlatma", "uyelik", "ai_yurtdisi", "sohbet_analizi"] as const;
+const DEMO_EMAIL_DOMAIN = "@tedarikhub.test";
+
+/**
+ * KVKK onayları eklenmeden önce tohumlanmış demo veritabanlarında demo hesapların hiç onay kaydı yoktu; yapay zekâ kapısı
+ * (AI_CONSENT_REQUIRED) bu yüzden her model çağrısını engelleyip kural yedeğine düşürüyordu. Yalnızca tohum e-posta alan adındaki
+ * demo kullanıcılar için, hiç kaydı olmayan onay türlerini ekler. Kullanıcının bilerek geri aldığı bir onaya dokunmaz.
+ */
+async function syncDemoConsents(db: Db) {
+  const demoUsers = (await db.select({ id: users.id, orgId: users.orgId, email: users.email }).from(users)).filter((u) => u.email.endsWith(DEMO_EMAIL_DOMAIN));
+  if (!demoUsers.length) return;
+  const have = await db.select({ userId: consents.userId, kind: consents.kind }).from(consents);
+  const seen = new Set(have.map((c) => `${c.userId}:${c.kind}`));
+  const now = new Date();
+  const missing = demoUsers.flatMap((u) =>
+    DEMO_CONSENT_KINDS.filter((kind) => !seen.has(`${u.id}:${kind}`)).map((kind) => ({ userId: u.id, orgId: u.orgId, kind, granted: true, version: LEGAL_VERSION, channel: "tohum", createdAt: now })),
+  );
+  if (missing.length) await db.insert(consents).values(missing);
+}
+
 export async function seed(db: Db) {
   await seedHsCodes(db);
   const existing = await db.query.users.findFirst({ where: eq(users.email, DEMO_ACCOUNTS.admin) });
   if (existing) {
     await syncDemoMembership(db);
+    await syncDemoConsents(db);
     return { seeded: false };
   }
 
@@ -385,7 +407,7 @@ export async function seed(db: Db) {
   const allUsers = await db.select({ id: users.id, orgId: users.orgId }).from(users);
   await db.insert(consents).values(
     allUsers.flatMap((u) =>
-      (["aydinlatma", "uyelik", "ai_yurtdisi", "sohbet_analizi"] as const).map((kind) => ({ userId: u.id, orgId: u.orgId, kind, granted: true, version: LEGAL_VERSION, channel: "tohum", createdAt: now })),
+      DEMO_CONSENT_KINDS.map((kind) => ({ userId: u.id, orgId: u.orgId, kind, granted: true, version: LEGAL_VERSION, channel: "tohum", createdAt: now })),
     ),
   );
   return { seeded: true };
