@@ -62,7 +62,9 @@ Kurallar:
           ] satisfies ContentPart[],
         },
       ],
-      { vision: true },
+      // Muse her cevapta önce düşünür ve düşünme jetonları da bu sınırdan yer; görsel + uzun JSON için 1500 yetmeyip cevap boş kalabiliyor
+      // (katalog aktarmadaki görsel çağrıyla aynı sınır)
+      { vision: true, maxTokens: 4000 },
     );
     const category = cats.find((c) => c.slug === draft.categorySlug) ?? null;
 
