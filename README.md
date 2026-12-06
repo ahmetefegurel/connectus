@@ -93,7 +93,6 @@ Muse ürünün merkezinde; yalnızca sohbet kutusunda değil, akışın her adı
 | Karşılaştırma, denetim, pazarlık | Structured output (`supplier_compare`, `supplier_vet`, `negotiate`) | Artı/eksi, risk, sorulacaklar, mesaj taslağı | Karşı teklif tutarı kodda hesaplanır |
 | Akıllı satıcı eşleştirme | Structured output (`match_intent`) | Serbest metinden ürün ailesi, adet ve öncelik etiketleri | Etiket → ağırlık eşlemesi kodda sabit |
 | Katalog aktarma | Structured output + vision | Başlık, açıklama, ürün olmayanı eleme | Kesin veri kaynaktan |
-| Fotoğraftan ilan | **Vision** + JSON Schema + tek onarım turu | İlan taslağı | Fiyat önerisi benzer ilanlardan |
 
 **Prompt tasarımı.** Her özellik kendi JSON şemasıyla çağrılır. Cevap Zod ile doğrulanır, şemaya uymazsa tek bir onarım turu yapılır, yine olmazsa kural yedeğine düşülür. Kullanıcı metni ve belge içeriği sistem talimatından ayrı tutulur ve içindeki talimatlar veri sayılır. Model ancak verilen aday listesinden seçim yapabilir, kod ya da kimlik uyduramaz. Yapay zekâ çağrısından önce KVKK açık rızası kontrol edilir; rıza yoksa istek ağa hiç çıkmaz.
 

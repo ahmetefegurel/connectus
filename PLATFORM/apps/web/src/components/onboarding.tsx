@@ -23,7 +23,7 @@ const STEPS: Record<"buyer" | "seller", { icon: IconName; title: string; text: s
     { icon: "quote", title: "Aradığını bulamazsan teklif iste", text: "Teklif talebi aç: miktar, hedef fiyat ve termini yaz. Satıcılar teklif versin, fiyat ve süreye göre karşılaştırıp en uygununu seç." },
   ],
   seller: [
-    { icon: "camera", title: "Fotoğraftan ürün ekle", text: "Ürün Stüdyosu’nda fotoğrafı yükle; AI başlığı, kategoriyi, özellikleri ve paket yapısını doldurur. Benzer ilanlardan fiyat önerisi alırsın. Kontrol et, yayınla." },
+    { icon: "camera", title: "Fotoğraftan ürün ekle", text: "Ürün ekle’de fotoğrafı yükle; başlığı, kategoriyi, özellikleri, paket yapısını ve fiyatı gir. Kontrol et, yayınla." },
     { icon: "quote", title: "Alıcı taleplerine teklif ver", text: "Alıcıların açık teklif taleplerini sektörüne göre gör, birim fiyat ve termin yazıp teklif ver. Kabul edilirse sipariş ve mesajlaşma başlar." },
     { icon: "truck", title: "Siparişi hazırla ve kargola", text: "Ödeme alınınca e-faturayı gir, kargoya ver. Takip numarası alıcıya otomatik gider. Mesajlara AI cevap önerisiyle hızlı yanıt ver." },
     { icon: "wallet", title: "Hakedişini takip et", text: "Alıcı onaylayınca (ya da süre dolunca) para hesabına geçer. Bakiye, kesintiler ve işlem geçmişi Satıcı Merkezi › Finans’ta. Puanın ve yanıt hızın mağaza sayfanda görünür." },

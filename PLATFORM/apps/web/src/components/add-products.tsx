@@ -10,7 +10,7 @@ import { ProductStudio } from "@/components/product-studio";
 /** Ürün ekleme yolları. Adres: /satici/urun-ekle?yol=<id> */
 export type AddWay = "foto" | "katalog" | "excel" | "site";
 const WAYS: { id: AddWay; icon: IconName; tag: string; title: string; desc: string }[] = [
-  { id: "foto", icon: "camera", tag: "Tek ürün · AI", title: "Fotoğraftan ürün", desc: "Bir fotoğraf çek, AI ilanı 30 saniyede doldurur." },
+  { id: "foto", icon: "camera", tag: "Tek ürün", title: "Fotoğraftan ürün", desc: "Fotoğrafını yükle, bilgileri gir, yayınla." },
   { id: "katalog", icon: "upload", tag: "Toplu · AI", title: "PDF / fotoğraf katalog", desc: "Basılı katalog, fiyat listesi, WhatsApp görseli." },
   { id: "excel", icon: "table", tag: "Toplu", title: "Excel / CSV", desc: "Muhasebe ya da stok programından dışa aktarım." },
   { id: "site", icon: "globe", tag: "Toplu · AI", title: "Web sitem", desc: "E-ticaret sitendeki tüm ürünler, fiyat ve görselle." },
@@ -42,7 +42,7 @@ export function AddProductsCta() {
 /** Genel bakışta sol menüdeki kutu yerine: büyük, iki seçenek eşit ağırlıkta */
 export function AddProductsBig({ total }: { total?: number }) {
   const opts: { way: AddWay; icon: IconName; title: string; desc: string; tag: string }[] = [
-    { way: "foto", icon: "camera", tag: "Tek ürün · AI", title: "Fotoğraftan ürün", desc: "Bir fotoğraf çek, AI ilanı 30 saniyede doldurur." },
+    { way: "foto", icon: "camera", tag: "Tek ürün", title: "Fotoğraftan ürün", desc: "Fotoğrafını yükle, bilgileri gir, yayınla." },
     { way: "katalog", icon: "upload", tag: "Toplu · AI", title: "Katalog aktar", desc: "PDF katalog, Excel listesi ya da web siten. Yüzlerce ürün tek seferde." },
   ];
   return (
@@ -50,7 +50,7 @@ export function AddProductsBig({ total }: { total?: number }) {
       <div className="add-big-head">
         <span className="eyebrow">Ürün ekle{total != null ? ` · mağazanda ${total} ürün var` : ""}</span>
         <h2>Vitrinine ürün ekle</h2>
-        <p>Nasıl eklemek istersin? Birini seç; AI başlığı, kategoriyi ve HS kodunu doldurur, sen onaylarsın.</p>
+        <p>Nasıl eklemek istersin? Tek ürünü elle ekle ya da kataloğunu aktar; katalog aktarmada AI başlığı ve kategoriyi doldurur, sen onaylarsın.</p>
       </div>
       <div className="add-big-opts">
         {opts.map((o) => (
@@ -81,7 +81,7 @@ export function AddProducts() {
     <div className="stack-lg">
       <PageHead eyebrow="Firmam · Ürün ekle" title="Mağazana" accent="ürün ekle" />
       <p className="muted" style={{ margin: "-8px 0 0", maxWidth: 720 }}>
-        Bir yol seç. Tek ürünü fotoğraftan, bütün kataloğu tek seferde ekleyebilirsin; AI başlığı, kategoriyi ve HS kodunu doldurur, sen onaylarsın.
+        Bir yol seç. Tek ürünü fotoğrafıyla elle ekleyebilir ya da bütün kataloğu tek seferde aktarabilirsin; katalog aktarmada AI başlığı ve kategoriyi doldurur, sen onaylarsın.
       </p>
 
       <div className="way-grid" role="tablist" aria-label="Ürün ekleme yolu">

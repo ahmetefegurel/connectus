@@ -6,7 +6,7 @@ Hackathon case: **A3 — Economy & Productivity.** Bir otel projesi için 120 sa
 
 - **Alıcı** talebini tek cümleyle yazar ("Otel restoranı için 200 döşemeli ahşap sandalye, E1 belgeli, 30 günde Ankara'ya"). **AI** formu doldurur, GTİP/HS kodunu seçer; **eşleştirme motoru** üreticileri ürün grubu, kapasite, minimum sipariş, belge, termin ve bölgeye göre süzer, uyum skoruyla sıralar ve elenenlerin nedenini gösterir.
 - **AI Mod** (`/ajan`): ürün bul ve sepet (tool calling ajanı), tedarikçi karşılaştırma, tedarikçi denetimi, AI pazarlık.
-- **Üretici** profilini **profil asistanıyla** sohbet ederek doldurur; sertifikasını yükler, **vision modeli** belgeyi okur, **kurallar** profille tutarlılığı kontrol eder ve **güven skoru** güncellenir. **AI Asistan** uygun talepleri, güvenini artıracak adımları ve teklif fiyat aralığını gösterir. Ürün fotoğrafından ilan, katalog aktarma ve mesaj taslağı da AI ile.
+- **Üretici** profilini **profil asistanıyla** sohbet ederek doldurur; sertifikasını yükler, **vision modeli** belgeyi okur, **kurallar** profille tutarlılığı kontrol eder ve **güven skoru** güncellenir. **AI Asistan** uygun talepleri, güvenini artıracak adımları ve teklif fiyat aralığını gösterir. Katalog aktarma ve mesaj taslağı da AI ile.
 - Ödeme lisanslı PSP'de bekletilir (escrow), alıcı teslim aldığını onaylayınca satıcıya geçer.
 
 ## Yapı
@@ -98,7 +98,6 @@ Genel mimari diyagramı ve bir talebin uçtan uca yolculuğu kök [README](../RE
 |---|---|---|
 | **Tedarik ajanı** (alıcı) | **Tool calling**: `search_products`, `get_product`, `quote`, `propose_cart`; en fazla 8 adımlık döngü. Model fiyat uyduramaz: `quote` motoru MOQ/kademe hatası döndürür, model düzeltip tekrar dener | `features.ts › runSourcingAgent`, `POST /ai/agent`, web `/ajan` |
 | **Retrieval** | Hibrit arama: 0.7 × embedding kosinüs + 0.3 × anahtar kelime (Türkçe ek ayıklama: "sandalyeler" → "sandalye"); bütçe, üretici rozeti, kategori, renk filtreleri | `search.ts › hybridSearch` |
-| **Fotoğraftan ilan** (satıcı) | **Vision + structured output**: JSON Schema ile `response_format` (`json_schema`, desteklenmezse `json_object`), Zod doğrulama, şemaya uymazsa tek onarım turu. Fiyat önerisi modelden değil, benzer ilanların retrieval sonucundan gelir | `features.ts › draftListingFromImage`, `POST /ai/listing-draft`, web `/satici/urun-ekle` |
 | **Mesaj cevap taslağı** (satıcı) | Structured output (`reply`, `intent`, `facts_used`); sistem mesajına sohbetteki ürünün kademe ve stok bilgisi katalogdan eklenir (grounding) | `features.ts › suggestReply`, `POST /ai/conversations/:id/suggest-reply` |
 | **Katalog okuma** (satıcı) | **Vision + structured output** (`catalog_extract` şeması): fiyat listesi/katalog fotoğrafı doğrudan görsel modele gider; PDF ve web sayfası metni parçalara bölünüp paralel yapılandırılır. Arama motorunun emin olamadığı ürünler tek bir çağrıyla modele sınıflandırılır (`catalog_categorize`). Model yoksa/test modunda Tesseract OCR + kurallı ayrıştırıcı | `catalog-import/service.ts`, `POST /seller/catalog-import/*`, web `/satici/katalog-aktar` |
 | **Akıllı satıcı eşleştirme** (alıcı) | Structured output (`match_intent`): serbest metinden ürün ailesi, adet, kalite ve **öncelik etiketleri** çıkar. Model yalnızca etiketi seçer; etiketten sıralama ağırlığına geçiş kodda sabit ve açıklanabilir. Model yoksa/test modunda kurallı ayrıştırıcı | `karne/intent.ts`, `POST /karne/eslestir`, web `/eslestir` |
@@ -133,7 +132,7 @@ AI_FALLBACK_API_KEY=<anahtar>
 AI_FALLBACK_MODEL=<claude-model-adı>
 ```
 
-AI yapılandırılmamışsa pazaryerinin geri kalanı ve ConnectUs özellikleri (kural yedeğiyle) çalışır; tedarik ajanı, fotoğraftan ilan ve mesaj taslağı açıklayıcı bir mesaj gösterir.
+AI yapılandırılmamışsa pazaryerinin geri kalanı ve ConnectUs özellikleri (kural yedeğiyle) çalışır; tedarik ajanı ve mesaj taslağı açıklayıcı bir mesaj gösterir.
 
 **Test modu:** `.env` içine `AI_PROVIDER=mock` yazılırsa API, gerçek model yerine kurallı bir sahte model (`apps/api/src/modules/ai/mock-llm.ts`) kullanır. Araçlar, fiyat motoru ve retrieval gerçek kodla çalışır; sahte model görseli analiz etmez. Arayüzde "AI test modu" rozeti görünür. Yalnızca geliştirme ve arayüz testi içindir.
 

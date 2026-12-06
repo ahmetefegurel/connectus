@@ -1,32 +1,11 @@
 "use client";
 
-import { formatTL, orderedAssortment, tlToKurus } from "@tedarikhub/shared";
+import { orderedAssortment, tlToKurus } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { aiErrorText, downscaleImage, ErrorBox } from "@/components/ui";
+import { downscaleImage, ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 
-interface Draft {
-  isProduct: boolean;
-  categorySlug: string;
-  categoryId: string | null;
-  title: string;
-  description: string;
-  attributes: Record<string, string>;
-  colors: string[];
-  packType: "SERI" | "KOLI";
-  assortment: { size: string; count: number }[];
-  unit: Unit;
-  packName: string;
-  piecesPerPack: number;
-  confidence: number;
-  warnings: string[];
-}
-interface DraftResult {
-  draft: Draft;
-  priceHint: { minUnitPrice: number; maxUnitPrice: number; basedOn: number } | null;
-  similar: { id: string; title: string; minUnitPrice: number }[];
-}
 
 type Unit = "adet" | "kg" | "litre" | "metre" | "paket";
 const UNITS: Unit[] = ["adet", "kg", "litre", "metre", "paket"];
@@ -37,15 +16,11 @@ const DEFAULT_ATTRS = [
   { k: "Menşei", v: "" },
 ];
 
-/** Fotoğraftan tek ürün: AI ilanı doldurur, satıcı onaylar. Ürün ekle sayfasında “Fotoğraftan tek ürün” seçilince açılır. */
+/** Fotoğraftan tek ürün: satıcı fotoğrafı yükler, bilgileri girer ve yayınlar. Ürün ekle sayfasında “Fotoğraftan ürün” seçilince açılır. */
 export function ProductStudio() {
   const [cats, setCats] = useState<{ id: string; name: string; sector: string }[]>([]);
   const [photo, setPhoto] = useState<string | null>(null);
   const [thumb, setThumb] = useState<string | null>(null);
-  const [hint, setHint] = useState("");
-  const [ai, setAi] = useState<DraftResult | null>(null);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiFilled, setAiFilled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<{ id: string; title: string } | null>(null);
@@ -82,48 +57,7 @@ export function ProductStudio() {
     const [big, small] = await Promise.all([downscaleImage(f, 1600), downscaleImage(f, 640, 0.78)]);
     setPhoto(big);
     setThumb(small);
-    setAi(null);
-    setAiFilled(false);
     setCreated(null);
-  };
-
-  const runAi = async () => {
-    if (!photo) return;
-    setAiBusy(true);
-    setError(null);
-    try {
-      const r = await api<DraftResult>("/ai/listing-draft", { body: { image: photo, hint: hint || undefined } });
-      setAi(r);
-      const d = r.draft;
-      if (!d.isProduct) {
-        setError("Görselde satılabilir bir ürün tespit edilmedi. Farklı bir fotoğraf deneyin veya formu elle doldurun.");
-        return;
-      }
-      if (d.categoryId) setCategoryId(d.categoryId);
-      setTitle(d.title);
-      setDescription(d.description);
-      const a = Object.entries(d.attributes).filter(([, v]) => v).map(([k, v]) => ({ k, v }));
-      setAttrs(a.length ? a : DEFAULT_ATTRS);
-      setColors(d.colors.join(", "));
-      setPackType("KOLI");
-      setUnit(d.unit);
-      setPackName(d.packName || "koli");
-      setPieces(d.piecesPerPack);
-      if (r.priceHint) {
-        // Başlangıç fiyatı: en benzer 3 ilanın ortanca fiyatı (aralığın ortası farklı ürünlerle kayabiliyor)
-        const top = r.similar.slice(0, 3).map((x) => x.minUnitPrice).sort((a, b) => a - b);
-        const mid = Math.round((top.length ? top[Math.floor(top.length / 2)]! : r.priceHint.minUnitPrice) / 100);
-        setTiers([
-          { minPacks: 2, tl: String(mid) },
-          { minPacks: 10, tl: String(Math.round(mid * 0.92)) },
-        ]);
-      }
-      setAiFilled(true);
-    } catch (e) {
-      setError(aiErrorText(e));
-    } finally {
-      setAiBusy(false);
-    }
   };
 
   const perPack = packType === "SERI" ? sizes.reduce((a, s) => a + (s.count || 0), 0) : pieces;
@@ -158,11 +92,12 @@ export function ProductStudio() {
     }
   };
 
+  const hasPrice = tiers.some((t) => Number(t.tl.replace(",", ".")) > 0);
+  const missing = [!categoryId && "kategori", title.length < 5 && "başlık", !hasPrice && "en az bir fiyat"].filter(Boolean);
   const sector = cats.find((c) => c.id === categoryId)?.sector;
   const optWord = sector === "Mobilya" ? "Renk / ahşap tonu" : "Seçenekler (renk, ölçü, kaplama)";
   const u = packType === "SERI" ? "adet" : unit;
   const pn = packType === "SERI" ? "seri" : packName;
-  const aiTag = aiFilled ? <span className="ai-tag">AI</span> : null;
 
   return (
     <div className="stack-lg">
@@ -173,7 +108,6 @@ export function ProductStudio() {
             {photo ? (
               <>
                 <img src={photo} alt="Ürün fotoğrafı" />
-                {aiBusy && <div className="scan" />}
               </>
             ) : (
               <div className="stack" style={{ maxWidth: 300 }}>
@@ -183,58 +117,14 @@ export function ProductStudio() {
               </div>
             )}
           </label>
-          <div className="row">
-            <input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Not (isteğe bağlı): ör. masif gürgen, koli 2 · frenli menteşe kutu 100" />
-            <button className="btn btn-primary" disabled={!photo || aiBusy} onClick={runAi} style={{ whiteSpace: "nowrap" }}>
-              {aiBusy ? "Okunuyor…" : "AI ile ilanı doldur"}
-            </button>
-          </div>
-
-          {ai && (
-            <div className="card stack" style={{ padding: 20 }}>
-              <div className="row-between">
-                <span className="eyebrow">Model çıktısı</span>
-                <span className="badge badge-brand num">güven %{Math.round(ai.draft.confidence * 100)}</span>
-              </div>
-              {ai.draft.warnings.length > 0 && (
-                <div className="alert alert-warn">
-                  {ai.draft.warnings.map((w) => (
-                    <div key={w}>{w}</div>
-                  ))}
-                </div>
-              )}
-              {ai.priceHint ? (
-                <div>
-                  <div className="subtle">Benzer {ai.priceHint.basedOn} ilanın en düşük {u} fiyatı (KDV hariç)</div>
-                  <div className="price num">
-                    {formatTL(ai.priceHint.minUnitPrice)}
-                    {ai.priceHint.maxUnitPrice !== ai.priceHint.minUnitPrice && ` – ${formatTL(ai.priceHint.maxUnitPrice)}`}
-                  </div>
-                  <div className="subtle">Fiyatı model değil, katalog verisi öneriyor. Son karar sizin.</div>
-                </div>
-              ) : (
-                <span className="subtle">Bu kategoride karşılaştırılacak ilan yok.</span>
-              )}
-              {ai.similar.length > 0 && (
-                <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-                  {ai.similar.map((s) => (
-                    <Link key={s.id} href={`/urun/${s.id}`} className="badge" target="_blank">
-                      {s.title} · {formatTL(s.minUnitPrice)}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="card stack">
           <div className="row-between">
-            <span className="eyebrow">Adım 2 · İlanı kontrol et</span>
-            {aiFilled && <span className="badge badge-brand">AI ile dolduruldu, düzenlenebilir</span>}
+            <span className="eyebrow">Adım 2 · Ürün bilgileri</span>
           </div>
           <div className="grid-2">
-            <div className="field ai-field">
+            <div className="field">
               <label>Kategori</label>
               <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                 <option value="">Seçin</option>
@@ -251,16 +141,14 @@ export function ProductStudio() {
                 ))}
               </select>
             </div>
-            <div className="field ai-field">
+            <div className="field">
               <label>{optWord} · virgülle</label>
               <input value={colors} onChange={(e) => setColors(e.target.value)} placeholder={sector === "Mobilya" ? "Ceviz, Beyaz" : "Standart"} />
-              {aiTag}
             </div>
           </div>
-          <div className="field ai-field">
+          <div className="field">
             <label>Başlık</label>
             <input value={title} onChange={(e) => setTitle(e.target.value)} />
-            {aiTag}
           </div>
           <div className="field">
             <label>Açıklama</label>
@@ -369,9 +257,12 @@ export function ProductStudio() {
               </Link>
             </div>
           ) : (
-            <button className="btn btn-primary btn-lg btn-block" disabled={saving || !categoryId || title.length < 5} onClick={save}>
+            <>
+            {missing.length > 0 && <span className="subtle">Yayınlamak için eksik: {missing.join(", ")}</span>}
+            <button className="btn btn-primary btn-lg btn-block" disabled={saving || !categoryId || title.length < 5 || !hasPrice} onClick={save}>
               {saving ? "Yayınlanıyor…" : "İlanı yayınla"}
             </button>
+            </>
           )}
         </div>
       </div>
