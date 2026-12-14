@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorBox } from "@/components/ui";
-import { VadeOfferCard } from "@/components/vade";
+import { VadeOfferCard, type VadeChoice } from "@/components/vade";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, useCart, type CartLine } from "@/lib/store";
 
@@ -30,6 +30,7 @@ export default function CartPage() {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [vade, setVade] = useState<VadeChoice | null>(null);
   const [addr, setAddr] = useState({ fullName: "", phone: "", city: "", district: "", line: "" });
 
   const items = useMemo(() => cart.lines.map((l) => ({ variantId: l.variantId, packs: l.packs })), [cart.lines]);
@@ -54,6 +55,11 @@ export default function CartPage() {
         setError(errMsg(e));
       });
   }, [items, method, installments, isBuyer]);
+
+  // Vadeli alım taksitle birleşmez: vade açılınca taksit seçiliyse havaleye geç
+  useEffect(() => {
+    if (vade && method === "CARD_INSTALLMENT") setMethod("BANK_TRANSFER");
+  }, [vade, method]);
 
   useEffect(() => {
     if (me && !addr.fullName) setAddr((a) => ({ ...a, fullName: me.user.fullName, city: me.org.city }));
@@ -81,11 +87,26 @@ export default function CartPage() {
     setError(null);
     try {
       const r = await api("/checkout", {
-        body: { items, method, installments: method === "CARD_INSTALLMENT" ? installments : 1, shippingAddress: addr },
+        body: {
+          items,
+          method,
+          installments: method === "CARD_INSTALLMENT" ? installments : 1,
+          shippingAddress: addr,
+          ...(vade ? { vade: { days: vade.days } } : {}),
+        },
       });
       cart.clear();
+      if (r.paid) {
+        // Sepetin tamamı vadeye alındı: ödenecek bir şey yok, sipariş kesinleşti
+        router.push(`/hesabim/vadeler?yeni=${r.checkoutId}`);
+        return;
+      }
       const sp = new URLSearchParams({ total: String(r.charge.total) });
       if (r.virtualIban) sp.set("iban", r.virtualIban);
+      if (r.vade) {
+        sp.set("vade", String(r.vade.days));
+        sp.set("financed", String(r.financed));
+      }
       router.push(`/odeme/${r.checkoutId}?${sp}`);
     } catch (e) {
       setError(errMsg(e));
@@ -151,7 +172,7 @@ export default function CartPage() {
           );
         })}
 
-        {isBuyer && <VadeOfferCard items={items} />}
+        {isBuyer && <VadeOfferCard items={items} onChange={setVade} />}
 
         {isBuyer && (
           <div className="card">
@@ -209,11 +230,11 @@ export default function CartPage() {
                 <div className="subtle">3D Secure ile. Ek ücret yok.</div>
               </span>
             </label>
-            <label className={`option ${method === "CARD_INSTALLMENT" ? "selected" : ""}`}>
-              <input type="radio" checked={method === "CARD_INSTALLMENT"} onChange={() => setMethod("CARD_INSTALLMENT")} />
+            <label className={`option ${method === "CARD_INSTALLMENT" ? "selected" : ""} ${vade ? "disabled" : ""}`}>
+              <input type="radio" disabled={!!vade} checked={method === "CARD_INSTALLMENT"} onChange={() => setMethod("CARD_INSTALLMENT")} />
               <span style={{ flex: 1 }}>
                 <strong>Ticari kart ile taksit</strong>
-                <div className="subtle">Vade farkı aşağıda açıkça gösterilir.</div>
+                <div className="subtle">{vade ? "Vadeli ödemeyle birlikte kullanılamaz." : "Vade farkı aşağıda açıkça gösterilir."}</div>
                 {method === "CARD_INSTALLMENT" && (
                   <select style={{ marginTop: 8 }} value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
                     {Object.entries(rates).map(([n, bps]) => (
@@ -244,16 +265,33 @@ export default function CartPage() {
                       <td className="r num">{formatTL(quote.charge.installmentFee)}</td>
                     </tr>
                   )}
+                  {vade && (
+                    <>
+                      <tr>
+                        <td className="muted">Sipariş toplamı (KDV dahil)</td>
+                        <td className="r num">{formatTL(quote.totals.gross)}</td>
+                      </tr>
+                      <tr>
+                        <td className="muted">
+                          Vadeye alınan
+                          <div className="subtle">
+                            {vade.days} gün sonra vade farkıyla <span className="num">{formatTL(vade.dueTotal)}</span>
+                          </div>
+                        </td>
+                        <td className="r num">−{formatTL(vade.financed)}</td>
+                      </tr>
+                    </>
+                  )}
                   <tr>
                     <td>
-                      <strong>Ödenecek tutar</strong>
+                      <strong>{vade ? "Şimdi ödenecek" : "Ödenecek tutar"}</strong>
                       {quote.charge.installments > 1 && (
                         <div className="subtle">
                           {quote.charge.installments} × {formatTL(Math.round(quote.charge.total / quote.charge.installments))}
                         </div>
                       )}
                     </td>
-                    <td className="r price num">{formatTL(quote.charge.total)}</td>
+                    <td className="r price num">{formatTL(vade ? vade.payNow : quote.charge.total)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -262,7 +300,7 @@ export default function CartPage() {
             )}
             <ErrorBox error={error} />
             <button className="btn btn-accent btn-lg btn-block" disabled={!quote || !addrValid || busy} onClick={submit}>
-              {busy ? "Sipariş oluşturuluyor…" : "Güvenli ödemeye geç"}
+              {busy ? "Sipariş oluşturuluyor…" : vade && vade.payNow === 0 ? "Vadeli siparişi onayla" : "Güvenli ödemeye geç"}
             </button>
             {!addrValid && <div className="subtle">Teslimat adresini doldurun.</div>}
             <div className="subtle">

@@ -20,7 +20,7 @@ import { explain, type RiskLevel } from "../risk/model";
 import { loadModel, loadRiskRows, loadValidation } from "../risk/service";
 import { checkLine, worstLine, type LineCheck } from "../operator/signals";
 import { buyerLimit } from "../vade/policy";
-import { buyerHistory } from "../vade/routes";
+import { buyerHistory } from "../vade/offer";
 
 /** Henüz kapanmamış siparişler: ödeme bekleyen, emanette, kargoda, teslim edilmiş (onay bekliyor), itirazlı */
 export const OPEN_STATUSES = ["PENDING_PAYMENT", "PAID_HELD", "SHIPPED", "DELIVERED", "DISPUTED"] as const;

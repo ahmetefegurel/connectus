@@ -9,6 +9,7 @@ import {
   type DisputeReason,
   type OrderStatus,
 } from "@tedarikhub/shared";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, RequireBuyer, StatusBadge } from "@/components/ui";
@@ -36,6 +37,7 @@ interface Order {
   shipment: { carrierCode: string; mode: string; trackingNumber: string | null; platformContracted: boolean } | null;
   dispute: { reason: DisputeReason; status: string; claimedGross: number; refundGross: number; resolutionNote: string | null } | null;
   seller: { legalName: string; city: string };
+  vade: { termDays: number; financed: number; reduced: number; dueDate: string | null; status: string; statusLabel: string } | null;
 }
 
 const STEPS: { key: keyof Order; label: string }[] = [
@@ -130,6 +132,16 @@ function Detail() {
             <span className="muted">KDV hariç {formatTL(o.net)} · KDV {formatTL(o.vat)}</span>
             <span className="price num">{formatTL(o.gross)}</span>
           </div>
+          {o.vade && (
+            <div className="vade-order-note">
+              <span>
+                <strong className="num">{formatTL(o.vade.financed)}</strong> vadeli alındı · {o.vade.termDays} gün
+                {o.vade.dueDate && <> · son ödeme {new Date(o.vade.dueDate).toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}</>}
+                {o.vade.reduced > 0 && <> · iadeyle {formatTL(o.vade.reduced)} düştü</>}
+              </span>
+              <Link href="/hesabim/vadeler">{o.vade.statusLabel} →</Link>
+            </div>
+          )}
         </div>
 
         {o.dispute && (

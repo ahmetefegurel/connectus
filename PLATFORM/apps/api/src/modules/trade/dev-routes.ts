@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { checkouts, shipments } from "../../db/schema";
+import { checkouts, shipments, vadePlans } from "../../db/schema";
+import { handleRepayment, payoff, runVadeCollections } from "../vade/plans";
 import { MockCarrier } from "../../integrations";
 import { badRequest, notFound } from "../../lib/core";
 import { autoReleaseDue, handlePaymentSucceeded, syncCarrierDeliveries } from "./service";
@@ -39,4 +40,13 @@ export async function devRoutes(app: FastifyInstance) {
   });
 
   app.post("/dev/jobs/auto-release", async () => autoReleaseDue(ctx));
+
+  /** Vadeli alım geri ödemesi: ortağın IBAN'ına havale geldi simülasyonu (bugünkü kapama tutarıyla) */
+  app.post<{ Params: { planId: string } }>("/dev/vade/odeme/:planId", async (req) => {
+    const id = z.uuid().parse(req.params.planId);
+    const [plan] = await ctx.db.select().from(vadePlans).where(eq(vadePlans.id, id));
+    if (!plan) throw notFound("Vadeli alım");
+    return handleRepayment(ctx, id, payoff(plan, ctx.clock.now()).total);
+  });
+  app.post("/dev/jobs/vade", async () => runVadeCollections(ctx));
 }

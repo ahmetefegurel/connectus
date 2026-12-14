@@ -71,6 +71,13 @@
       "when": 1796499119515,
       "tag": "0009_consents",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797234653657,
+      "tag": "0010_vade_plans",
+      "breakpoints": true
     }
   ]
 }

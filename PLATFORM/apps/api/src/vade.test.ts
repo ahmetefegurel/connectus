@@ -111,7 +111,7 @@ describe("vadeli alım ucu", () => {
     const kayseri = r.body.orders.find((o: any) => o !== ikitelli);
     expect(ikitelli.risk.probability).toBeGreaterThan(kayseri.risk.probability);
     expect(r.body.financed + r.body.payNow).toBe(r.body.amount);
-    expect(r.body.note).toMatch(/henüz vadeli ödeme alınmaz/);
+    expect(r.body.note).toMatch(/Erken öderseniz vade farkı/);
   }, 120_000);
 
   it("yalnızca alıcı hesabı", async () => {

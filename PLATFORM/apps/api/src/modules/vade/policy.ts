@@ -3,7 +3,8 @@
  *
  * Akış: vadeli ödemeyi bir finansman ortağı (banka/faktoring) karşılar, satıcıya parası platformun bugünkü akışıyla
  * (teslim onayından sonra) geçer, alıcı finansman ortağına vade sonunda öder. Bu modül yalnızca teklifi hesaplar:
- * alıcıya ne kadar limit ve hangi vadeler açılır, hangi sipariş vadeye alınmaz, nedenleri. Ödeme bu yöntemle henüz alınmaz.
+ * alıcıya ne kadar limit ve hangi vadeler açılır, hangi sipariş vadeye alınmaz, nedenleri. Seçilen vadeyle siparişin
+ * kurulması, geri ödeme, hatırlatma ve gecikme takibi `plans.ts`'de.
  *
  * İki risk ayrı bakılır:
  *  1. Alıcı ödemesini yapar mı? Platformdaki ödeme ve sipariş geçmişinden kurallı limit (gerçek geri ödeme verisi
@@ -35,6 +36,21 @@ export const VADE_POLICY = {
     { days: 60, minCompleted: 3, maxDisputes: 1 },
     { days: 90, minCompleted: 6, maxDisputes: 0 },
   ],
+  /** Zamanında ödenen her vade limiti bu oranda artırır (en fazla maxOnTimeBonus), geç ödenen düşürür */
+  onTimeBonus: 0.1,
+  maxOnTimeBonus: 0.5,
+  latePenalty: 0.2,
+  /** Geri ödeme ve gecikme (örnek değerler; finansman ortağının sözleşmesiyle kesinleşir) */
+  collection: {
+    /** Erken ödemede vade farkı gün bazında düşer, ama en az bu kadar günlük fark alınır */
+    minFeeDays: 15,
+    /** Gecikmede kalan anaparaya günlük gecikme faizi */
+    lateDailyRate: 0.0015,
+    /** Bu kadar gün gecikmede tahsilat finansman ortağına devredilir */
+    collectionAfterDays: 30,
+    /** Hatırlatma takvimi: vade gününe göre gün (eksi: önce, artı: gecikme) */
+    reminders: [-7, -1, 0, 1, 7, 14],
+  },
 };
 export type VadePolicy = typeof VADE_POLICY;
 
@@ -51,6 +67,20 @@ export interface BuyerHistory {
   unpaidCheckouts: number;
   /** Operatör sinyali: hesaba bağlı telefon hattında yakın zamanda SIM değişikliği (bkz. modules/operator) */
   line?: { level: "temiz" | "dikkat" | "yuksek" | "bilinmiyor"; text: string };
+  /** Platformdaki vadeli alım geçmişi (bkz. plans.ts) */
+  vade?: VadeHistory;
+}
+
+export interface VadeHistory {
+  /** Açık vadelerin kalan anaparası: limitten düşer (kuruş) */
+  outstanding: number;
+  /** Vadesi geçmiş plan sayısı ve kalan anaparası */
+  overdue: number;
+  overdueAmount: number;
+  /** Tahsilata devredilen plan (son 12 ay) */
+  collection: number;
+  paidOnTime: number;
+  paidLate: number;
 }
 
 export interface OrderForVade {
@@ -77,6 +107,9 @@ export interface VadeOffer {
   /** Vadeli alım hiç açılmıyorsa nedeni */
   blocker?: string;
   limit: number;
+  /** Açık vadeler düşüldükten sonra kullanılabilir limit */
+  available: number;
+  outstanding: number;
   amount: number;
   /** Vadeye alınabilecek tutar (limit ve sipariş kararlarından sonra) ve şimdi ödenecek kısım */
   financed: number;
@@ -96,7 +129,20 @@ const tl = (kurus: number) => `${Math.round(kurus / 100).toLocaleString("tr-TR")
 const pct = (x: number) => `%${Math.round(x * 100)}`;
 const roundTo = (x: number, step: number) => Math.floor(x / step) * step;
 
-export function buyerLimit(b: BuyerHistory, p: VadePolicy = VADE_POLICY): { limit: number; reasons: VadeOffer["limitReasons"]; blocker?: string } {
+export function buyerLimit(
+  b: BuyerHistory,
+  p: VadePolicy = VADE_POLICY,
+): { limit: number; available: number; outstanding: number; reasons: VadeOffer["limitReasons"]; blocker?: string } {
+  const outstanding = b.vade?.outstanding ?? 0;
+  const r = baseLimit(b, p);
+  if (r.blocker) return { ...r, available: 0, outstanding };
+  const available = Math.max(0, r.limit - outstanding);
+  if (outstanding > 0)
+    r.reasons.push({ text: `Açık vadeleriniz ${tl(outstanding)}; kullanılabilir limit ${tl(available)}.`, effect: outstanding >= r.limit ? "azaltir" : "bilgi" });
+  return { ...r, available, outstanding };
+}
+
+function baseLimit(b: BuyerHistory, p: VadePolicy): { limit: number; reasons: VadeOffer["limitReasons"]; blocker?: string } {
   const reasons: VadeOffer["limitReasons"] = [];
   if (!b.verified) return { limit: 0, reasons, blocker: "Firma kimliği doğrulanmadan vadeli alım açılmaz." };
   // Hesap ele geçirilmiş olabilir: SIM'i yeni değişen hatla "sonra öde" siparişi, dolandırıcının en kolay kazancıdır
@@ -105,6 +151,14 @@ export function buyerLimit(b: BuyerHistory, p: VadePolicy = VADE_POLICY): { limi
       limit: 0,
       reasons,
       blocker: `${b.line.text}; hesabınızı korumak için SIM değişikliğinden sonraki ${LINE_HOLD_HOURS} saat vadeli alım kapalı. Bu sipariş peşin ödenebilir.`,
+    };
+  if (b.vade?.collection)
+    return { limit: 0, reasons, blocker: "Son 12 ayda tahsilata devredilmiş vadeli ödemeniz var; vadeli alım kapalı. Bu sipariş peşin ödenebilir." };
+  if (b.vade?.overdue)
+    return {
+      limit: 0,
+      reasons,
+      blocker: `Vadesi geçmiş ${tl(b.vade.overdueAmount)} vadeli ödemeniz var; ödendiğinde vadeli alım yeniden açılır. Bu sipariş peşin ödenebilir.`,
     };
   if (b.unpaidCheckouts >= p.unpaidBlock)
     return { limit: 0, reasons, blocker: `Son 12 ayda ${b.unpaidCheckouts} siparişin ödemesi yapılmadan süresi doldu; vadeli alım için önce peşin alışverişle ödeme geçmişi gerekir.` };
@@ -128,6 +182,16 @@ export function buyerLimit(b: BuyerHistory, p: VadePolicy = VADE_POLICY): { limi
     limit *= f;
     reasons.push({ text: `${b.unpaidCheckouts} siparişin ödemesi yapılmadan süresi dolmuş; limit ${pct(1 - f)} düşük tutuldu.`, effect: "azaltir" });
   }
+  if (b.vade?.paidOnTime) {
+    const f = Math.min(p.maxOnTimeBonus, p.onTimeBonus * b.vade.paidOnTime);
+    limit *= 1 + f;
+    reasons.push({ text: `Zamanında ödenen ${b.vade.paidOnTime} vadeli alım limiti ${pct(f)} artırıyor.`, effect: "artirir" });
+  }
+  if (b.vade?.paidLate) {
+    const f = Math.max(0.25, 1 - p.latePenalty * b.vade.paidLate);
+    limit *= f;
+    reasons.push({ text: `${b.vade.paidLate} vadeli alım geç ödenmiş; limit ${pct(1 - f)} düşük tutuldu.`, effect: "azaltir" });
+  }
   if (b.line?.level === "dikkat") {
     limit *= LINE_WATCH_FACTOR;
     reasons.push({ text: `${b.line.text}; limit geçici olarak yarıya indirildi.`, effect: "azaltir" });
@@ -147,10 +211,10 @@ export function orderDecision(o: OrderForVade): { decision: "vade" | "kisa_vade"
 
 export function vadeOffer(buyer: BuyerHistory, orders: OrderForVade[], now = new Date(), p: VadePolicy = VADE_POLICY): VadeOffer {
   const amount = orders.reduce((s, o) => s + o.gross, 0);
-  const { limit, reasons, blocker } = buyerLimit(buyer, p);
+  const { limit, available, outstanding, reasons, blocker } = buyerLimit(buyer, p);
   const decided = orders.map((o) => ({ ...o, ...orderDecision(o) }));
   const vadeable = decided.filter((o) => o.decision !== "pesin").reduce((s, o) => s + o.gross, 0);
-  const financed = blocker ? 0 : Math.min(vadeable, limit);
+  const financed = blocker ? 0 : Math.min(vadeable, available);
   const maxDays = decided.some((o) => o.decision === "kisa_vade") ? 30 : Math.max(...p.terms.map((t) => t.days));
   const eligible = !blocker && financed > 0;
 
@@ -158,19 +222,23 @@ export function vadeOffer(buyer: BuyerHistory, orders: OrderForVade[], now = new
     const due = new Date(now.getTime() + t.days * 86_400_000);
     const fee = Math.round(financed * p.monthlyRate * (t.days / 30));
     const base = { days: t.days, fee, dueTotal: financed + fee, dueDate: due.toISOString().slice(0, 10) };
-    if (!eligible) return { ...base, available: false, reason: blocker ?? "Vadeye alınabilecek sipariş yok." };
+    if (!eligible)
+      return { ...base, available: false, reason: blocker ?? (vadeable > 0 && available === 0 ? "Limitinizin tamamı açık vadelerde." : "Vadeye alınabilecek sipariş yok.") };
     if (t.days > maxDays) return { ...base, available: false, reason: "Sepette orta riskli sipariş var; en fazla 30 gün." };
     if (buyer.completedOrders < t.minCompleted) return { ...base, available: false, reason: `${t.minCompleted} tamamlanmış sipariş gerekir (sizde ${buyer.completedOrders}).` };
     if (buyer.disputes > t.maxDisputes) return { ...base, available: false, reason: `En fazla ${t.maxDisputes} itiraz geçmişiyle açılır.` };
     return { ...base, available: true };
   });
 
-  if (!blocker && vadeable > limit) reasons.push({ text: `Vadeye uygun tutar (${tl(vadeable)}) limitinizi aşıyor; ${tl(vadeable - limit)} peşin ödenir.`, effect: "bilgi" });
+  if (!blocker && available > 0 && vadeable > available)
+    reasons.push({ text: `Vadeye uygun tutar (${tl(vadeable)}) kullanılabilir limitinizi aşıyor; ${tl(vadeable - available)} peşin ödenir.`, effect: "bilgi" });
 
   return {
     eligible,
     blocker,
     limit,
+    available,
+    outstanding,
     amount,
     financed,
     payNow: amount - financed,
@@ -180,6 +248,6 @@ export function vadeOffer(buyer: BuyerHistory, orders: OrderForVade[], now = new
     limitReasons: reasons,
     buyer,
     monthlyRate: p.monthlyRate,
-    note: `Pilot teklif: vadeli ödemeyi bir finansman ortağı karşılar, satıcıya ödeme yine teslim onayınızdan sonra geçer. Vade farkı örnek aylık %${(p.monthlyRate * 100).toLocaleString("tr-TR")} oranla hesaplandı; gerçek oran ve limit ortağın onayıyla kesinleşir. Bu ekrandan henüz vadeli ödeme alınmaz.`,
+    note: `Vadeli ödemeyi finansman ortağı karşılar, satıcıya ödeme yine teslim onayınızdan sonra geçer. Erken öderseniz vade farkı gün bazında düşer (en az ${p.collection.minFeeDays} gün). Vade farkı örnek aylık %${(p.monthlyRate * 100).toLocaleString("tr-TR")} oranla hesaplandı; gerçek oran ve limit ortağın onayıyla kesinleşir.`,
   };
 }

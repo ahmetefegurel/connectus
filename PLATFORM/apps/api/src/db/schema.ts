@@ -213,6 +213,8 @@ export const checkouts = pgTable("checkouts", {
   pspPaymentId: text("psp_payment_id"),
   /** Havale/EFT için PSP'nin ürettiği alt üye işyeri havuz sanal IBAN'ı (Karar 10.1) */
   virtualIban: text("virtual_iban"),
+  /** Vadeli alımda finansman ortağının karşıladığı kısım (kuruş). total = alıcının şimdi ödediği kısım */
+  financed: money("financed"),
   paidAt: timestamp("paid_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
@@ -338,6 +340,50 @@ export const disputes = pgTable("disputes", {
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+// ───────────────────────── Vadeli alım ─────────────────────────
+/**
+ * Vadeli alım planı (checkout başına bir tane). Finansman ortağı vadeye alınan tutarı siparişte öder,
+ * alıcı ortağa vade sonunda öder. Durumlar: PENDING (alıcının peşin kısmı bekleniyor), ACTIVE, OVERDUE,
+ * COLLECTION (30+ gün gecikme, tahsilat ortakta), PAID, CLOSED (iade ile kapandı), CANCELLED.
+ */
+export const vadePlans = pgTable(
+  "vade_plans",
+  {
+    id: id(),
+    checkoutId: uuid("checkout_id")
+      .notNull()
+      .unique()
+      .references(() => checkouts.id),
+    buyerOrgId: uuid("buyer_org_id")
+      .notNull()
+      .references(() => organizations.id),
+    status: text("status").notNull().default("PENDING"),
+    termDays: integer("term_days").notNull(),
+    /** Vadeye alınan anapara ve vade sonunda ödenecek vade farkı (kuruş) */
+    financed: money("financed"),
+    fee: money("fee"),
+    /** İade/iptalle vadeli tutardan düşülen anapara */
+    principalReduced: money("principal_reduced"),
+    /** Anaparanın siparişlere dağılımı: iade yalnızca o siparişin vadeli kısmından düşer */
+    allocations: jsonb("allocations").$type<Record<string, { financed: number; reduced: number }>>().notNull().default({}),
+    monthlyRate: text("monthly_rate").notNull(),
+    partner: text("partner").notNull(),
+    partnerRef: text("partner_ref"),
+    startAt: timestamp("start_at", { withTimezone: true }),
+    dueDate: timestamp("due_date", { withTimezone: true }),
+    /** Gönderilen hatırlatmalar: tür, zaman, metin */
+    reminders: jsonb("reminders").$type<{ kind: string; at: string; text: string }[]>().notNull().default([]),
+    repaymentRef: text("repayment_ref"),
+    repaymentIban: text("repayment_iban"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    paidAmount: money("paid_amount"),
+    feePaid: money("fee_paid"),
+    lateFeePaid: money("late_fee_paid"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("vade_plans_buyer_idx").on(t.buyerOrgId), index("vade_plans_status_due_idx").on(t.status, t.dueDate)],
+);
 
 // ───────────────────────── Payment, Settlement, Ledger ─────────────────────────
 export const settlements = pgTable("settlements", {

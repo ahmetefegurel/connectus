@@ -17,6 +17,7 @@ import {
   products,
   shipments,
   users,
+  vadePlans,
 } from "../../db/schema";
 import type { DbOrTx } from "../../lib/core";
 import type { OperatorSignals } from "../../integrations";
@@ -45,6 +46,8 @@ export async function opsSummary(db: DbOrTx, now: Date, op?: OperatorSignals) {
   // SIM'i son 72 saatte değişen hatlar (hesap ele geçirme belirtisi; IBAN ve vade bu sürede kapalı)
   const phones = op ? await db.select({ phone: users.phone }).from(users).where(sql`${users.phone} is not null`) : [];
   const lines = op ? await Promise.all(phones.map((p) => checkLine(op, p.phone, now))) : [];
+  // Vadesi geçmiş ya da tahsilata devredilmiş vadeli alımlar
+  const [vadeLate] = await db.select({ n: count() }).from(vadePlans).where(inArray(vadePlans.status, ["OVERDUE", "COLLECTION"]));
   return {
     pendingSellers: pending!.n,
     openDisputes: openDisputes!.n,
@@ -53,6 +56,7 @@ export async function opsSummary(db: DbOrTx, now: Date, op?: OperatorSignals) {
     highFraudDocs: docs.filter((d) => d.fraud.level === "yuksek").length,
     flaggedDocs: docs.filter((d) => d.fraud.level !== "temiz").length,
     lineHolds: lines.filter((l) => l.level === "yuksek").length,
+    vadeLate: vadeLate!.n,
   };
 }
 

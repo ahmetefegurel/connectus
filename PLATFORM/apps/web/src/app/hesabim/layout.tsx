@@ -19,6 +19,7 @@ const GROUPS: DashGroup[] = [
     label: "Para",
     items: [
       { href: "/hesabim/odemeler", label: "Ödemeler ve faturalar", also: ["/hesabim/faturalar"] },
+      { href: "/hesabim/vadeler", label: "Vadeli alımlarım" },
       { href: "/hesabim/uyelik", label: "Üyelik paketim" },
     ],
   },

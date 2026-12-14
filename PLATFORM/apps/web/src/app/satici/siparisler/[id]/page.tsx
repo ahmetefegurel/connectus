@@ -27,6 +27,8 @@ interface Order {
   vat: number;
   gross: number;
   method: string;
+  /** Vadeli alım: satıcı yalnızca vadeli kısmın tutarını görür, ödemesi etkilenmez */
+  vade: { termDays: number; financed: number } | null;
   autoAcceptAt: string | null;
   invoiceEttn: string | null;
   invoiceUrl: string | null;
@@ -178,6 +180,13 @@ function Detail() {
               </span>
               <span className="price num">{formatTL(o.gross)}</span>
             </div>
+            {o.vade && (
+              <div className="vade-order-note">
+                <span>
+                  Alıcı bu siparişin <strong className="num">{formatTL(o.vade.financed)}</strong> kısmını {o.vade.termDays} gün vadeli aldı. Tutarı finansman ortağı ödedi; hakedişiniz peşin siparişle aynı şekilde aktarılır.
+                </span>
+              </div>
+            )}
           </div>
 
           {o.dispute && (
