@@ -342,12 +342,23 @@ Aynı dosya ya da numara iki firmada varsa, sonradan yükleyen "sahtecilik şüp
 
 Demo verisinde Ümraniye Kilit'in CE belgesi profiliyle tutarlı görünür, ama numarası Konya Bağlantı'nın CE belgesiyle aynıdır, kuruluşu tanınmaz, geçerliliği 7 yıldır ve dosyada Photoshop izi vardır (kurgusal kayıt). Gömülü demo veritabanı bu sürümle bir kez yeniden yüklenir.
 
-## Risk merkezi (yönetim paneli)
+## Operasyon paneli
 
-Operasyon ekibinin (`ops@tedarikhub.test`) yönetim panelinde ilk sekme. `GET /admin/risk-merkezi` yalnızca platform hesabına açık ve yeni bir skor üretmez; ayrı çalışan sinyalleri tek sayfada toplar, her satırın nedeni kendi modülünden gelir:
+Operasyon ekibi `ops@tedarikhub.test` ile girer ve doğrudan `/yonetim` paneline düşer. Bu hesap alıcı ekranlarını, yapay zekâ ajanını ve rıza kartını görmez; panelin dışındaki bir adrese giderse panele geri yönlenir. Soldaki menüde her ekranın yanında bekleyen iş sayısı durur (`GET /admin/ozet`). Bütün `/admin/*` uçları yalnızca platform hesabına açıktır.
+
+- **Genel bakış:** bugün yapılacaklar (bekleyen satıcı, açık ihtilaf, şüpheli belge, kaçak uyarısı), risk merkezi ve denetim kaydından son işlemler (`GET /admin/islemler`).
+- **Satıcı doğrulama:** solda başvuru listesi (IBAN, belge, ürün, şüpheli belge rozetleriyle), sağda satıcı dosyası (`GET /admin/sellers/:id/dosya`). Dosyada kontrol listesi var: VKN/TCKN doğrulama hanesi, IBAN mod-97 kontrolü, açık adres, profille tutarlı belge, belge sahteciliği, katalog, yetkili kişi ve üreticiler için kapasite raporu. Önerilen yöntem İstanbul'da saha ziyareti, diğer illerde görüntülü görüşme. IBAN'ı eksik ya da yüksek şüpheli belgesi olan satıcı onaylanamaz (`IBAN_REQUIRED`, `FRAUD_DOC`). Onay ve ret ikinci bir adımla yapılır; ret nedeni satıcıya gösterilir.
+- **Siparişler:** bütün siparişler, durum süzgeci ve sayılarıyla (`GET /admin/orders?status=`).
+- **İhtilaflar:** alıcının itirazı, kutu açılış videosu, kargo, ürünler ve bloke tutar bir arada. Karar öncesi "alıcıya ne iade edilir, satıcıya ne aktarılır" önizlemesi ve onay adımı var.
+- **Belge sahteciliği:** işaretli belgeler, kural kural nedenleriyle; her belgeden satıcının dosyasına gidilir.
+- **Kaçak uyarıları:** platform dışına çıkma işaretli mesajlar konuşma başına gruplanır; iki tarafın da denediği ya da üç ve daha fazla işaret olan konuşmalar üstte. Orijinal mesaj ve karşı tarafa giden maskelenmiş hali birlikte görünür.
+
+### Risk merkezi
+
+Genel bakışın ana bölümü. `GET /admin/risk-merkezi` yeni bir skor üretmez; ayrı çalışan sinyalleri tek sayfada toplar, her satırın nedeni kendi modülünden gelir:
 
 - **Açık siparişler:** ödeme bekleyen, emanette, kargoda, teslim edilmiş ve itirazlı siparişler risk modelinden geçer. Her sipariş verildiği andaki bilgiyle puanlanır (satıcının o güne kadarki geçmişi, ürün ailesi, adet; iki firma da izin verdiyse sipariş öncesi yazışma). İtirazlı siparişler en üstte, sonra risk seviyesi.
-- **Dikkat isteyen satıcılar:** geçmiş iade ve gecikme oranı (en az 10 sonuçlanmış sipariş ve platform ortalamasının 1,5 katı), şüpheli belge, platform dışına çekme mesajı, açık itiraz. Her sinyal ilgili sekmeye bağlanır.
+- **Dikkat isteyen satıcılar:** geçmiş iade ve gecikme oranı (en az 10 sonuçlanmış sipariş ve platform ortalamasının 1,5 katı), şüpheli belge, platform dışına çekme mesajı, açık itiraz. Her sinyal ilgili ekrana bağlanır.
 - **Alıcıların vadeli alım limiti:** vadeli alım teklifiyle aynı kurallar (`buyerLimit`); vade açılmayanlar ve limiti düşürülenler önce.
 - **Model sağlığı:** zaman bölmeli doğrulamada "yüksek" bandın gerçekten daha sorunlu bitip bitmediği.
 

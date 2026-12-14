@@ -44,6 +44,10 @@ export function Header() {
     setQ(path === "/satici/teklifler" ? (new URLSearchParams(window.location.search).get("q") ?? "") : "");
   }, [path]);
   const role = me?.org.type;
+  // Operasyon hesabı alıcı/satıcı ekranlarında dolaşmaz: yönetim paneline gider (yasal metinler hariç)
+  useEffect(() => {
+    if (role === "PLATFORM" && !/^\/(yonetim|yasal|giris)(\/|$)/.test(path)) router.replace("/yonetim");
+  }, [role, path, router]);
   const sellerSearch = role === "SELLER";
   const showSearch = role !== "PLATFORM" && path !== "/";
   const nl = (href: string, label: ReactNode, exact = false) => (
@@ -56,11 +60,17 @@ export function Header() {
   return (
     <header className="header">
       <div className="container header-inner">
-        <Link href="/" className="logo" aria-label="Al Götür ana sayfa">
+        <Link href={role === "PLATFORM" ? "/yonetim" : "/"} className="logo" aria-label="Al Götür ana sayfa">
           <Logo />
         </Link>
-        <AiModeBadge />
-        {mounted && <AiPanel />}
+        {role === "PLATFORM" ? (
+          <span className="ops-mark">Operasyon</span>
+        ) : (
+          <>
+            <AiModeBadge />
+            {mounted && <AiPanel />}
+          </>
+        )}
         {showSearch ? (
           <form
             className="search"
@@ -90,7 +100,7 @@ export function Header() {
           <ThemeToggle />
           {!mounted ? null : role === "PLATFORM" ? (
             <>
-              {nl("/yonetim", "Yönetim paneli")}
+              <span className="subtle nav-desktop" style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{me?.user.fullName ?? "Operasyon ekibi"}</span>
               <button className="btn btn-ghost btn-sm" onClick={() => { logout(); router.push("/"); }}>Çıkış</button>
             </>
           ) : role === "SELLER" ? (
