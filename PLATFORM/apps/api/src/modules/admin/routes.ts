@@ -1,10 +1,11 @@
-import { and, desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
-import { disputes, messages, orders, organizations, orgDocuments } from "../../db/schema";
+import { organizations, orgDocuments } from "../../db/schema";
 import { audit, badRequest, notFound } from "../../lib/core";
 import { resolveDispute } from "../trade/service";
+import { disputeList, leakageList, opsSummary, orderList, recentOps, sellerDossier, sellerList } from "./ops";
 import { fraudQueue, riskCenter } from "./riskcenter";
 
 /** Operasyon / back-office (Karar 14, 15, 17). */
@@ -13,18 +14,28 @@ export async function adminRoutes(app: FastifyInstance) {
   const { db, integrations, clock } = ctx;
   const adminOnly = { preHandler: requireOrgType("PLATFORM") };
 
+  /** Menü rozetleri: bekleyen işlerin sayısı */
+  app.get("/admin/ozet", adminOnly, async () => opsSummary(db, clock.now()));
+
+  /** Son operasyon işlemleri (denetim kaydı) */
+  app.get("/admin/islemler", adminOnly, async () => recentOps(db));
+
   app.get("/admin/sellers", adminOnly, async (req) => {
     const q = z.object({ status: z.enum(["PENDING", "VERIFIED", "REJECTED"]).optional() }).parse(req.query);
-    const rows = await db
-      .select()
-      .from(organizations)
-      .where(
-        q.status
-          ? and(eq(organizations.type, "SELLER"), eq(organizations.verificationStatus, q.status))
-          : eq(organizations.type, "SELLER"),
-      )
-      .orderBy(desc(organizations.createdAt));
-    return rows;
+    return sellerList(db, q.status);
+  });
+
+  /** Satıcı doğrulama dosyası: firma, kişiler, belgeler, kontrol listesi */
+  app.get<{ Params: { id: string } }>("/admin/sellers/:id/dosya", adminOnly, async (req) => {
+    const d = await sellerDossier(db, z.uuid().parse(req.params.id));
+    if (!d) throw notFound("Satıcı");
+    return d;
+  });
+
+  /** Tüm siparişler (en yeni 200), durum filtresiyle */
+  app.get("/admin/orders", adminOnly, async (req) => {
+    const q = z.object({ status: z.enum(["PENDING_PAYMENT", "PAID_HELD", "SHIPPED", "DELIVERED", "DISPUTED", "COMPLETED", "CANCELLED"]).optional() }).parse(req.query);
+    return orderList(db, q.status);
   });
 
   /** Belge sahteciliği kuyruğu: şüpheli ya da yüksek şüpheli AI belgeleri, en riskliler önce. */
@@ -66,6 +77,11 @@ export async function adminRoutes(app: FastifyInstance) {
       return { ok: true };
     }
     if (!org.iban) throw badRequest("IBAN_REQUIRED", "Satıcının IBAN bilgisi eksik");
+    // Yüksek şüpheli (başka firmanın kopyası ya da düzenlenmiş) belgesi olan satıcı önce belge incelemesinden geçer
+    const dossier = await sellerDossier(db, id);
+    const fraud = dossier?.documents.filter((d) => d.fraud.level === "yuksek") ?? [];
+    if (fraud.length)
+      throw badRequest("FRAUD_DOC", `${fraud.map((d) => d.docType).join(", ")} belgesi yüksek şüpheli; satıcı onaylanmadan önce belge incelenmeli ya da yeniden istenmeli`);
     if (body.manufacturerBadge && org.sellerKind !== "MANUFACTURER") {
       throw badRequest("NOT_MANUFACTURER", "Üretici rozeti yalnızca üretici beyanlı firmalara verilir");
     }
@@ -88,14 +104,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return { ok: true, subMerchantKey: sub.subMerchantKey };
   });
 
-  app.get("/admin/disputes", adminOnly, async () =>
-    db
-      .select({ dispute: disputes, order: orders })
-      .from(disputes)
-      .innerJoin(orders, eq(disputes.orderId, orders.id))
-      .where(eq(disputes.status, "OPEN"))
-      .orderBy(desc(disputes.createdAt)),
-  );
+  app.get("/admin/disputes", adminOnly, async () => disputeList(db));
 
   app.post<{ Params: { orderId: string } }>("/admin/disputes/:orderId/resolve", adminOnly, async (req) => {
     const body = z.object({ refundGross: z.number().int().min(0), note: z.string().min(3) }).parse(req.body);
@@ -103,8 +112,5 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   /** Kaçak (WhatsApp'a geçiş) sinyalleri: maskelenmiş mesajlar */
-  app.get("/admin/leakage", adminOnly, async () => {
-    const rows = await db.select().from(messages).orderBy(desc(messages.createdAt)).limit(500);
-    return rows.filter((m) => m.leakageFindings.length > 0);
-  });
+  app.get("/admin/leakage", adminOnly, async () => leakageList(db));
 }

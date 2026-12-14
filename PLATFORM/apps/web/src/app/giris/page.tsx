@@ -29,7 +29,7 @@ export default function LoginPage() {
           try {
             await login(email, password);
             const me = await api<{ org: { type: string } }>("/me");
-            router.push(me.org.type === "SELLER" ? "/satici/urun-ekle" : "/ajan");
+            router.push(me.org.type === "SELLER" ? "/satici/urun-ekle" : me.org.type === "PLATFORM" ? "/yonetim" : "/ajan");
           } catch (err) {
             setError(errMsg(err));
           } finally {
@@ -61,6 +61,7 @@ export default function LoginPage() {
               ["Alıcı · Kerem (proje firması)", "proje@tedarikhub.test"],
               ["Satıcı · Demir Ahşap Mobilya", "demir-ahsap@tedarikhub.test"],
               ["Atölye · Ayşe (onay bekliyor)", "ozturk-atolye@tedarikhub.test"],
+              ["Operasyon ekibi (yönetim paneli)", "ops@tedarikhub.test"],
             ].map(([label, mail]) => (
               <button
                 key={mail}
