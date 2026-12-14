@@ -1002,3 +1002,25 @@ html .dd-panel { box-shadow: inset 0 1px 0 #fff, 0 28px 60px -24px rgba(40,28,18
   .rc-buyers li { flex-direction: column; align-items: flex-start; }
   .rc-buyer-limit { align-items: flex-start; }
 }
+
+/* Risk merkezi özeti: üç sayı tek kartta, risk dağılımı çubukla */
+.rc-summary { display: grid; grid-template-columns: 1.2fr 1fr 1fr; padding: 0; overflow: hidden; }
+.rc-sum-block { display: flex; flex-direction: column; gap: 6px; padding: 22px 24px; min-width: 0; }
+.rc-sum-block + .rc-sum-block { border-left: 1px solid var(--line); }
+.rc-sum-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-3); }
+.rc-sum-value { font-size: 32px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; color: var(--ink); }
+.rc-sum-block .subtle { line-height: 1.4; }
+.rc-levels { display: flex; gap: 3px; height: 8px; margin-top: 6px; border-radius: 999px; overflow: hidden; background: var(--paper-2); }
+.rc-levels span { display: block; min-width: 6px; }
+.rc-levels .lvl-yuksek { background: var(--danger); }
+.rc-levels .lvl-orta { background: var(--warn); }
+.rc-levels .lvl-dusuk { background: var(--ok); }
+.rc-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); }
+.rc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.rc-legend span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.rc-legend .lvl-yuksek::before { background: var(--danger); }
+.rc-legend .lvl-orta::before { background: var(--warn); }
+@media (max-width: 760px) {
+  .rc-summary { grid-template-columns: 1fr; }
+  .rc-sum-block + .rc-sum-block { border-left: 0; border-top: 1px solid var(--line); }
+}
