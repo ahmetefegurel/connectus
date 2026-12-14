@@ -6,9 +6,11 @@
  *  2. Satıcılar: geçmiş siparişlerde iade ve gecikme oranı, şüpheli belge, platform dışına çekme (kaçak) mesajı, açık itiraz.
  *  3. Alıcılar: vadeli alım limiti ve limiti düşüren nedenler (vade kuralları).
  *  4. Model sağlığı: zaman bölmeli doğrulamada "yüksek" bandın gerçekten daha sorunlu bitip bitmediği.
+ *  5. Operatör sinyali: hesaba bağlı telefon hattında yakın zamanda SIM değişikliği (hesap ele geçirme belirtisi).
  */
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import { conversations, disputes, messages, orderItems, orders, organizations, orgAiDocuments } from "../../db/schema";
+import { conversations, disputes, messages, orderItems, orders, organizations, orgAiDocuments, users } from "../../db/schema";
+import type { OperatorSignals } from "../../integrations";
 import type { DbOrTx } from "../../lib/core";
 import { orgsWithConsent } from "../consent/service";
 import { withFraud, type FraudLevel } from "../docs/fraud";
@@ -16,6 +18,7 @@ import { familyOf } from "../karne/vocab";
 import { featuresAt, isLate } from "../risk/features";
 import { explain, type RiskLevel } from "../risk/model";
 import { loadModel, loadRiskRows, loadValidation } from "../risk/service";
+import { checkLine, worstLine, type LineCheck } from "../operator/signals";
 import { buyerLimit } from "../vade/policy";
 import { buyerHistory } from "../vade/routes";
 
@@ -76,10 +79,30 @@ async function chatBefore(db: DbOrTx, buyerOrgId: string, sellerOrgId: string, u
   return msgs.map((m) => ({ from: (m.senderOrgId === sellerOrgId ? "seller" : "buyer") as "seller" | "buyer", at: Math.round((m.createdAt.getTime() - t0) / 60_000), text: m.body }));
 }
 
-export async function riskCenter(db: DbOrTx, now = new Date()) {
+/** Telefonu olan tüm kullanıcıların hat sinyali; firma başına en riskli hat */
+async function lineSignals(db: DbOrTx, op: OperatorSignals | undefined, now: Date) {
+  const byOrg = new Map<string, LineCheck>();
+  const alerts: { orgId: string; person: string; line: LineCheck }[] = [];
+  if (!op) return { byOrg, alerts };
+  const people = await db.select({ orgId: users.orgId, fullName: users.fullName, phone: users.phone }).from(users);
+  const checked = await Promise.all(people.filter((p) => p.phone).map(async (p) => ({ ...p, line: await checkLine(op, p.phone, now) })));
+  for (const c of checked) {
+    const w = worstLine([c.line, ...(byOrg.has(c.orgId) ? [byOrg.get(c.orgId)!] : [])])!;
+    byOrg.set(c.orgId, w);
+    if (c.line.level === "yuksek" || c.line.level === "dikkat") alerts.push({ orgId: c.orgId, person: c.fullName, line: c.line });
+  }
+  return { byOrg, alerts };
+}
+
+export async function riskCenter(db: DbOrTx, now = new Date(), op?: OperatorSignals) {
   const [{ model, rows }, validation] = await Promise.all([loadModel(db), loadValidation(db)]);
   const orgRows = await db.select({ id: organizations.id, name: organizations.legalName, type: organizations.type, status: organizations.verificationStatus }).from(organizations);
   const name = new Map(orgRows.map((o) => [o.id, o.name]));
+  const lines = await lineSignals(db, op, now);
+  const lineAlertOf = (orgId: string) => {
+    const l = lines.byOrg.get(orgId);
+    return l && (l.level === "yuksek" || l.level === "dikkat") ? { level: l.level, text: l.text } : null;
+  };
 
   // ── 1. Açık siparişler, risk modeliyle ──
   const open = await db
@@ -132,6 +155,8 @@ export async function riskCenter(db: DbOrTx, now = new Date()) {
       chatUsed: msgs.length > 0,
       risk: { probability: risk.probability, iade: risk.iade, gecikme: risk.gecikme, level: risk.level, levelLabel: risk.levelLabel, reasons: risk.up.map((u) => u.text), action: risk.actions[0] ?? null },
       dispute: d ? { reason: d.reason, claimedGross: d.claimedGross, openDays: Math.floor((now.getTime() - d.createdAt.getTime()) / DAY) } : null,
+      /** Alıcı ya da satıcının telefon hattında yakın zamanda SIM değişikliği */
+      line: lineAlertOf(o.buyerOrgId) ? { side: "alici" as const, ...lineAlertOf(o.buyerOrgId)! } : lineAlertOf(o.sellerOrgId) ? { side: "satici" as const, ...lineAlertOf(o.sellerOrgId)! } : null,
     });
   }
   // İtirazlı sipariş zaten gerçekleşmiş sorundur, en üstte; sonra risk seviyesi ve olasılık
@@ -175,6 +200,8 @@ export async function riskCenter(db: DbOrTx, now = new Date()) {
       else if (flaggedDocs.length) signals.push({ key: "belge", text: `${flaggedDocs.length} belge incelenmeli`, severity: "orta" });
       if (leakage) signals.push({ key: "kacak", text: `${leakage} mesajda platform dışına çekme girişimi`, severity: leakage >= 3 ? "yuksek" : "orta" });
       if (disputesOpen) signals.push({ key: "itiraz", text: `${disputesOpen} açık itiraz`, severity: "orta" });
+      const line = lineAlertOf(o.id);
+      if (line) signals.push({ key: "hat", text: line.level === "yuksek" ? `${line.text}; IBAN değişikliği kapalı` : line.text, severity: line.level === "yuksek" ? "yuksek" : "orta" });
       return { id: o.id, name: o.name, verification: o.status, orders: mine.length, iadeRate, gecikmeRate, flaggedDocs: flaggedDocs.length, leakage, disputesOpen, signals };
     })
     .filter((s) => s.signals.length > 0)
@@ -184,6 +211,8 @@ export async function riskCenter(db: DbOrTx, now = new Date()) {
   const buyers = [];
   for (const o of orgRows.filter((x) => x.type === "BUYER")) {
     const h = await buyerHistory(db, o.id, now);
+    const line = lines.byOrg.get(o.id);
+    if (line) h.line = { level: line.level, text: line.text };
     const l = buyerLimit(h);
     buyers.push({
       id: o.id,
@@ -213,11 +242,18 @@ export async function riskCenter(db: DbOrTx, now = new Date()) {
       leakageMessages: leakRows.reduce((t, r) => t + r.n, 0),
       sellersWithSignals: sellers.length,
       buyersBlocked: buyers.filter((b) => !b.eligible).length,
+      lineAlerts: lines.alerts.length,
+      lineHolds: lines.alerts.filter((a) => a.line.level === "yuksek").length,
     },
     orders: scored,
     sellers,
     buyers,
     docs: docs.flagged.slice(0, 10),
+    /** Operatör sinyali: SIM'i yakın zamanda değişen hatlar, en yenisi önce */
+    lines: lines.alerts
+      .map((a) => ({ orgId: a.orgId, org: name.get(a.orgId) ?? "", orgType: orgRows.find((o) => o.id === a.orgId)?.type ?? "", person: a.person, ...a.line }))
+      .sort((a, b) => (a.hoursSinceSwap ?? 1e9) - (b.hoursSinceSwap ?? 1e9)),
+    operator: op?.name ?? null,
     platform,
     model: {
       trainedOn: model.trainedOn,
@@ -227,7 +263,7 @@ export async function riskCenter(db: DbOrTx, now = new Date()) {
       /** Yüksek bant ortalamadan belirgin şekilde daha sorunlu bitiyorsa model işe yarıyor */
       healthy: hb.orders >= 5 && hb.problemRate >= hb.overallRate * 1.3,
     },
-    note: "Risk merkezi karar vermez; her satırın nedeni kendi modülünden gelir (risk modeli, belge kontrolü, kaçak tespiti, vade kuralları). Sohbet sinyalleri yalnızca iki firma da yazışma analizine izin verdiyse kullanılır.",
+    note: "Risk merkezi karar vermez; her satırın nedeni kendi modülünden gelir (risk modeli, belge kontrolü, kaçak tespiti, vade kuralları, operatör sinyali). Sohbet sinyalleri yalnızca iki firma da yazışma analizine izin verdiyse kullanılır.",
   };
 }
 

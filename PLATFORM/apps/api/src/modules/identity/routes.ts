@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth } from "../../app";
 import { organizations, orgDocuments, users } from "../../db/schema";
+import { checkUserLine, LINE_POLICY } from "../operator/signals";
 import { AppError, audit, badRequest, conflict, hashPassword, isValidTrIban, notFound, verifyPassword } from "../../lib/core";
 
 const registerSchema = z.object({
@@ -176,6 +177,18 @@ export async function identityRoutes(app: FastifyInstance) {
       if (!isValidTrIban(iban)) throw badRequest("INVALID_IBAN", "Geçersiz IBAN");
       // Not: Unvan-IBAN eşleşmesi PSP alt üye işyeri kaydında banka tarafından doğrulanır
       body.iban = iban;
+      const [current] = await db.select({ iban: organizations.iban }).from(organizations).where(eq(organizations.id, req.user.orgId));
+      if (current?.iban !== iban) {
+        // Operatör sinyali: SIM'i yeni değişen hatla ele geçirilmiş hesapta ödemelerin başka hesaba çevrilmesini durdurur
+        const line = await checkUserLine(db, app.ctx.integrations.operator, req.user.userId, app.ctx.clock.now());
+        if (line.level === "yuksek") {
+          await audit(db, req.user.userId, "OPERATOR_HOLD", "organization", req.user.orgId, { action: "IBAN_CHANGE", hoursSinceSwap: line.hoursSinceSwap });
+          throw conflict(
+            "SIM_SWAP_HOLD",
+            `${line.text}. Hesabınızı korumak için SIM değişikliğinden sonraki ${LINE_POLICY.holdHours} saat IBAN değiştirilemez. SIM değişikliğini siz yaptıysanız bu süre sonunda tekrar deneyin ya da operasyon ekibiyle görüşün.`,
+          );
+        }
+      }
     }
     await db.update(organizations).set(body).where(eq(organizations.id, req.user.orgId));
     await audit(db, req.user.userId, "UPDATE_ORG", "organization", req.user.orgId, {

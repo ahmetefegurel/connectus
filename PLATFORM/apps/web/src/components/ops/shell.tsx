@@ -13,6 +13,8 @@ export interface OpsSummary {
   leakage7d: number;
   highFraudDocs: number;
   flaggedDocs: number;
+  /** Hattında son 72 saatte SIM değişikliği olan kullanıcı */
+  lineHolds: number;
 }
 
 const OpsCtx = createContext<{ summary: OpsSummary | null; refresh: () => void }>({ summary: null, refresh: () => {} });
@@ -35,6 +37,7 @@ const NAV: NavItem[] = [
   { href: "/yonetim/ihtilaflar", label: "İhtilaflar", icon: "hand", count: (s) => s.openDisputes, urgent: true },
   { href: "/yonetim/belgeler", label: "Belge sahteciliği", icon: "eye", count: (s) => s.highFraudDocs, urgent: true },
   { href: "/yonetim/kacak", label: "Kaçak uyarıları", icon: "chat", count: (s) => s.leakage7d },
+  { href: "/yonetim/operator", label: "Operatör sinyalleri", icon: "lock", count: (s) => s.lineHolds, urgent: true },
 ];
 
 export function OpsShell({ children }: { children: ReactNode }) {

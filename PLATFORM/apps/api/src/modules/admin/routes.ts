@@ -2,8 +2,11 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
-import { organizations, orgDocuments } from "../../db/schema";
+import { organizations, orgDocuments, users } from "../../db/schema";
+import { MockOperatorSignals } from "../../integrations";
 import { audit, badRequest, notFound } from "../../lib/core";
+import { operatorOverview } from "../operator/admin";
+import { toE164 } from "../operator/signals";
 import { resolveDispute } from "../trade/service";
 import { disputeList, leakageList, opsSummary, orderList, recentOps, sellerDossier, sellerList } from "./ops";
 import { fraudQueue, riskCenter } from "./riskcenter";
@@ -15,7 +18,7 @@ export async function adminRoutes(app: FastifyInstance) {
   const adminOnly = { preHandler: requireOrgType("PLATFORM") };
 
   /** Menü rozetleri: bekleyen işlerin sayısı */
-  app.get("/admin/ozet", adminOnly, async () => opsSummary(db, clock.now()));
+  app.get("/admin/ozet", adminOnly, async () => opsSummary(db, clock.now(), integrations.operator));
 
   /** Son operasyon işlemleri (denetim kaydı) */
   app.get("/admin/islemler", adminOnly, async () => recentOps(db));
@@ -27,7 +30,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   /** Satıcı doğrulama dosyası: firma, kişiler, belgeler, kontrol listesi */
   app.get<{ Params: { id: string } }>("/admin/sellers/:id/dosya", adminOnly, async (req) => {
-    const d = await sellerDossier(db, z.uuid().parse(req.params.id));
+    const d = await sellerDossier(db, z.uuid().parse(req.params.id), integrations.operator, clock.now());
     if (!d) throw notFound("Satıcı");
     return d;
   });
@@ -42,7 +45,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get("/admin/doc-fraud", adminOnly, async () => fraudQueue(db));
 
   /** Risk merkezi: açık siparişlerin riski, dikkat isteyen satıcılar, alıcıların vade limiti, şüpheli belgeler, model sağlığı */
-  app.get("/admin/risk-merkezi", adminOnly, async () => riskCenter(db, clock.now()));
+  app.get("/admin/risk-merkezi", adminOnly, async () => riskCenter(db, clock.now(), integrations.operator));
 
   app.get<{ Params: { id: string } }>("/admin/sellers/:id/documents", adminOnly, async (req) =>
     db.select().from(orgDocuments).where(eq(orgDocuments.orgId, z.uuid().parse(req.params.id))),
@@ -109,6 +112,23 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post<{ Params: { orderId: string } }>("/admin/disputes/:orderId/resolve", adminOnly, async (req) => {
     const body = z.object({ refundGross: z.number().int().min(0), note: z.string().min(3) }).parse(req.body);
     return resolveDispute(ctx, req.user, z.uuid().parse(req.params.orderId), body);
+  });
+
+  /** Operatör sinyalleri: hat durumları (SIM değişikliği, hat sahibi eşleşmesi) ve durdurulan işlemler */
+  app.get("/admin/operator", adminOnly, async () => ({
+    ...(await operatorOverview(db, integrations.operator, clock.now())),
+    canSimulate: ctx.enableDevRoutes && integrations.operator instanceof MockOperatorSignals,
+  }));
+
+  /** Demo: bir kullanıcının hattında şimdi SIM değişikliği olmuş gibi göster ya da geri al (yalnızca geliştirme, sahte operatörle) */
+  app.post("/admin/operator/simule", adminOnly, async (req) => {
+    if (!ctx.enableDevRoutes || !(integrations.operator instanceof MockOperatorSignals)) throw notFound("Uç");
+    const body = z.object({ userId: z.uuid(), swapped: z.boolean() }).parse(req.body);
+    const [u] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, body.userId));
+    const e164 = toE164(u?.phone);
+    if (!e164) throw badRequest("NO_PHONE", "Kullanıcının cep telefonu yok");
+    integrations.operator.simulateSimSwap(e164, body.swapped ? clock.now() : null);
+    return { ok: true };
   });
 
   /** Kaçak (WhatsApp'a geçiş) sinyalleri: maskelenmiş mesajlar */

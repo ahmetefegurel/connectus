@@ -19,7 +19,9 @@ import {
   users,
 } from "../../db/schema";
 import type { DbOrTx } from "../../lib/core";
+import type { OperatorSignals } from "../../integrations";
 import { withFraud } from "../docs/fraud";
+import { checkHolder, checkLine } from "../operator/signals";
 import { OPEN_STATUSES } from "./riskcenter";
 
 const DAY = 86_400_000;
@@ -31,7 +33,7 @@ const nameMap = async (db: DbOrTx, ids: string[]) => {
 };
 
 /** Menüdeki rozetler: her biri ekibin bekleyen bir işi */
-export async function opsSummary(db: DbOrTx, now: Date) {
+export async function opsSummary(db: DbOrTx, now: Date, op?: OperatorSignals) {
   const [pending] = await db.select({ n: count() }).from(organizations).where(and(eq(organizations.type, "SELLER"), eq(organizations.verificationStatus, "PENDING")));
   const [openDisputes] = await db.select({ n: count() }).from(disputes).where(eq(disputes.status, "OPEN"));
   const [openOrders] = await db.select({ n: count() }).from(orders).where(inArray(orders.status, [...OPEN_STATUSES]));
@@ -40,6 +42,9 @@ export async function opsSummary(db: DbOrTx, now: Date) {
     .from(messages)
     .where(and(sql`jsonb_array_length(${messages.leakageFindings}) > 0`, gte(messages.createdAt, new Date(now.getTime() - 7 * DAY))));
   const docs = await withFraud(db, await db.select().from(orgAiDocuments));
+  // SIM'i son 72 saatte değişen hatlar (hesap ele geçirme belirtisi; IBAN ve vade bu sürede kapalı)
+  const phones = op ? await db.select({ phone: users.phone }).from(users).where(sql`${users.phone} is not null`) : [];
+  const lines = op ? await Promise.all(phones.map((p) => checkLine(op, p.phone, now))) : [];
   return {
     pendingSellers: pending!.n,
     openDisputes: openDisputes!.n,
@@ -47,6 +52,7 @@ export async function opsSummary(db: DbOrTx, now: Date) {
     leakage7d: leak!.n,
     highFraudDocs: docs.filter((d) => d.fraud.level === "yuksek").length,
     flaggedDocs: docs.filter((d) => d.fraud.level !== "temiz").length,
+    lineHolds: lines.filter((l) => l.level === "yuksek").length,
   };
 }
 
@@ -72,7 +78,7 @@ export interface VerifyCheck {
 }
 
 /** Satıcı doğrulama dosyası: firma bilgisi, kullanıcılar, belgeler (sahtecilik sonucuyla), ürünler ve kontrol listesi */
-export async function sellerDossier(db: DbOrTx, id: string) {
+export async function sellerDossier(db: DbOrTx, id: string, op?: OperatorSignals, now = new Date()) {
   const [org] = await db.select().from(organizations).where(eq(organizations.id, id));
   if (!org || org.type !== "SELLER") return null;
   const people = await db.select({ id: users.id, fullName: users.fullName, email: users.email, phone: users.phone, role: users.role }).from(users).where(eq(users.orgId, id));
@@ -130,6 +136,31 @@ export async function sellerDossier(db: DbOrTx, id: string) {
       detail: people.length ? people.map((p) => `${p.fullName}${p.phone ? "" : " (telefon yok)"}`).join(", ") : "Kullanıcı yok",
     },
   ];
+  // Operatör sinyali: yetkilinin adı hat sahibiyle eşleşiyor mu, hatta yakın zamanda SIM değişikliği var mı
+  const operator = op
+    ? await Promise.all(
+        people.map(async (p) => ({ userId: p.id, fullName: p.fullName, holder: await checkHolder(op, p), line: await checkLine(op, p.phone, now) })),
+      )
+    : [];
+  if (op) {
+    const withPhone = operator.filter((o) => o.holder.result !== "telefon_yok");
+    const swapped = operator.filter((o) => o.line.level === "yuksek" || o.line.level === "dikkat");
+    const mismatch = operator.filter((o) => o.holder.result === "false");
+    const matched = operator.filter((o) => o.holder.result === "true");
+    const problems = [...swapped.map((o) => `${o.fullName}: ${o.line.text}`), ...mismatch.map((o) => o.holder.text)];
+    const detail = !withPhone.length
+      ? "Yetkililerin hiçbirinin cep telefonu yok; operatörden doğrulanamadı, görüşmede telefon istenmeli"
+      : problems.length
+        ? problems.join(". ")
+        : withPhone.map((o) => o.holder.text).join(". ");
+    checks.push({
+      key: "hat",
+      label: "Operatör hat kontrolü",
+      // Hat sinyali tek başına reddettirmez: yakını ya da şirket adına hat çok yaygın, görüşmede sorulur
+      status: withPhone.length && !swapped.some((o) => o.line.level === "yuksek") && !mismatch.length && matched.length ? "gecti" : "uyari",
+      detail,
+    });
+  }
   if (org.sellerKind === "MANUFACTURER") {
     const capacity = verifiedDocs.some((d) => /KAPASITE/i.test(d.docType));
     checks.push({
@@ -162,7 +193,10 @@ export async function sellerDossier(db: DbOrTx, id: string) {
       profile: org.profile,
       membershipTier: org.membershipTier,
     },
-    people,
+    people: people.map((p) => {
+      const o = operator.find((x) => x.userId === p.id);
+      return { ...p, line: o ? { level: o.line.level, text: o.line.text } : null, holder: o ? { result: o.holder.result, text: o.holder.text } : null };
+    }),
     files: files.map((f) => ({ id: f.id, kind: f.kind, url: f.url, createdAt: f.createdAt })),
     documents: ai.map((d) => ({
       id: d.id,
@@ -332,6 +366,7 @@ const ACTION_LABEL: Record<string, string> = {
   VERIFY_SELLER: "Satıcı doğrulandı",
   REJECT_SELLER: "Satıcı başvurusu reddedildi",
   RESOLVE_DISPUTE: "İtiraz karara bağlandı",
+  OPERATOR_HOLD: "SIM değişikliği nedeniyle IBAN değişikliği durduruldu",
 };
 
 /** Son operasyon işlemleri (denetim kaydından), kim yaptı */

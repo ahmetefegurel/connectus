@@ -1,7 +1,9 @@
 import { buildApp } from "./app";
 import { config } from "./config";
 import { createDb } from "./db/client";
-import { mockIntegrations } from "./integrations";
+import { mockIntegrations, type Integrations } from "./integrations";
+import { CamaraOperatorSignals } from "./integrations/camara";
+import { demoOperatorLines } from "./modules/operator/demo-lines";
 import { llmFromEnv } from "./modules/ai/llm";
 import { seed, syncCatalogPhotos } from "./seed-data";
 import { seedDemoOrders } from "./seed-orders";
@@ -33,9 +35,16 @@ if (!config.databaseUrl) {
   if (photosUpdated) console.log(`Ürün fotoğrafları güncellendi: ${photosUpdated} ürün`);
 }
 // TODO(Faz 1 PSP seçimi sonrası): mockIntegrations yerine gerçek PSP + kargo adaptörleri
+const integrations: Integrations = mockIntegrations(demoOperatorLines());
+// Operatör ağ geçidi (Open Gateway / CAMARA) tanımlıysa gerçek SIM değişikliği ve hat sahibi sinyali; yoksa demo hatları
+if (process.env.OPERATOR_API_BASE) {
+  const token = process.env.OPERATOR_API_TOKEN ?? "";
+  integrations.operator = new CamaraOperatorSignals({ baseUrl: process.env.OPERATOR_API_BASE, getToken: async () => token });
+  console.log(`Operatör sinyali: ${process.env.OPERATOR_API_BASE}`);
+}
 const app = await buildApp({
   db,
-  integrations: mockIntegrations(),
+  integrations,
   jwtSecret: config.jwtSecret,
   enableDevRoutes: config.enableDevRoutes,
   logger: true,

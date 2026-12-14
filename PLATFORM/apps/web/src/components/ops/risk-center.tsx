@@ -20,6 +20,17 @@ interface RcOrder {
   chatUsed: boolean;
   risk: { probability: number; iade: number; gecikme: number; level: Level; levelLabel: string; reasons: string[]; action: string | null };
   dispute: { reason: DisputeReason; claimedGross: number; openDays: number } | null;
+  line: { side: "alici" | "satici"; level: "yuksek" | "dikkat"; text: string } | null;
+}
+interface RcLine {
+  orgId: string;
+  org: string;
+  orgType: string;
+  person: string;
+  masked: string | null;
+  level: "yuksek" | "dikkat";
+  text: string;
+  restrictions: string[];
 }
 interface RcSeller {
   id: string;
@@ -51,6 +62,7 @@ interface RiskCenterData {
   orders: RcOrder[];
   sellers: RcSeller[];
   buyers: RcBuyer[];
+  lines: RcLine[];
   platform: { orders: number; iadeRate: number; gecikmeRate: number };
   model: { trainedOn: number; baseRate: number; testOrders: number; highBand: { orders: number; problemRate: number; overallRate: number }; healthy: boolean };
   note: string;
@@ -60,8 +72,8 @@ interface RiskCenterData {
 const LEVEL_TONE: Record<Level, string> = { yuksek: "badge-danger", orta: "badge-warn", dusuk: "badge-ok" };
 const pctOf = (x: number) => `%${Math.round(x * 100)}`;
 const tl0 = (kurus: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(kurus / 100);
-const SIGNAL_LABEL: Record<string, string> = { iade: "İade", gecikme: "Gecikme", belge: "Belge", kacak: "Kaçak", itiraz: "İtiraz" };
-const SIGNAL_HREF: Partial<Record<string, string>> = { belge: "/yonetim/belgeler", kacak: "/yonetim/kacak", itiraz: "/yonetim/ihtilaflar" };
+const SIGNAL_LABEL: Record<string, string> = { iade: "İade", gecikme: "Gecikme", belge: "Belge", kacak: "Kaçak", itiraz: "İtiraz", hat: "Hat" };
+const SIGNAL_HREF: Partial<Record<string, string>> = { belge: "/yonetim/belgeler", kacak: "/yonetim/kacak", itiraz: "/yonetim/ihtilaflar", hat: "/yonetim/operator" };
 
 export function RiskCenter() {
   const [data, setData] = useState<RiskCenterData | null>(null);
@@ -159,8 +171,19 @@ export function RiskCenter() {
                   </div>
                 </div>
 
-                {(o.dispute || o.risk.reasons.length > 0 || o.risk.action) && (
+                {(o.dispute || o.line || o.risk.reasons.length > 0 || o.risk.action) && (
                   <div className="rc-order-why">
+                    {o.line && (
+                      <div className={`rc-line lvl-${o.line.level}`}>
+                        <span>
+                          {o.line.side === "alici" ? "Alıcının" : "Satıcının"} telefon hattı: {o.line.text.charAt(0).toLocaleLowerCase("tr-TR") + o.line.text.slice(1)}
+                          {o.line.level === "yuksek" && (o.line.side === "alici" ? ". Vadeli alım kapalı." : ". IBAN değişikliği kapalı.")}
+                        </span>
+                        <Link className="link-btn" href="/yonetim/operator">
+                          Operatör sinyali
+                        </Link>
+                      </div>
+                    )}
                     {o.dispute && (
                       <div className="rc-dispute">
                         <span>
@@ -192,6 +215,37 @@ export function RiskCenter() {
           </div>
         )}
       </section>
+
+      {data.lines.length > 0 && (
+        <section className="stack">
+          <div className="row-between">
+            <h2 style={{ margin: 0 }}>Telefon hattı uyarıları</h2>
+            <Link className="link-btn" href="/yonetim/operator">
+              Tüm hatlar
+            </Link>
+          </div>
+          <p className="subtle" style={{ margin: 0 }}>
+            Operatörden gelen SIM değişikliği sinyali. Numarası yeni bir SIM&apos;e taşınan hesap ele geçirilmiş olabilir; son 72 saatte IBAN değişikliği ve vadeli
+            alım kapalı, 30 güne kadar takipte.
+          </p>
+          <div className="rc-sellers">
+            {data.lines.map((l) => (
+              <div key={`${l.orgId}-${l.person}`} className={`card rc-hat lvl-${l.level}`}>
+                <div className="rc-hat-top">
+                  <strong>{l.org}</strong>
+                  <span className={`badge ${l.level === "yuksek" ? "badge-danger" : "badge-warn"}`}>{l.level === "yuksek" ? "72 saat içinde" : "Takipte"}</span>
+                </div>
+                <span className="subtle">
+                  {l.person} · {l.orgType === "SELLER" ? "satıcı" : "alıcı"}
+                  {l.masked ? ` · ${l.masked}` : ""}
+                </span>
+                <span>{l.text}</span>
+                {l.restrictions.length > 0 && <span className="subtle">Kapalı: {l.restrictions.join(", ")}</span>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="stack">
         <h2 style={{ margin: 0 }}>Dikkat isteyen satıcılar</h2>

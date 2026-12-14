@@ -54,7 +54,16 @@ interface Dossier {
     profile: { about?: string; foundedYear?: number; employees?: string; capacity?: string; mainProducts?: string[] } | null;
     membershipTier: string;
   };
-  people: { id: string; fullName: string; email: string; phone: string | null; role: string }[];
+  people: {
+    id: string;
+    fullName: string;
+    email: string;
+    phone: string | null;
+    role: string;
+    /** Operatör sinyali: hatta SIM değişikliği ve hat sahibi eşleşmesi */
+    line: { level: "temiz" | "dikkat" | "yuksek" | "bilinmiyor"; text: string } | null;
+    holder: { result: string; text: string } | null;
+  }[];
   files: { id: string; kind: string; url: string; createdAt: string }[];
   documents: {
     id: string;
@@ -205,6 +214,18 @@ function DossierView({ id, onChanged }: { id: string; onChanged: () => void }) {
                     {p.email}
                     {p.phone ? ` · ${p.phone}` : " · telefon yok"}
                   </div>
+                  {p.phone && (p.holder || p.line) && (
+                    <div className="ops-person-line">
+                      {p.holder && p.holder.result !== "telefon_yok" && (
+                        <span className={`badge ${p.holder.result === "true" ? "badge-ok" : "badge-warn"}`}>
+                          {p.holder.result === "true" ? "Hat kendi adına" : p.holder.result === "false" ? "Hat başka biri adına" : "Hat sahibi sorgulanamadı"}
+                        </span>
+                      )}
+                      {p.line && (p.line.level === "yuksek" || p.line.level === "dikkat") && (
+                        <span className={`badge ${p.line.level === "yuksek" ? "badge-danger" : "badge-warn"}`}>{p.line.text}</span>
+                      )}
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
