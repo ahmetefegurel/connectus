@@ -3,7 +3,8 @@
 import { formatTL, type PaymentMethod } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "@/components/icons";
 import { ErrorBox } from "@/components/ui";
 import { VadeOfferCard, type VadeChoice } from "@/components/vade";
 import { api, errMsg } from "@/lib/api";
@@ -33,6 +34,8 @@ export default function CartPage() {
   const [busy, setBusy] = useState(false);
   const [vade, setVade] = useState<VadeChoice | null>(null);
   const [addr, setAddr] = useState({ fullName: "", phone: "", city: "", district: "", line: "" });
+  /** Ödeme butonuna eksik adresle basıldı: eksik alanlar kırmızı gösterilir */
+  const [showMissing, setShowMissing] = useState(false);
 
   const items = useMemo(() => cart.lines.map((l) => ({ variantId: l.variantId, packs: l.packs })), [cart.lines]);
   const isBuyer = me?.org.type === "BUYER";
@@ -116,19 +119,51 @@ export default function CartPage() {
     }
   };
 
-  const addrValid = addr.fullName && addr.phone.length >= 10 && addr.city && addr.district && addr.line.length >= 5;
+  // Teslimat adresi: hangi alan eksik (ödeme butonu bunu söyler ve ilk eksiğe götürür)
+  const ADDR_FIELDS: { key: keyof typeof addr; label: string; ok: (v: string) => boolean }[] = [
+    { key: "fullName", label: "Teslim alacak kişi", ok: (v) => v.trim().length > 1 },
+    { key: "phone", label: "Telefon", ok: (v) => v.replace(/\D/g, "").length >= 10 },
+    { key: "city", label: "İl", ok: (v) => v.trim().length > 1 },
+    { key: "district", label: "İlçe", ok: (v) => v.trim().length > 1 },
+    { key: "line", label: "Açık adres", ok: (v) => v.trim().length >= 5 },
+  ];
+  const missing = ADDR_FIELDS.filter((f) => !f.ok(addr[f.key]));
+  const addrValid = missing.length === 0;
+  const isMissing = (k: keyof typeof addr) => showMissing && missing.some((m) => m.key === k);
+  const goToAddress = () => {
+    setShowMissing(true);
+    const first = missing[0];
+    const el = first && document.getElementById(`addr-${first.key}`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => (el as HTMLInputElement | null)?.focus({ preventScroll: true }), 350);
+  };
+  const payAmount = quote ? (vade ? vade.payNow : quote.charge.total) : null;
+
+  const field = (k: keyof typeof addr, label: string, extra: { inputMode?: "tel"; placeholder?: string; wide?: boolean } = {}) => (
+    <div className={`field${isMissing(k) ? " missing" : ""}`} style={extra.wide ? { gridColumn: "1 / -1" } : undefined}>
+      <label htmlFor={`addr-${k}`}>
+        {label} <span className="req" aria-hidden>*</span>
+      </label>
+      <input id={`addr-${k}`} value={addr[k]} inputMode={extra.inputMode} placeholder={extra.placeholder} onChange={(e) => setAddr({ ...addr, [k]: e.target.value })} aria-invalid={isMissing(k)} />
+    </div>
+  );
 
   return (
-    <div className="layout-cart">
+    <div className="layout-cart checkout">
       <div className="stack">
         <h1>Sepet</h1>
+
+        <StepHead n={1} title="Ürünler" hint={`${Object.keys(bySeller).length} satıcı · her satıcıya ayrı sipariş ve fatura`} />
         {Object.entries(bySeller).map(([sellerId, lines]) => {
           const q = quote?.sellers.find((s) => s.sellerId === sellerId);
           return (
-            <div className="card" key={sellerId}>
+            <div className="card seller-card" key={sellerId}>
               <div className="row-between">
-                <strong>{lines[0]!.sellerName}</strong>
-                <span className="subtle">Ayrı sipariş ve fatura olarak oluşturulur</span>
+                <strong className="row" style={{ gap: 8 }}>
+                  <Icon name="store" size={18} />
+                  {lines[0]!.sellerName}
+                </strong>
+                {q && <span className="num seller-total">{formatTL(q.totals.gross)}</span>}
               </div>
               <table style={{ marginTop: 8 }}>
                 <thead>
@@ -160,8 +195,9 @@ export default function CartPage() {
                         <td className="r num">{ql ? formatTL(ql.unitPrice) : "—"}</td>
                         <td className="r num">{ql ? formatTL(ql.gross) : "—"}</td>
                         <td className="r">
-                          <button className="btn btn-ghost btn-sm" onClick={() => cart.remove(l.variantId)}>
-                            Kaldır
+                          <button className="btn-remove" onClick={() => cart.remove(l.variantId)} aria-label={`${l.title} ürününü sepetten kaldır`}>
+                            <Icon name="close" size={14} />
+                            <span className="lbl">Kaldır</span>
                           </button>
                         </td>
                       </tr>
@@ -173,38 +209,26 @@ export default function CartPage() {
           );
         })}
 
-        {isBuyer && <VadeOfferCard items={items} onChange={setVade} />}
-
         {isBuyer && (
-          <div className="card">
-            <h3>Teslimat adresi</h3>
-            <div className="grid-2">
-              <div className="field">
-                <label>Teslim alacak kişi</label>
-                <input value={addr.fullName} onChange={(e) => setAddr({ ...addr, fullName: e.target.value })} />
-              </div>
-              <div className="field">
-                <label>Telefon</label>
-                <input value={addr.phone} inputMode="tel" onChange={(e) => setAddr({ ...addr, phone: e.target.value })} />
-              </div>
-              <div className="field">
-                <label>İl</label>
-                <input value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} />
-              </div>
-              <div className="field">
-                <label>İlçe</label>
-                <input value={addr.district} onChange={(e) => setAddr({ ...addr, district: e.target.value })} />
+          <>
+            <StepHead n={2} title="Teslimat adresi" hint={addrValid ? <span className="ok-text">Tamam</span> : "Zorunlu"} />
+            <div className={`card address-card${addrValid ? " done" : ""}`} id="teslimat">
+              <div className="grid-2">
+                {field("fullName", "Teslim alacak kişi")}
+                {field("phone", "Telefon", { inputMode: "tel", placeholder: "05xx xxx xx xx" })}
+                {field("city", "İl")}
+                {field("district", "İlçe")}
+                {field("line", "Açık adres", { wide: true, placeholder: "Mahalle, cadde, bina no, kapı no" })}
               </div>
             </div>
-            <div className="field">
-              <label>Açık adres</label>
-              <input value={addr.line} onChange={(e) => setAddr({ ...addr, line: e.target.value })} />
-            </div>
-          </div>
+
+            <StepHead n={3} title="Vadeli alım" hint="İsteğe bağlı" />
+            <VadeOfferCard items={items} onChange={setVade} />
+          </>
         )}
       </div>
 
-      <div className="stack" style={{ position: "sticky", top: 84 }}>
+      <div className="stack checkout-side">
         {!me ? (
           <div className="card">
             <p>Sipariş vermek için giriş yapın.</p>
@@ -215,29 +239,28 @@ export default function CartPage() {
         ) : !isBuyer ? (
           <div className="alert alert-warn">Sipariş yalnızca alıcı hesaplarıyla verilebilir.</div>
         ) : (
-          <div className="card stack">
-            <h3 style={{ margin: 0 }}>Ödeme yöntemi</h3>
-            <label className={`option ${method === "BANK_TRANSFER" ? "selected" : ""}`}>
-              <input type="radio" checked={method === "BANK_TRANSFER"} onChange={() => setMethod("BANK_TRANSFER")} />
-              <span>
-                <strong>Havale / EFT</strong>
-                <div className="subtle">Ödeme kuruluşunun<PartnerTag kind="payment" /> size özel havuz IBAN’ına. Ek ücret yok.</div>
-              </span>
-            </label>
-            <label className={`option ${method === "CARD" ? "selected" : ""}`}>
-              <input type="radio" checked={method === "CARD"} onChange={() => setMethod("CARD")} />
-              <span>
-                <strong>Kredi / banka kartı, tek çekim</strong>
-                <div className="subtle">3D Secure ile. Ek ücret yok.</div>
-              </span>
-            </label>
-            <label className={`option ${method === "CARD_INSTALLMENT" ? "selected" : ""} ${vade ? "disabled" : ""}`}>
-              <input type="radio" disabled={!!vade} checked={method === "CARD_INSTALLMENT"} onChange={() => setMethod("CARD_INSTALLMENT")} />
-              <span style={{ flex: 1 }}>
-                <strong>Ticari kart ile taksit</strong>
-                <div className="subtle">{vade ? "Vadeli ödemeyle birlikte kullanılamaz." : "Vade farkı aşağıda açıkça gösterilir."}</div>
+          <div className="card stack pay-card" id="odeme">
+            <StepHead n={4} title="Ödeme" />
+            <fieldset className="choice-group" aria-label="Ödeme yöntemi">
+              <legend className="eyebrow">Ödeme yöntemi · birini seçin</legend>
+              <Choice name="method" icon="bank" checked={method === "BANK_TRANSFER"} onSelect={() => setMethod("BANK_TRANSFER")} title="Havale / EFT" tag="Ek ücret yok">
+                Ödeme kuruluşunun<PartnerTag kind="payment" /> size özel IBAN&apos;ına
+              </Choice>
+              <Choice name="method" icon="card" checked={method === "CARD"} onSelect={() => setMethod("CARD")} title="Kart, tek çekim" tag="Ek ücret yok">
+                Kredi ya da banka kartı, 3D Secure
+              </Choice>
+              <Choice
+                name="method"
+                icon="chart"
+                checked={method === "CARD_INSTALLMENT"}
+                disabled={!!vade}
+                onSelect={() => setMethod("CARD_INSTALLMENT")}
+                title="Ticari kart ile taksit"
+                tag={vade ? "Vadeyle kullanılamaz" : "Vade farkı var"}
+              >
+                {vade ? "Vadeli ödeme açıkken taksit seçilemez." : "Vade farkı özet tabloda ayrı satırda gösterilir."}
                 {method === "CARD_INSTALLMENT" && (
-                  <select style={{ marginTop: 8 }} value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
+                  <select style={{ marginTop: 8 }} value={installments} onChange={(e) => setInstallments(Number(e.target.value))} onClick={(e) => e.stopPropagation()}>
                     {Object.entries(rates).map(([n, bps]) => (
                       <option key={n} value={n}>
                         {n} taksit (vade farkı %{(bps / 100).toFixed(2)})
@@ -245,12 +268,11 @@ export default function CartPage() {
                     ))}
                   </select>
                 )}
-              </span>
-            </label>
+              </Choice>
+            </fieldset>
 
-            <hr className="divider" style={{ margin: 0 }} />
             {quote ? (
-              <table>
+              <table className="pay-summary">
                 <tbody>
                   <tr>
                     <td className="muted">Ara toplam (KDV hariç)</td>
@@ -272,8 +294,8 @@ export default function CartPage() {
                         <td className="muted">Sipariş toplamı (KDV dahil)</td>
                         <td className="r num">{formatTL(quote.totals.gross)}</td>
                       </tr>
-                      <tr>
-                        <td className="muted">
+                      <tr className="vade-row">
+                        <td>
                           Vadeye alınan
                           <div className="subtle">
                             {vade.days} gün sonra vade farkıyla <span className="num">{formatTL(vade.dueTotal)}</span>
@@ -283,7 +305,7 @@ export default function CartPage() {
                       </tr>
                     </>
                   )}
-                  <tr>
+                  <tr className="pay-total">
                     <td>
                       <strong>{vade ? "Şimdi ödenecek" : "Ödenecek tutar"}</strong>
                       {quote.charge.installments > 1 && (
@@ -292,7 +314,7 @@ export default function CartPage() {
                         </div>
                       )}
                     </td>
-                    <td className="r price num">{formatTL(vade ? vade.payNow : quote.charge.total)}</td>
+                    <td className="r price num">{formatTL(payAmount ?? 0)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -300,17 +322,100 @@ export default function CartPage() {
               !error && <div className="subtle">Hesaplanıyor…</div>
             )}
             <ErrorBox error={error} />
-            <button className="btn btn-accent btn-lg btn-block" disabled={!quote || !addrValid || busy} onClick={submit}>
-              {busy ? "Sipariş oluşturuluyor…" : vade && vade.payNow === 0 ? "Vadeli siparişi onayla" : "Güvenli ödemeye geç"}
-            </button>
-            {!addrValid && <div className="subtle">Teslimat adresini doldurun.</div>}
-            <div className="subtle">
-              Ödemeniz lisanslı ödeme kuruluşunda<PartnerTag kind="payment" /> bloke tutulur, teslim onayınızdan sonra satıcıya aktarılır. Satıcı faturası
-              e-Fatura/e-Arşiv olarak kesilir.
+
+            {!addrValid ? (
+              <>
+                <button className="btn btn-lg btn-block cta-todo" onClick={goToAddress} disabled={!quote}>
+                  <Icon name="pin" size={18} />
+                  Önce teslimat adresini tamamlayın
+                </button>
+                <div className="cta-why">
+                  Eksik: {missing.map((m) => m.label).join(", ")}
+                </div>
+              </>
+            ) : (
+              <button className="btn btn-accent btn-lg btn-block cta-pay" disabled={!quote || busy} onClick={submit}>
+                <Icon name="lock" size={18} />
+                <span>{busy ? "Sipariş oluşturuluyor…" : vade && vade.payNow === 0 ? "Vadeli siparişi onayla" : "Güvenli ödemeye geç"}</span>
+                {!busy && payAmount != null && payAmount > 0 && <span className="cta-amount num">{formatTL(payAmount)}</span>}
+              </button>
+            )}
+            <div className="pay-trust subtle">
+              <Icon name="shield" size={16} />
+              <span>
+                Ödemeniz lisanslı ödeme kuruluşunda<PartnerTag kind="payment" /> bloke tutulur, teslim onayınızdan sonra satıcıya aktarılır. Satıcı faturası e-Fatura/e-Arşiv olarak kesilir.
+              </span>
             </div>
           </div>
         )}
       </div>
+
+      {isBuyer && quote && (
+        <div className="pay-bar" aria-hidden>
+          <span>
+            <span className="subtle">{vade ? "Şimdi ödenecek" : "Ödenecek tutar"}</span>
+            <strong className="num">{formatTL(payAmount ?? 0)}</strong>
+          </span>
+          <button
+            className={`btn ${addrValid ? "btn-accent" : "cta-todo"}`}
+            tabIndex={-1}
+            onClick={() => (addrValid ? document.getElementById("odeme")?.scrollIntoView({ behavior: "smooth", block: "start" }) : goToAddress())}
+          >
+            {addrValid ? "Ödemeye geç" : "Adresi tamamla"}
+          </button>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Numaralı bölüm başlığı: sayfanın akışı (ürünler → adres → vade → ödeme) */
+function StepHead({ n, title, hint }: { n: number; title: string; hint?: ReactNode }) {
+  return (
+    <div className="step-h">
+      <span className="step-n" aria-hidden>
+        {n}
+      </span>
+      <h2>{title}</h2>
+      {hint && <span className="step-hint">{hint}</span>}
+    </div>
+  );
+}
+
+/** Tek seçimlik kutucuk (radyo): seçili olan koyu kenarlık, dolu nokta ve "Seçili" etiketiyle ayrışır */
+function Choice({
+  name,
+  icon,
+  title,
+  tag,
+  checked,
+  disabled,
+  onSelect,
+  children,
+}: {
+  name: string;
+  icon: IconName;
+  title: string;
+  tag?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <label className={`choice${checked ? " on" : ""}${disabled ? " off" : ""}`}>
+      <input className="choice-input" type="radio" name={name} checked={checked} disabled={disabled} onChange={onSelect} />
+      <span className="choice-dot" aria-hidden />
+      <span className="choice-icon" aria-hidden>
+        <Icon name={disabled ? "lock" : icon} size={20} />
+      </span>
+      <span className="choice-body">
+        <span className="choice-title">
+          <strong>{title}</strong>
+          {checked ? <span className="choice-tag sel">Seçili</span> : tag ? <span className="choice-tag">{tag}</span> : null}
+        </span>
+        <span className="choice-sub">{children}</span>
+      </span>
+    </label>
   );
 }

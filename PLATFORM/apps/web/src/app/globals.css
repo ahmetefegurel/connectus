@@ -1083,3 +1083,145 @@ html .dd-panel { box-shadow: inset 0 1px 0 #fff, 0 28px 60px -24px rgba(40,28,18
 .vade-op-checks li::before { content: "•"; position: absolute; left: 6px; }
 .vade-op-checks li.ok::before { content: "✓"; color: var(--ok); left: 2px; }
 .vade-op-checks li.no::before { content: "✕"; color: var(--danger); left: 2px; }
+
+/* ───────── Ödeme ekranı (sepet): her öğe rolüne göre ayrı görünür ─────────
+ * Tek seçim (radyo)  → .choice / .term   : yuvarlak nokta, seçili olan koyu (vade içinde mavi) kenarlık + "Seçili"
+ * Aç/kapa            → .pay-switch-row        : gerçek anahtar, mavi zemin (vadeli alımın rengi)
+ * Salt bilgi         → .decision-list     : kutusuz satır, solda renkli şerit, tıklanmaz
+ * Ana eylem          → .cta-pay           : sayfadaki tek dolu bakır öğe, tutar butonun içinde
+ * Eksik adım         → .cta-todo          : kesik çizgili uyarı rengi, tıklayınca eksik alana gider
+ * Silme              → .btn-remove        : kırmızı çerçeveli küçük hap
+ */
+.checkout-side { position: sticky; top: 84px; }
+.step-h { display: flex; align-items: center; gap: 10px; margin: 14px 0 -4px; }
+.step-h h2 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+.step-n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.step-hint { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+.ok-text { color: var(--ok); font-weight: 600; }
+.pay-card .step-h { margin: 0 0 2px; }
+.seller-total { font-weight: 700; }
+.seller-card th.r, .seller-card td.r { white-space: nowrap; }
+
+.btn-remove { display: inline-flex; align-items: center; gap: 4px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--danger); background: transparent; border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent); border-radius: 999px; padding: 5px 11px 5px 8px; cursor: pointer; transition: background 150ms, border-color 150ms; }
+.btn-remove:hover { background: var(--danger-tint); border-color: var(--danger); }
+.btn-remove:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+.field .req { color: var(--danger); font-weight: 700; }
+.field.missing input { border-color: var(--danger); background: var(--danger-tint); }
+.address-card.done { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+
+.choice-group { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.choice-group legend { padding: 0; margin-bottom: 8px; }
+.choice { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper); cursor: pointer; transition: border-color 150ms, background 150ms, box-shadow 150ms; }
+.choice:hover { border-color: var(--ink-3); }
+.choice.on { border-color: var(--ink); background: var(--stone); box-shadow: 0 0 0 1px var(--ink), 0 8px 18px -14px rgba(30, 26, 23, .6); }
+.choice.off { cursor: not-allowed; border-style: dashed; background: transparent; color: var(--ink-3); box-shadow: none; }
+.choice.off:hover { border-color: var(--line); }
+.choice:focus-within { outline: 2px solid var(--copper); outline-offset: 2px; }
+.choice-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.choice-dot { flex: none; width: 18px; height: 18px; margin-top: 9px; border-radius: 50%; border: 2px solid var(--ink-3); display: grid; place-items: center; }
+.choice.on .choice-dot { border-color: var(--ink); }
+.choice.on .choice-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.choice-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--paper-2); color: var(--ink-2); transition: background 150ms, color 150ms; }
+.choice.on .choice-icon { background: var(--ink); color: var(--paper); }
+.choice.off .choice-icon { background: transparent; }
+.choice-body { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.choice-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.choice-sub { font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.choice.off .choice-sub { color: var(--ink-3); }
+.choice-tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--paper-2); color: var(--ink-2); }
+.choice-tag.sel { background: var(--ink); color: var(--paper); }
+
+.pay-summary .vade-row td, .pay-summary .vade-row .subtle { color: var(--info); }
+.pay-summary .pay-total td { border-top: 2px solid var(--ink); padding-top: 12px; }
+.cta-pay, .cta-todo { display: flex; align-items: center; gap: 10px; min-height: 58px; font-size: 16px; }
+.cta-pay { justify-content: flex-start; box-shadow: 0 12px 26px -16px var(--buy); }
+.cta-pay > span:first-of-type { flex: 1; text-align: left; }
+.cta-amount { padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .4); font-weight: 700; }
+.cta-todo { justify-content: center; background: transparent; border: 2px dashed var(--warn); color: var(--ink); font-weight: 600; }
+.cta-todo:hover { background: var(--warn-tint); border-color: var(--warn); }
+.cta-why { font-size: 13px; color: var(--warn); text-align: center; margin-top: -4px; }
+.pay-trust { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; }
+.pay-trust svg { flex: none; margin-top: 1px; color: var(--ok); }
+
+.vade-card { border-left: 4px solid var(--info); }
+.vade-card.on { border-color: var(--info); }
+.pay-switch-row { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--info-tint); cursor: pointer; }
+.pay-switch { position: relative; display: inline-block; flex: none; width: 46px; height: 26px; }
+.pay-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.pay-switch-knob { position: absolute; inset: 0; border-radius: 999px; background: var(--line-2); transition: background 200ms; }
+.pay-switch-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform 200ms var(--ease-out, ease); }
+.pay-switch-row.on .pay-switch-knob { background: var(--info); }
+.pay-switch-row.on .pay-switch-knob::after { transform: translateX(20px); }
+.pay-switch input:focus-visible + .pay-switch-knob { outline: 2px solid var(--info); outline-offset: 2px; }
+.pay-switch-state { flex: none; min-width: 44px; text-align: right; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.pay-switch-row.on .pay-switch-state { color: var(--info); }
+
+.term-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.term { position: relative; display: grid; gap: 4px; align-content: start; padding: 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper); cursor: pointer; transition: border-color 150ms, background 150ms, box-shadow 150ms; }
+.term:hover { border-color: var(--info); }
+.term.on { border-color: var(--info); background: var(--info-tint); box-shadow: 0 0 0 1px var(--info); }
+.term.off { cursor: not-allowed; border-style: dashed; background: transparent; color: var(--ink-3); }
+.term.off:hover { border-color: var(--line); }
+.term:focus-within { outline: 2px solid var(--info); outline-offset: 2px; }
+.term-days { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+.term-days small { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.term-amount { font-weight: 700; margin-top: 4px; }
+.term-meta { font-size: 12px; color: var(--ink-2); line-height: 1.4; }
+.term-lock { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; font-weight: 600; margin-top: 4px; }
+.term-check { position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 50%; background: var(--info); color: var(--stone); display: grid; place-items: center; }
+.term-why { margin: 0; font-size: 12.5px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; }
+.vade-result { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--info-tint); color: var(--info); }
+.vade-result strong { font-size: 18px; }
+
+.vade-more { border-top: 1px solid var(--line); padding-top: 10px; }
+.vade-more summary { cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; }
+.vade-more summary::-webkit-details-marker { display: none; }
+.vade-more summary::before { content: "▸"; display: inline-block; width: 16px; color: var(--ink-3); transition: transform 150ms; }
+.vade-more[open] summary::before { transform: rotate(90deg); }
+.vade-more .vade-reasons { margin-top: 8px; }
+.decision-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+.decision-list li { padding: 10px 0 10px 12px; border-left: 3px solid var(--line); border-bottom: 1px solid var(--line); }
+.decision-list li:last-child { border-bottom: 0; }
+.decision-list li.d-vade { border-left-color: var(--ok); }
+.decision-list li.d-kisa_vade { border-left-color: var(--warn); }
+.decision-list li.d-pesin { border-left-color: var(--danger); }
+.decision-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.decision-tags { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.decision-chip { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1.5px solid currentColor; background: transparent; }
+.decision-chip.vade { color: var(--ok); }
+.decision-chip.kisa_vade { color: var(--warn); }
+.decision-chip.pesin { color: var(--danger); }
+.decision-why { font-size: 12.5px; margin-top: 2px; }
+.decision-tips { font-size: 12.5px; margin-top: 4px; color: var(--ink-2); }
+.decision-tips span { font-weight: 600; }
+
+.layout-cart.checkout > * { min-width: 0; }
+@media (max-width: 600px) {
+  /* Telefonda ürün tablosu: her ürün bir blok; ad üstte, miktar ve tutar altta, kaldır sağda */
+  .seller-card thead { display: none; }
+  .seller-card table, .seller-card tbody { display: block; }
+  .seller-card tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .seller-card td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .seller-card td:nth-child(1) { grid-column: 1 / -1; }
+  .seller-card td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .seller-card td:nth-child(3) { grid-column: 1; grid-row: 3; font-size: 13px; color: var(--ink-2); }
+  .seller-card td:nth-child(3)::before { content: "Adet fiyatı "; }
+  .seller-card td:nth-child(4) { grid-column: 2; grid-row: 2; text-align: right; font-weight: 700; }
+  .seller-card td:nth-child(5) { grid-column: 2; grid-row: 3; text-align: right; }
+}
+.pay-bar { display: none; }
+@media (max-width: 900px) {
+  .checkout-side { position: static; }
+  .seller-card th.r, .seller-card td.r { white-space: normal; }
+  .btn-remove { padding: 6px; }
+  .btn-remove .lbl { display: none; }
+  .step-hint { display: none; }
+  /* Telefonda ödeme kartı en altta kalıyor: tutar ve ödeme bölümüne giden düğme hep görünür */
+  .pay-bar { display: flex; position: sticky; bottom: 0; z-index: 20; align-items: center; justify-content: space-between; gap: 12px; margin: 16px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--stone); border-top: 1px solid var(--line); box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, .5); }
+  .pay-bar > span { display: grid; line-height: 1.2; }
+  .pay-bar strong { font-size: 18px; }
+  .pay-bar .btn { min-height: 44px; }
+  /* Alttaki hızlı menünün (rail) üstünde dursun */
+  body:has(.rail) .pay-bar { bottom: calc(62px + env(safe-area-inset-bottom)); }
+}
