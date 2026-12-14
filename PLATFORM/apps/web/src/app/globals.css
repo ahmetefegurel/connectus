@@ -660,10 +660,33 @@ td.r, th.r { text-align: right; }
 .mt-eval-table td.win { color: var(--ok); font-weight: 700; }
 .mt-disclosure { margin-top: 10px; }
 .mt-insights { display: grid; gap: 8px; }
+/* Sipariş risk skoru */
+.risk-box { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-inner); border: 1px solid var(--line); background: var(--paper); display: grid; gap: 8px; }
+.risk-box.yuksek { border-color: var(--danger-tint); }
+.risk-box.orta { border-color: var(--warn-tint); }
+.risk-main { display: flex; gap: 12px; align-items: baseline; }
+.risk-pct { font-size: 30px; font-weight: 700; line-height: 1; }
+.risk-box.yuksek .risk-pct { color: var(--danger); }
+.risk-box.orta .risk-pct { color: var(--warn); }
+.risk-box.dusuk .risk-pct { color: var(--ok); }
+.risk-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+.risk-meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-2); }
+.risk-meter-track { position: relative; height: 6px; border-radius: 3px; background: var(--paper-2); }
+.risk-meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ink-3); }
+.risk-box.yuksek .risk-meter-fill { background: var(--danger); }
+.risk-box.orta .risk-meter-fill { background: var(--warn); }
+.risk-sub { margin-top: 6px; }
+.risk-box .mt-risks, .risk-box .mt-reasons, .risk-box .mt-tips { margin-top: 0; }
+.risk-note { margin: 0; font-size: 12.5px; }
+.risk-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.risk-form label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-3); }
+.risk-form input { width: 110px; padding: 6px 10px; font-size: 14px; }
+button.badge { border: 0; cursor: pointer; font-family: inherit; }
 @media (max-width: 960px) {
   .mt-layout { grid-template-columns: minmax(0, 1fr); }
   .mt-side { position: static; }
   .mt-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .risk-meters { grid-template-columns: minmax(0, 1fr); }
   .mt-head { grid-template-columns: auto minmax(0, 1fr) auto; }
   .mt-img { display: none; }
   .mt-form { flex-direction: column; }

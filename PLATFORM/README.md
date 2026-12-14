@@ -295,7 +295,13 @@ Alıcı sipariş vermeden önce sorar: **"Bu sipariş sorunlu biter mi, neden, n
 - **Özellikler:** satıcının geçmiş iade, gecikme ve platform dışına çekme oranı (Beta öncüllü), sonucu belli sipariş sayısı; bu sohbette platform dışı ödeme teklifi, ölçünün yazılı teyidi, ölçü sorusunun geçiştirilmesi, pazarlıkta indirim; adetin satıcının bu ailede teslim ettiği en büyük siparişe oranı, söz verilen süre, fiyatın platform ortalamasına oranı.
 - **Bantlar ve öneri:** olasılık platform tabanının 1,6 katı ve üstüyse "Yüksek", 1,2 katı ve üstüyse "Orta". Riski artıran etkene göre öneri: ödemeyi teslim onayına kadar emanette tutmak, ölçüyü yazılı teyit ettirmek, WhatsApp/elden ödemeye geçmemek, parti parti sevkiyat. Model karar vermez; üyelik paketi skoru etkilemez.
 
-Uçlar (giriş gerekli): `POST /risk/siparis` (verilmemiş siparişi puanla), `GET /risk/sohbet/:id` (geçmiş sipariş: sipariş anında model ne derdi, sonra ne oldu), `GET /risk/model` (ağırlıklar), `GET /risk/dogrulama` (aşağıdaki test).
+Uçlar (giriş gerekli): `POST /risk/siparis` (verilmemiş siparişi puanla), `GET /risk/sohbet/:id` (geçmiş sipariş: sipariş anında model ne derdi, sonra ne oldu), `GET /risk/model` (ağırlıklar), `GET /risk/dogrulama` (aşağıdaki test), `GET /conversations/:id/risk?adet=&fiyat=&termin=` (canlı sohbette alıcıya "şimdi sipariş versem?"; karne kutusu gibi iki tarafın yazışma analizi rızasına bağlı, satıcıya gösterilmez).
+
+Ekranlar:
+
+- **Satıcı eşleştir (`/eslestir`)**: her satıcı kartında "Sipariş riski" rozeti ve açılır kutusu. İstekteki adet ve satıcının fiyatıyla, sohbet başlamadan hesaplanır; adet ve termin değiştirilip yeniden hesaplanabilir. Yan sütunda doğrulama tablosu (model ve karne, yeni siparişlerde).
+- **Sohbet (`/mesajlar/:id`, yalnızca alıcı)**: "Şimdi sipariş versem?" kutusu. Sohbetin şu ana kadarki mesajlarıyla puanlanır ve yeni mesaj geldikçe yenilenir; adet/fiyat yazılmadıysa ürünün en az sipariş miktarı ve ilk kademe fiyatı varsayılır ve bu söylenir.
+- Gerekçe listesinde sohbet yokken sohbet sinyalleri "olmadı" diye yazılmaz (yalnızca ölçü teyidi eksikliği söylenir). "Satıcının sipariş sayısı" iade ve gecikme tahminlerinde ters yönde çalıştığı için gerekçe olarak gösterilmez; olasılığa yine katılır ve ağırlığı `/risk/model` ucunda açıktır.
 
 ### Zaman bölmeli doğrulama (`GET /risk/dogrulama`)
 

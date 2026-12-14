@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Icon, type IconName } from "@/components/icons";
+import { RiskInputs, RiskValidationPanel, RiskView, toInt, type RiskInput, type RiskResult } from "@/components/risk";
 import { ErrorBox, RequireBuyer } from "@/components/ui";
 import { AiModeNav } from "../ajan/modes";
 import { api, errMsg } from "@/lib/api";
@@ -148,9 +149,41 @@ function Evidence({ sellerId }: { sellerId: string }) {
   );
 }
 
-function SellerCard({ r, rank, important }: { r: Ranked; rank: number; important: Set<Metric> }) {
+/** Bu satıcıdan bu adetle sipariş verilirse risk: sohbet başlamadan, yalnızca satıcının geçmişi, adet, fiyat ve terminle */
+function useSellerRisk(r: Ranked, quantity: number | null) {
+  const [input, setInput] = useState<RiskInput>({ adet: quantity ? String(quantity) : "", fiyat: "", termin: "" });
+  const [d, setD] = useState<RiskResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (v: RiskInput) => {
+    const adet = toInt(v.adet);
+    if (!adet) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setD(
+        await api<RiskResult>("/risk/siparis", {
+          body: { sellerOrgId: r.offer.sellerOrgId, productTitle: r.offer.productTitle, quantity: adet, unitPrice: r.offer.unitPrice, promisedDays: toInt(v.termin) ?? undefined },
+        }),
+      );
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => {
+    if (quantity) void run({ adet: String(quantity), fiyat: "", termin: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.offer.sellerOrgId, quantity]);
+  return { d, busy, error, input, setInput, run };
+}
+
+function SellerCard({ r, rank, important, quantity }: { r: Ranked; rank: number; important: Set<Metric>; quantity: number | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [riskOpen, setRiskOpen] = useState(false);
+  const risk = useSellerRisk(r, quantity);
   const [writing, setWriting] = useState(false);
   const [draft, setDraft] = useState(r.opening);
   const [busy, setBusy] = useState(false);
@@ -183,6 +216,11 @@ function SellerCard({ r, rank, important }: { r: Ranked; rank: number; important
             {r.offer.manufacturer && <span className="badge badge-info">Üretici</span>}
             {r.newSeller && <span className="badge badge-warn">Yeni satıcı · az veri</span>}
             {high > 0 && <span className="badge badge-danger">{high} yüksek risk</span>}
+            {risk.d && (
+              <button type="button" className={`badge ${risk.d.level === "yuksek" ? "badge-danger" : risk.d.level === "orta" ? "badge-warn" : "badge-ok"}`} onClick={() => setRiskOpen(true)} title="Sipariş riskinin nedenlerini gör">
+                Sipariş riski {risk.d.levelLabel.toLocaleLowerCase("tr-TR")} · %{Math.round(risk.d.probability * 100)}
+              </button>
+            )}
           </div>
           <div className="subtle">
             {r.offer.city}
@@ -231,7 +269,23 @@ function SellerCard({ r, rank, important }: { r: Ranked; rank: number; important
         <button className="btn btn-ghost btn-sm" onClick={() => setOpen((v) => !v)}>
           {open ? "Kanıtı gizle" : "Neden? Kanıtı gör"}
         </button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setRiskOpen((v) => !v)}>
+          {riskOpen ? "Sipariş riskini gizle" : "Sipariş riski"}
+        </button>
       </div>
+      {riskOpen && (
+        <div className="risk-wrap">
+          {risk.d ? (
+            <RiskView d={risk.d} note={`Bu satıcıdan ${toInt(risk.input.adet)?.toLocaleString("tr-TR") ?? "?"} adet, ${formatTL(r.offer.unitPrice)}/adet fiyatla sipariş verilirse. Satıcıyla yazışmaya başlayınca skor sohbet sayfasında sohbete göre güncellenir.`} />
+          ) : (
+            !risk.busy && <p className="subtle" style={{ marginTop: 12 }}>Kaç adet alacağınızı yazın, bu satıcıdan sipariş riskini hesaplayalım.</p>
+          )}
+          <div style={{ marginTop: 10 }}>
+            <RiskInputs value={risk.input} onChange={risk.setInput} onSubmit={() => risk.run(risk.input)} busy={risk.busy} withPrice={false} />
+          </div>
+          <ErrorBox error={risk.error} />
+        </div>
+      )}
       {writing && (
         <div className="mt-write">
           <div className="eyebrow">Hazır ilk mesaj (düzenleyebilirsiniz)</div>
@@ -448,7 +502,7 @@ function Match() {
             {res.results.length === 0 ? (
               <div className="empty">Bu istek için satıcı bulunamadı. Ürünü daha açık yazmayı deneyin (teker, menteşe, ray, kulp, sünger…).</div>
             ) : (
-              res.results.map((r, i) => <SellerCard key={r.offer.sellerOrgId} r={r} rank={i + 1} important={important} />)
+              res.results.map((r, i) => <SellerCard key={r.offer.sellerOrgId} r={r} rank={i + 1} important={important} quantity={res.intent.quantity} />)
             )}
             <p className="subtle mt-disclosure">{res.disclosure}</p>
           </section>
@@ -476,6 +530,7 @@ function Match() {
               <p className="subtle">Anahtar kelime araması ürün metnine bakar; satıcının pazarlıkta ve teslimde nasıl davrandığını bilmez.</p>
             </div>
             <ValidationPanel />
+            <RiskValidationPanel />
             <EvaluationPanel />
             <p className="subtle">
               Veri: {res.data.conversations.toLocaleString("tr-TR")} geçmiş sohbet, {res.data.sellers} satıcı

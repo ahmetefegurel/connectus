@@ -6,7 +6,7 @@
  * aşırı öğrenmeye karşı en sağlam seçenektir.
  * Model karar vermez: olasılık ve gerekçe üretir, ne yapılacağını alıcı/operasyon seçer.
  */
-import { FEATURE_LABEL, HEAD_LABEL, HEADS, type Feature, type FeatureContext, type FeatureVector, type Head } from "./features";
+import { CHAT_FEATURES, FEATURE_LABEL, HEAD_LABEL, HEADS, type Feature, type FeatureContext, type FeatureVector, type Head } from "./features";
 
 export interface LogReg {
   features: Feature[];
@@ -170,13 +170,30 @@ export interface RiskExplanation {
   actions: string[];
 }
 
-export function explain(m: RiskModel, ctx: FeatureContext, k = 3): RiskExplanation {
+/**
+ * Gerekçe listesine girmeyen özellikler (olasılığa yine katılırlar; ağırlıkları /risk/model ucunda açık):
+ * - saticiDeneyim iade ve gecikme başlarında ters yönde çalışıyor, tek cümleyle anlatınca yanıltıcı oluyor.
+ * - Sohbet henüz yoksa sohbet sinyalleri "olmadı" diye gerekçe yazılmaz; yalnızca ölçü teyidi eksikliği söylenir, çünkü alıcının yapabileceği bir şey.
+ */
+const HIDDEN: readonly Feature[] = ["saticiDeneyim"];
+
+export function explain(m: RiskModel, ctx: FeatureContext, opts: { k?: number; chat?: boolean } = {}): RiskExplanation {
+  const k = opts.k ?? 3;
+  const chat = opts.chat ?? true;
+  const shown = (f: Feature) => !HIDDEN.includes(f) && (chat || f === "olcuTeyit" || !CHAT_FEATURES.includes(f));
   const p = predictHeads(m, ctx.vector);
   // Aynı özellik iki başta da varsa daha güçlü katkı gösterilir
   const best = new Map<Feature, ReturnType<typeof contributions>[number]>();
-  for (const c of contributions(m, ctx.vector)) if (Math.abs(c.contribution) > 0.05 && Math.abs(c.contribution) > Math.abs(best.get(c.feature)?.contribution ?? 0)) best.set(c.feature, c);
+  for (const c of contributions(m, ctx.vector)) if (shown(c.feature) && Math.abs(c.contribution) > 0.05 && Math.abs(c.contribution) > Math.abs(best.get(c.feature)?.contribution ?? 0)) best.set(c.feature, c);
   const c = [...best.values()];
-  const fmt = (x: (typeof c)[number], up: boolean): RiskFactor => ({ head: x.head, headLabel: HEAD_LABEL[x.head], feature: x.feature, title: FEATURE_LABEL[x.feature], text: reasonText(x.feature, ctx, up), contribution: Math.round(x.contribution * 1000) / 1000 });
+  const fmt = (x: (typeof c)[number], up: boolean): RiskFactor => ({
+    head: x.head,
+    headLabel: HEAD_LABEL[x.head],
+    feature: x.feature,
+    title: FEATURE_LABEL[x.feature],
+    text: !chat && x.feature === "olcuTeyit" ? "Ölçü ve teknik detay henüz satıcıya yazılı teyit ettirilmedi" : reasonText(x.feature, ctx, up),
+    contribution: Math.round(x.contribution * 1000) / 1000,
+  });
   const up = c.filter((x) => x.contribution > 0).sort((a, b) => b.contribution - a.contribution).slice(0, k).map((x) => fmt(x, true));
   const down = c.filter((x) => x.contribution < 0).sort((a, b) => a.contribution - b.contribution).slice(0, k).map((x) => fmt(x, false));
   const level = levelOf(p.problem, m.baseRate);
