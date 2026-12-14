@@ -8,13 +8,16 @@ import { buildApp } from "../../app";
 import type { Db } from "../../db/client";
 import { auditLog, checkouts, conversations, organizations, products, productVariants, users, vadePlans } from "../../db/schema";
 import { mockIntegrations, type Integrations } from "../../integrations";
+import { DEMO_EXTRA_PHONES } from "../operator/demo-lines";
 import { audit, hashPassword } from "../../lib/core";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "../../seed-data";
 import { handleRepayment, payoff, runVadeCollections } from "../vade/plans";
 
 export const DEMO_PREPARED = "DEMO_SCENARIO_PREPARED";
 /** Vadesi geçmiş alıcı örneği: yorum geçmişi olan kurgusal kafe (tohumdaki firma) */
-export const DEMO_LATE_BUYER = { email: "kafe-bahar@tedarikhub.test", fullName: "Bahar Aksoy", org: "Kafe Bahar", phone: "05000000102" };
+export const DEMO_LATE_BUYER = { email: "kafe-bahar@tedarikhub.test", fullName: "Bahar Aksoy", org: "Kafe Bahar", phone: DEMO_EXTRA_PHONES.late };
+/** Platformda geçmişi olmayan alıcı: operatör güven sinyali senaryosu (rıza ve doğrulamayı jüri önünde kendisi verir) */
+export const DEMO_FRESH_BUYER = { email: "usta-nalbur@tedarikhub.test", fullName: "Hakan Usta", org: "Usta Nalbur", phone: DEMO_EXTRA_PHONES.fresh };
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -23,15 +26,15 @@ export async function demoPrepared(db: Db) {
   return !!(await db.query.auditLog.findFirst({ where: eq(auditLog.action, DEMO_PREPARED) }));
 }
 
-/** Kafe Bahar'a giriş yapabilen bir kullanıcı (varsa dokunmaz) */
-async function ensureLateBuyer(db: Db) {
-  const existing = await db.query.users.findFirst({ where: eq(users.email, DEMO_LATE_BUYER.email) });
+/** Demo firmasına giriş yapabilen bir kullanıcı (varsa dokunmaz; firma seed'de "değerlendirme yapan alıcı" olarak var) */
+async function ensureDemoUser(db: Db, spec: { email: string; fullName: string; org: string; phone: string }) {
+  const existing = await db.query.users.findFirst({ where: eq(users.email, spec.email) });
   if (existing) return existing;
-  const org = await db.query.organizations.findFirst({ where: and(eq(organizations.legalName, DEMO_LATE_BUYER.org), eq(organizations.type, "BUYER")) });
+  const org = await db.query.organizations.findFirst({ where: and(eq(organizations.legalName, spec.org), eq(organizations.type, "BUYER")) });
   if (!org) return null;
   const [u] = await db
     .insert(users)
-    .values({ orgId: org.id, email: DEMO_LATE_BUYER.email, passwordHash: await hashPassword(DEMO_PASSWORD), fullName: DEMO_LATE_BUYER.fullName, phone: DEMO_LATE_BUYER.phone, role: "OWNER", kvkkConsentAt: new Date() })
+    .values({ orgId: org.id, email: spec.email, passwordHash: await hashPassword(DEMO_PASSWORD), fullName: spec.fullName, phone: spec.phone, role: "OWNER", kvkkConsentAt: new Date() })
     .returning();
   return u!;
 }
@@ -46,7 +49,8 @@ interface Made {
 /** `integrations`: çalışan uygulamanınki (ör. Turkcell profili), böylece demo ödemeleri, vadeler ve bildirimler aynı adaptörlerden geçer */
 export async function prepareJuryDemo(db: Db, integrations: Integrations = mockIntegrations()) {
   if (await demoPrepared(db)) return { alreadyPrepared: true, plans: 0 };
-  const lateBuyer = await ensureLateBuyer(db);
+  const lateBuyer = await ensureDemoUser(db, DEMO_LATE_BUYER);
+  await ensureDemoUser(db, DEMO_FRESH_BUYER);
   const real = Date.now();
   let now = new Date(real);
   const app = await buildApp({ db, integrations, jwtSecret: "demo-prepare", clock: { now: () => now }, enableDevRoutes: true });

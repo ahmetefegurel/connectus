@@ -1,4 +1,4 @@
-import type { MatchResult, OperatorSignals } from "./index";
+import type { ContractType, MatchResult, OperatorSignals } from "./index";
 
 /**
  * GSMA Open Gateway (CAMARA) ağ geçidi adaptörü: SIM Swap ve KYC Match.
@@ -15,6 +15,9 @@ export interface CamaraConfig {
   getToken: () => Promise<string>;
   simSwapPath?: string;
   kycMatchPath?: string;
+  tenurePath?: string;
+  callForwardingPath?: string;
+  numberVerifyPath?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
@@ -60,6 +63,41 @@ export class CamaraOperatorSignals implements OperatorSignals {
       return { supported: true, nameMatch, ...(scores.length ? { nameMatchScore: Math.min(...scores) } : {}) };
     } catch {
       return { supported: false, nameMatch: "not_available" as MatchResult };
+    }
+  }
+
+  async tenure(phoneE164: string, since: Date) {
+    try {
+      const r = await this.post(this.cfg.tenurePath ?? "/kyc-tenure/v0.1/check-tenure", { phoneNumber: phoneE164, tenureDate: since.toISOString().slice(0, 10) });
+      if (!r.ok || typeof r.json.tenureDateCheck !== "boolean") return { supported: false, tenureDateCheck: false };
+      const ct = r.json.contractType;
+      return { supported: true, tenureDateCheck: r.json.tenureDateCheck, ...(ct === "PAYM" || ct === "PAYG" || ct === "Business" ? { contractType: ct as ContractType } : {}) };
+    } catch {
+      return { supported: false, tenureDateCheck: false };
+    }
+  }
+
+  async callForwarding(phoneE164: string) {
+    try {
+      const r = await this.post(this.cfg.callForwardingPath ?? "/call-forwarding-signal/v0.3/unconditional-call-forwardings", { phoneNumber: phoneE164 });
+      if (!r.ok || typeof r.json.active !== "boolean") return { supported: false, active: false };
+      return { supported: true, active: r.json.active };
+    } catch {
+      return { supported: false, active: false };
+    }
+  }
+
+  /**
+   * Number Verification gerçekte kullanıcının cihazından başlayan ağ tabanlı yetkilendirmeyle alınan belirteç ister
+   * (sunucudan sunucuya istemci kimliği yetmez). Bu adaptör belirteci getToken'dan alır; ön yüz akışı ağ geçidine göre eklenir.
+   */
+  async numberVerify(phoneE164: string) {
+    try {
+      const r = await this.post(this.cfg.numberVerifyPath ?? "/number-verification/v1/verify", { phoneNumber: phoneE164 });
+      if (!r.ok || typeof r.json.devicePhoneNumberVerified !== "boolean") return { supported: false, verified: false };
+      return { supported: true, verified: r.json.devicePhoneNumberVerified };
+    } catch {
+      return { supported: false, verified: false };
     }
   }
 }

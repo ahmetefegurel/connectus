@@ -36,6 +36,10 @@ export interface LineCheck {
   hoursSinceSwap: number | null;
   /** Bu seviyede kapalı olan işlemler */
   restrictions: string[];
+  /** Seviyeyi belirleyen sinyal: SIM değişikliği ya da arama yönlendirme (yalnızca dikkat/yüksek seviyede) */
+  cause?: "sim" | "yonlendirme";
+  /** Koşulsuz arama yönlendirme açık mı (operatör desteklemiyorsa null) */
+  forwarding?: boolean | null;
 }
 
 /** 05xx, 5xx, 905xx, +90 5xx biçimlerini E.164'e çevirir; Türkiye cep numarası değilse null */
@@ -75,8 +79,17 @@ export async function checkLine(op: OperatorSignals, rawPhone: string | null | u
   const r = await op.simSwapDate(e164).catch(() => ({ supported: false, latestSimChange: null }));
   if (!r.supported)
     return { masked: maskPhone(e164), level: "bilinmiyor", text: "Operatörden sinyal alınamadı", simChangedAt: null, hoursSinceSwap: null, restrictions: [] };
-  return { masked: maskPhone(e164), simChangedAt: r.latestSimChange?.toISOString() ?? null, ...lineLevel(r.latestSimChange, now) };
+  const sim: LineCheck = { masked: maskPhone(e164), simChangedAt: r.latestSimChange?.toISOString() ?? null, ...lineLevel(r.latestSimChange, now) };
+  if (sim.level === "yuksek" || sim.level === "dikkat") sim.cause = "sim";
+  // Arama yönlendirme: doğrulama araması dolandırıcıya gider. Açıkken hassas işlemler durur, kapatılınca hemen açılır.
+  if (!op.callForwarding) return sim;
+  const f = await op.callForwarding(e164).catch(() => ({ supported: false, active: false }));
+  sim.forwarding = f.supported ? f.active : null;
+  if (f.supported && f.active && sim.level !== "yuksek")
+    return { ...sim, level: "yuksek", cause: "yonlendirme", text: "Hatta koşulsuz arama yönlendirme açık", restrictions: ["IBAN değişikliği", "Vadeli alım"] };
+  return sim;
 }
+
 
 export async function checkUserLine(db: DbOrTx, op: OperatorSignals, userId: string, now: Date): Promise<LineCheck> {
   const [u] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, userId));

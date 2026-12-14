@@ -1073,3 +1073,13 @@ html .dd-panel { box-shadow: inset 0 1px 0 #fff, 0 28px 60px -24px rgba(40,28,18
 .demo-step { display: flex; gap: 16px; align-items: flex-start; padding: 20px; }
 .demo-step-no { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-weight: 600; font-size: 14px; }
 .demo-say { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--paper-2); font-size: 13.5px; color: var(--ink-2); font-style: italic; }
+
+/* Vadeli alım: operatör sinyali kutusu */
+.vade-op { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: var(--paper-2); }
+.vade-op.ok { border-color: var(--ok); background: var(--ok-tint); }
+.vade-op-checks { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font-size: 13px; }
+.vade-op-checks li { padding-left: 20px; position: relative; color: var(--ink-2); }
+.vade-op-checks li span { font-weight: 600; color: var(--ink); margin-right: 4px; }
+.vade-op-checks li::before { content: "•"; position: absolute; left: 6px; }
+.vade-op-checks li.ok::before { content: "✓"; color: var(--ok); left: 2px; }
+.vade-op-checks li.no::before { content: "✕"; color: var(--danger); left: 2px; }

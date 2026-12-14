@@ -121,14 +121,15 @@ export async function adminRoutes(app: FastifyInstance) {
     canSimulate: ctx.enableDevRoutes && integrations.operator instanceof MockOperatorSignals,
   }));
 
-  /** Demo: bir kullanıcının hattında şimdi SIM değişikliği olmuş gibi göster ya da geri al (yalnızca geliştirme, sahte operatörle) */
+  /** Demo: bir kullanıcının hattında şimdi SIM değişikliği ya da arama yönlendirme olmuş gibi göster ya da geri al (yalnızca geliştirme, sahte operatörle) */
   app.post("/admin/operator/simule", adminOnly, async (req) => {
     if (!ctx.enableDevRoutes || !(integrations.operator instanceof MockOperatorSignals)) throw notFound("Uç");
-    const body = z.object({ userId: z.uuid(), swapped: z.boolean() }).parse(req.body);
+    const body = z.object({ userId: z.uuid(), swapped: z.boolean().optional(), forwarding: z.boolean().optional() }).parse(req.body);
     const [u] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, body.userId));
     const e164 = toE164(u?.phone);
     if (!e164) throw badRequest("NO_PHONE", "Kullanıcının cep telefonu yok");
-    integrations.operator.simulateSimSwap(e164, body.swapped ? clock.now() : null);
+    if (body.swapped !== undefined) integrations.operator.simulateSimSwap(e164, body.swapped ? clock.now() : null);
+    if (body.forwarding !== undefined) integrations.operator.simulateForwarding(e164, body.forwarding);
     return { ok: true };
   });
 

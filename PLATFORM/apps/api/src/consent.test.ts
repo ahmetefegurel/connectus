@@ -55,7 +55,7 @@ describe("KVKK onayları", () => {
     token = r.body.token;
     const c = await call("GET", "/account/consents");
     const state = Object.fromEntries(c.body.items.map((i: any) => [i.kind, i.granted]));
-    expect(state).toEqual({ aydinlatma: true, uyelik: true, ai_yurtdisi: false, sohbet_analizi: false, ticari_ileti: true });
+    expect(state).toEqual({ aydinlatma: true, uyelik: true, ai_yurtdisi: false, sohbet_analizi: false, operator_kredi: false, ticari_ileti: true });
     expect(c.body.history.every((h: any) => h.channel === "kayit")).toBe(true);
   });
 

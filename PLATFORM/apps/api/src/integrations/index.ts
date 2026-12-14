@@ -124,7 +124,22 @@ export interface OperatorSignals {
     phoneE164: string,
     input: { givenName: string; familyName: string },
   ): Promise<{ supported: boolean; nameMatch: MatchResult; nameMatchScore?: number }>;
+  /**
+   * CAMARA KYC Tenure: hat verilen tarihten beri aynı abonede mi (evet/hayır) ve hat türü. Tarih vermeden süre öğrenilmez;
+   * çağıran taraf 3 ve 1 yıl gibi eşiklerle sorar.
+   */
+  tenure?(phoneE164: string, since: Date): Promise<{ supported: boolean; tenureDateCheck: boolean; contractType?: ContractType }>;
+  /** CAMARA Call Forwarding Signal: hatta koşulsuz arama yönlendirme açık mı (doğrulama aramasını dolandırıcıya çevirmenin yolu) */
+  callForwarding?(phoneE164: string): Promise<{ supported: boolean; active: boolean }>;
+  /**
+   * CAMARA Number Verification: işlemi yapan cihazın mobil bağlantısı bu numaraya mı ait. Gerçekte kullanıcının telefonundaki
+   * mobil veri oturumuyla (ağ tabanlı yetkilendirme) yapılır, SMS kodu gerekmez.
+   */
+  numberVerify?(phoneE164: string): Promise<{ supported: boolean; verified: boolean }>;
 }
+
+/** CAMARA KYC Tenure hat türü: faturalı (PAYM), ön ödemeli (PAYG), kurumsal (Business) */
+export type ContractType = "PAYM" | "PAYG" | "Business";
 
 export interface MockLine {
   /** Son SIM değişikliği (yoksa izlenen dönemde değişiklik yok) */
@@ -133,6 +148,13 @@ export interface MockLine {
   holder?: { givenName: string; familyName: string };
   /** false: numara ağ geçidinin kapsamadığı bir operatörde */
   supported?: boolean;
+  /** Hattın bu aboneye bağlandığı tarih (verilmezse yeni hat sayılır: süre eşiklerini geçmez) */
+  since?: Date;
+  contractType?: ContractType;
+  /** Koşulsuz arama yönlendirme açık */
+  forwarding?: boolean;
+  /** Numara doğrulaması bu cihazda başarısız (ör. başka cihazdan deneniyor); verilmezse başarılı */
+  deviceMismatch?: boolean;
 }
 
 const norm = (s: string) => s.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
@@ -164,6 +186,34 @@ export class MockOperatorSignals implements OperatorSignals {
     if (given && family) return { supported: true, nameMatch: "true" as const };
     // CAMARA, eşleşmeyen adda 0-100 benzerlik puanı döner; burada ad ve soyadın tutup tutmamasına göre kaba bir puan
     return { supported: true, nameMatch: "false" as const, nameMatchScore: family ? 55 : given ? 40 : 10 };
+  }
+  async tenure(phone: string, since: Date) {
+    this.calls.push({ op: "tenure", phone });
+    const l = this.lines.get(phone);
+    if (l?.supported === false) return { supported: false, tenureDateCheck: false };
+    return { supported: true, tenureDateCheck: !!l?.since && l.since.getTime() <= since.getTime(), ...(l?.contractType ? { contractType: l.contractType } : {}) };
+  }
+  async callForwarding(phone: string) {
+    this.calls.push({ op: "callForwarding", phone });
+    const l = this.lines.get(phone);
+    if (l?.supported === false) return { supported: false, active: false };
+    return { supported: true, active: !!l?.forwarding };
+  }
+  async numberVerify(phone: string) {
+    this.calls.push({ op: "numberVerify", phone });
+    const l = this.lines.get(phone);
+    if (l?.supported === false) return { supported: false, verified: false };
+    return { supported: true, verified: !l?.deviceMismatch };
+  }
+  /** Test/demo: numara doğrulaması bu cihazda başarısız olsun (başka cihazdan deneme) */
+  simulateDeviceMismatch(phone: string, mismatch: boolean) {
+    const l = this.lines.get(phone) ?? {};
+    this.lines.set(phone, { ...l, deviceMismatch: mismatch });
+  }
+  /** Demo: hatta arama yönlendirmeyi aç/kapat */
+  simulateForwarding(phone: string, active: boolean) {
+    const l = this.lines.get(phone) ?? {};
+    this.lines.set(phone, { ...l, forwarding: active });
   }
   /** Demo: hatta şimdi SIM değişikliği olmuş gibi yap (at verilmezse kaldır) */
   simulateSimSwap(phone: string, at: Date | null) {

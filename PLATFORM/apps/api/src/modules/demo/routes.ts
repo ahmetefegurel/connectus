@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { badRequest, notFound } from "../../lib/core";
 import { DEMO_ACCOUNTS } from "../../seed-data";
 import { impactReport } from "./impact";
-import { demoPointers, demoPrepared, DEMO_LATE_BUYER, prepareJuryDemo } from "./prepare";
+import { demoPointers, demoPrepared, DEMO_FRESH_BUYER, DEMO_LATE_BUYER, prepareJuryDemo } from "./prepare";
 
 /** Jüri demosunda kullanılan hesaplar (kurgusal, yalnızca yerel geliştirme) */
 export const JURY_ACCOUNTS = {
@@ -15,6 +15,7 @@ export const JURY_ACCOUNTS = {
   aksesuar: DEMO_ACCOUNTS.seller2,
   atolye: DEMO_ACCOUNTS.seller3,
   gecikmis: DEMO_LATE_BUYER.email,
+  yeni: DEMO_FRESH_BUYER.email,
   operasyon: DEMO_ACCOUNTS.admin,
 } as const;
 

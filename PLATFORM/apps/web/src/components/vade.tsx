@@ -5,7 +5,7 @@
  * yüksek riskli sipariş peşin, orta riskli en fazla 30 gün. Alıcı "Vadeli öde"yi seçerse sepet bu vadeyle oluşturulur:
  * vadeye alınan kısmı finansman ortağı öder, kalanı alıcı seçtiği yöntemle hemen öder.
  */
-import { formatTL } from "@tedarikhub/shared";
+import { CONSENTS, formatTL } from "@tedarikhub/shared";
 import { useEffect, useState } from "react";
 import { api, errMsg } from "@/lib/api";
 import { PartnerTag } from "@/lib/partners";
@@ -26,6 +26,21 @@ interface VadeOffer {
   limitReasons: { text: string; effect: "artirir" | "azaltir" | "bilgi" }[];
   monthlyRate: number;
   note: string;
+  operator?: OperatorTrust;
+}
+
+/** Operatör güven profili (API: modules/operator/trust.ts) */
+interface OperatorTrust {
+  level: "guclu" | "orta" | "yok";
+  factor: number;
+  consent: boolean;
+  phone: string | null;
+  next: "rıza" | "telefon" | "dogrula" | null;
+  checks: { label: string; ok: boolean | null; text: string }[];
+  /** Platform geçmişi ince mi (değilse sinyal limiti değiştirmez) */
+  appliesToLimit: boolean;
+  /** Güçlü sinyalde başlangıç limiti */
+  strongLimit: number;
 }
 
 const BADGE: Record<Level, string> = { yuksek: "badge-danger", orta: "badge-warn", dusuk: "badge-ok" };
@@ -47,6 +62,8 @@ export function VadeOfferCard({ items, onChange }: { items: { variantId: string;
   const [error, setError] = useState<string | null>(null);
   const [days, setDays] = useState<number | null>(null);
   const [on, setOn] = useState(false);
+  /** Operatör doğrulamasından sonra teklifi yeniden çekmek için */
+  const [nonce, setNonce] = useState(0);
   const key = JSON.stringify(items);
 
   useEffect(() => {
@@ -67,7 +84,7 @@ export function VadeOfferCard({ items, onChange }: { items: { variantId: string;
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, nonce]);
 
   const term = o?.terms.find((t) => t.days === days && t.available);
   const active = !!(o?.eligible && on && term);
@@ -165,6 +182,10 @@ export function VadeOfferCard({ items, onChange }: { items: { variantId: string;
         ))}
       </ul>
 
+      {o.operator && o.operator.appliesToLimit && (o.eligible || o.operator.level !== "yok") && (
+        <OperatorBox t={o.operator} onDone={() => setNonce((n) => n + 1)} />
+      )}
+
       {o.limitReasons.length > 0 && (
         <>
           <div className="eyebrow vade-sub">
@@ -186,6 +207,84 @@ export function VadeOfferCard({ items, onChange }: { items: { variantId: string;
         </>
       )}
       <p className="subtle risk-note">{o.note}</p>
+    </div>
+  );
+}
+
+/**
+ * Kredi geçmişi olmayan alıcı için: operatör numarayı doğrular, hattın süresini, türünü ve sahibini evet/hayır söyler.
+ * Açık rıza ister (operator_kredi); rıza burada, ne için olduğu yazılarak alınır ve Gizlilik ve izinler'den geri alınabilir.
+ */
+function OperatorBox({ t, onDone }: { t: OperatorTrust; onDone: () => void }) {
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function verify(withConsent: boolean) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (withConsent) await api("/account/consents", { method: "PUT", body: { kind: "operator_kredi", granted: true, channel: "ayarlar" } });
+      const r = await api<{ ok: boolean; reason: string | null }>("/vade/operator/dogrula", { method: "POST" });
+      if (!r.ok) setMsg(r.reason ?? "Numara doğrulanamadı");
+      onDone();
+    } catch (e) {
+      setMsg(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const strong = t.level === "guclu";
+  return (
+    <div className={`vade-op ${strong ? "ok" : ""}`}>
+      <div className="row-between" style={{ gap: 8 }}>
+        <strong>Operatör sinyali</strong>
+        <span className={`badge ${strong ? "badge-ok" : t.level === "orta" ? "badge-brand" : ""}`}>
+          {strong ? "Güçlü" : t.level === "orta" ? "Orta" : t.consent ? "Doğrulanmadı" : "Kapalı"}
+        </span>
+      </div>
+      {t.next === "rıza" && (
+        <>
+          <p className="subtle" style={{ margin: "4px 0 8px" }}>
+            Platformda sipariş geçmişiniz henüz yok. Operatörünüz numaranızı doğrular ve hattınızın yıllardır sizde olduğunu söylerse başlangıç limitiniz{" "}
+            <span className="num">{formatTL(t.strongLimit)}</span> olabilir. Operatörden yalnızca evet/hayır cevapları alınır.
+          </p>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ width: "auto", flex: "none", marginTop: 3 }} />
+            <span className="subtle">
+              {CONSENTS.operator_kredi.label}{" "}
+              <a href="/yasal/acik-riza" target="_blank" rel="noreferrer">
+                Açık Rıza Metni
+              </a>
+            </span>
+          </label>
+          <button className="btn btn-primary btn-sm" style={{ marginTop: 8 }} disabled={!agree || busy} onClick={() => verify(true)}>
+            {busy ? "Operatöre soruluyor…" : "Rıza ver ve numaramı doğrula"}
+          </button>
+        </>
+      )}
+      {t.next === "telefon" && <p className="subtle" style={{ margin: "4px 0 0" }}>Firma bilgilerinize yetkilinin cep telefonunu ekleyin; operatör sinyali o numarayla çalışır.</p>}
+      {t.consent && t.checks.length > 0 && (
+        <ul className="vade-op-checks">
+          {t.checks.map((c) => (
+            <li key={c.label} className={c.ok === true ? "ok" : c.ok === false ? "no" : ""}>
+              <span>{c.label}</span> {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {t.next === "dogrula" && (
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => verify(false)}>
+          {busy ? "Operatöre soruluyor…" : `Numaramı operatörle doğrula${t.phone ? ` (${t.phone})` : ""}`}
+        </button>
+      )}
+      {t.consent && (
+        <p className="subtle" style={{ margin: "6px 0 0", fontSize: 12 }}>
+          Gerçekte doğrulama telefonunuzun mobil verisiyle, SMS kodu olmadan yapılır; bu demoda operatör yanıtı simüle edilir. Rızanızı Gizlilik ve izinler&apos;den geri alabilirsiniz.
+        </p>
+      )}
+      {msg && <div className="alert alert-warn" style={{ marginTop: 8 }}>{msg}</div>}
     </div>
   );
 }
