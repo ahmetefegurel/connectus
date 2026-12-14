@@ -364,6 +364,33 @@ Genel bakışın ana bölümü. `GET /admin/risk-merkezi` yeni bir skor üretmez
 
 İlk açılışta risk modeli eğitildiği için birkaç saniye sürer, sonra 5 dakika önbellekte kalır.
 
+## Operatör sinyali (SIM değişikliği ve hat sahibi)
+
+Hesap ele geçirmenin en yaygın yolu SIM değiştirme: dolandırıcı kurbanın numarasını yeni bir SIM'e taşır, SMS kodlarıyla hesaba girer ve parayı kendi IBAN'ına çevirir. Platform, telekom operatörlerinin GSMA Open Gateway / CAMARA API'lerinden iki sinyal okur:
+
+- **SIM değişikliği** (CAMARA SIM Swap, `retrieve-date`): hattın SIM'i en son ne zaman değişti. Son 72 saat **yüksek**, 30 güne kadar **dikkat**.
+- **Hat sahibi eşleşmesi** (CAMARA KYC Match): satıcı başvurusundaki ad soyad, hattın kayıtlı sahibiyle eşleşiyor mu. Operatöre numara ve ad gider, yanıt yalnızca eşleşti/eşleşmedi ve benzerlik puanıdır; operatörün kayıtlı bilgisi platforma gelmez.
+
+Kurallar (`apps/api/src/modules/operator/signals.ts`, `LINE_POLICY`):
+
+- **IBAN değişikliği:** SIM'i 72 saat içinde değişmiş bir kullanıcı firmanın IBAN'ını değiştiremez (`409 SIM_SWAP_HOLD`); deneme `OPERATOR_HOLD` olarak kayda geçer ve operasyon panelinde görünür.
+- **Vadeli alım:** aynı durumda vade kapanır, sipariş peşin ödenebilir. SIM'i 30 gün içinde değişmişse limit yarıya iner.
+- **Satıcı doğrulama:** dosyada "Operatör hat kontrolü" satırı. Hat başka biri adına kayıtlıysa uyarı verir ama onayı engellemez (şirket hattı ya da bir yakınının hattı olabilir; görüşmede sorulur).
+- **Sinyal yoksa karar yok:** numara kayıtlı değilse, operatör kapsam dışıysa ya da API yanıt vermezse hiçbir işlem engellenmez, limit değişmez.
+
+Ekranlar: operasyon panelinde **Operatör sinyalleri** (`/yonetim/operator`), risk merkezinde "Telefon hattı uyarıları", sipariş kartlarında hat bandı, satıcı dosyasında kişi başına hat rozeti.
+
+Adaptör: `apps/api/src/integrations/camara.ts`. `OPERATOR_API_BASE` (ve `OPERATOR_API_TOKEN`) tanımlıysa gerçek ağ geçidine gider; yoksa demo senaryolarıyla çalışan sahte operatör kullanılır (`modules/operator/demo-lines.ts`):
+
+| Hesap | Senaryo |
+|---|---|
+| kaya-aksesuar | SIM 20 saat önce değişti: IBAN değişikliği ve vadeli alım kapalı |
+| istanbul-kilit | SIM 9 gün önce değişti: dikkat |
+| ozturk-atolye | Hat Hasan Öztürk adına kayıtlı: doğrulamada uyarı |
+| demir-ahsap | SIM 200 gün önce değişti: temiz |
+
+Geliştirme modunda operatör sayfasındaki "Demo: SIM değişti say" düğmesi herhangi bir hattı anında yüksek riske çeker (`POST /admin/operator/simule`, prod'da 404). Testler: `apps/api/src/operator.test.ts`.
+
 ## KVKK ve izinler
 
 Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:
@@ -395,6 +422,7 @@ OWASP API Security Top 10, ASVS ve PCI DSS kapsamına göre gözden geçirildi. 
 - [ ] Arama: katalog büyüyünce aynı analiz zinciriyle Meilisearch/Typesense/OpenSearch'e taşıma (şu an bellek içi BM25, ~2000 ürüne kadar)
 - [ ] Üyelik: PSP abonelik API'si, otomatik yenileme ve fatura
 - [ ] Katalog aktarma: büyük kataloglar için arka plan işi ve ilerleme, ürün görsellerinin kendi depomuza kopyalanması, taranmış PDF'de sayfa → görsel dönüşümü
+- [ ] Operatör sinyali: Turkcell / Open Gateway ağ geçidi hesabı ve kapsam (`OPERATOR_API_BASE`), KVKK aydınlatma metnine operatör sorgusunun eklenmesi
 - [ ] Refresh token, şifre sıfırlama, e-posta/SMS doğrulama, stok ayırma, ödeme isteğinde tekrar anahtarı (ayrıntı: [docs/GUVENLIK.md](docs/GUVENLIK.md))
 
 ## Lisans

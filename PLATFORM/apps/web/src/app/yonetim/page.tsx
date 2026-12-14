@@ -22,6 +22,7 @@ const TODO: { href: string; icon: IconName; n: (s: OpsSummary) => number; one: s
   { href: "/yonetim/ihtilaflar", icon: "hand", n: (s) => s.openDisputes, one: "itiraz karar bekliyor", none: "Açık itiraz yok", urgent: true },
   { href: "/yonetim/belgeler", icon: "eye", n: (s) => s.highFraudDocs, one: "belge yüksek sahtecilik şüphesi taşıyor", none: "Yüksek şüpheli belge yok", urgent: true },
   { href: "/yonetim/kacak", icon: "chat", n: (s) => s.leakage7d, one: "mesajda son 7 günde platform dışına çekme girişimi", none: "Son 7 günde kaçak mesajı yok" },
+  { href: "/yonetim/operator", icon: "lock", n: (s) => s.lineHolds, one: "hesabın telefon hattında son 72 saatte SIM değişikliği var", none: "SIM'i yeni değişen hat yok", urgent: true },
 ];
 
 function WorkQueue() {

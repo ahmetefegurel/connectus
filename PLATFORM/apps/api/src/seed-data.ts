@@ -1,3 +1,4 @@
+import { DEMO_PHONES } from "./modules/operator/demo-lines";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
@@ -97,6 +98,14 @@ async function syncDemoPhotos(db: Db) {
   }
 }
 
+/** Demo hesaplara kurgusal telefon numarası (operatör sinyali demosu). Kullanıcının girdiği numaraya dokunmaz. */
+async function syncDemoPhones(db: Db) {
+  for (const [email, phone] of Object.entries(DEMO_PHONES)) {
+    const u = await db.query.users.findFirst({ where: eq(users.email, email) });
+    if (u && !u.phone) await db.update(users).set({ phone }).where(eq(users.id, u.id));
+  }
+}
+
 export async function seed(db: Db) {
   await seedHsCodes(db);
   const existing = await db.query.users.findFirst({ where: eq(users.email, DEMO_ACCOUNTS.admin) });
@@ -104,6 +113,7 @@ export async function seed(db: Db) {
     await syncDemoMembership(db);
     await syncDemoConsents(db);
     await syncDemoPhotos(db);
+    await syncDemoPhones(db);
     return { seeded: false };
   }
 
@@ -473,6 +483,7 @@ export async function seed(db: Db) {
       DEMO_CONSENT_KINDS.map((kind) => ({ userId: u.id, orgId: u.orgId, kind, granted: true, version: LEGAL_VERSION, channel: "tohum", createdAt: now })),
     ),
   );
+  await syncDemoPhones(db);
   return { seeded: true };
 }
 

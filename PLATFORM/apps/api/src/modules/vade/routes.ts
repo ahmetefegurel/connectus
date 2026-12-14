@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireOrgType } from "../../app";
 import { checkouts, disputes, orders, organizations } from "../../db/schema";
 import { latestChat, scoreOrder } from "../risk/service";
+import { checkUserLine } from "../operator/signals";
 import { priceCart } from "../trade/service";
 import { vadeOffer, type BuyerHistory, type OrderForVade } from "./policy";
 
@@ -45,6 +46,8 @@ export async function vadeRoutes(app: FastifyInstance) {
       .parse(req.body);
     const priced = await priceCart(db, body.items);
     const history = await buyerHistory(db, req.user.orgId);
+    const line = await checkUserLine(db, app.ctx.integrations.operator, req.user.userId, app.ctx.clock.now());
+    history.line = { level: line.level, text: line.text };
     const forVade: OrderForVade[] = [];
     for (const g of priced.sellerGroups) {
       const main = [...g.lines].sort((a, b) => b.price.gross - a.price.gross)[0]!;

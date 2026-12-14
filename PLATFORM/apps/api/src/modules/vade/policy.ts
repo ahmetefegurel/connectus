@@ -12,6 +12,11 @@
  *     vadesinde ödemeyi haklı olarak durdurur; bu yüzden yüksek riskli sipariş vadeye alınmaz, orta riskli kısa vadeyle sınırlanır.
  */
 
+import { LINE_POLICY } from "../operator/signals";
+
+const LINE_HOLD_HOURS = LINE_POLICY.holdHours;
+const LINE_WATCH_FACTOR = LINE_POLICY.watchLimitFactor;
+
 export const VADE_POLICY = {
   /** Örnek aylık vade farkı; gerçek oran finansman ortağının fiyatıyla belirlenir */
   monthlyRate: 0.035,
@@ -44,6 +49,8 @@ export interface BuyerHistory {
   disputes: number;
   /** Sipariş oluşturup ödemesi yapılmadan süresi dolan ya da başarısız olan ödemeler (son 12 ay) */
   unpaidCheckouts: number;
+  /** Operatör sinyali: hesaba bağlı telefon hattında yakın zamanda SIM değişikliği (bkz. modules/operator) */
+  line?: { level: "temiz" | "dikkat" | "yuksek" | "bilinmiyor"; text: string };
 }
 
 export interface OrderForVade {
@@ -92,6 +99,13 @@ const roundTo = (x: number, step: number) => Math.floor(x / step) * step;
 export function buyerLimit(b: BuyerHistory, p: VadePolicy = VADE_POLICY): { limit: number; reasons: VadeOffer["limitReasons"]; blocker?: string } {
   const reasons: VadeOffer["limitReasons"] = [];
   if (!b.verified) return { limit: 0, reasons, blocker: "Firma kimliği doğrulanmadan vadeli alım açılmaz." };
+  // Hesap ele geçirilmiş olabilir: SIM'i yeni değişen hatla "sonra öde" siparişi, dolandırıcının en kolay kazancıdır
+  if (b.line?.level === "yuksek")
+    return {
+      limit: 0,
+      reasons,
+      blocker: `${b.line.text}; hesabınızı korumak için SIM değişikliğinden sonraki ${LINE_HOLD_HOURS} saat vadeli alım kapalı. Bu sipariş peşin ödenebilir.`,
+    };
   if (b.unpaidCheckouts >= p.unpaidBlock)
     return { limit: 0, reasons, blocker: `Son 12 ayda ${b.unpaidCheckouts} siparişin ödemesi yapılmadan süresi doldu; vadeli alım için önce peşin alışverişle ödeme geçmişi gerekir.` };
 
@@ -113,6 +127,10 @@ export function buyerLimit(b: BuyerHistory, p: VadePolicy = VADE_POLICY): { limi
     const f = Math.max(0.25, 1 - p.unpaidPenalty * b.unpaidCheckouts);
     limit *= f;
     reasons.push({ text: `${b.unpaidCheckouts} siparişin ödemesi yapılmadan süresi dolmuş; limit ${pct(1 - f)} düşük tutuldu.`, effect: "azaltir" });
+  }
+  if (b.line?.level === "dikkat") {
+    limit *= LINE_WATCH_FACTOR;
+    reasons.push({ text: `${b.line.text}; limit geçici olarak yarıya indirildi.`, effect: "azaltir" });
   }
   limit = Math.min(p.maxLimit, roundTo(limit, 1000_00));
   return { limit, reasons };

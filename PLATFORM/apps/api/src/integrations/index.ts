@@ -100,12 +100,80 @@ export class MockTaxpayerVerifier implements TaxpayerVerifier {
   }
 }
 
+// ───────────── Operatör ağ sinyalleri (GSMA Open Gateway / CAMARA) ─────────────
+/** CAMARA eşleşme sonucu: eşleşti, eşleşmedi, operatör bu alanı karşılaştıramıyor */
+export type MatchResult = "true" | "false" | "not_available";
+
+export interface OperatorSignals {
+  /** "mock" ya da gerçek ağ geçidinin adı */
+  name: string;
+  /**
+   * CAMARA SIM Swap (retrieve-date): hattın son SIM değişikliği. İzlenen dönemde değişiklik yoksa null.
+   * supported=false: numara bu ağ geçidinin kapsadığı bir operatörde değil (sinyal yok, karar verilmez).
+   */
+  simSwapDate(phoneE164: string): Promise<{ supported: boolean; latestSimChange: Date | null }>;
+  /** CAMARA KYC Match: verilen ad soyad hat sahibinin operatör kaydıyla eşleşiyor mu (operatör adı söylemez, yalnızca eşleşmeyi) */
+  kycMatch(
+    phoneE164: string,
+    input: { givenName: string; familyName: string },
+  ): Promise<{ supported: boolean; nameMatch: MatchResult; nameMatchScore?: number }>;
+}
+
+export interface MockLine {
+  /** Son SIM değişikliği (yoksa izlenen dönemde değişiklik yok) */
+  simChangedAt?: Date;
+  /** Hat sahibinin operatör kaydındaki adı; verilmezse sorulan adla eşleşir */
+  holder?: { givenName: string; familyName: string };
+  /** false: numara ağ geçidinin kapsamadığı bir operatörde */
+  supported?: boolean;
+}
+
+const norm = (s: string) => s.toLocaleLowerCase("tr-TR").replace(/\s+/g, " ").trim();
+
+/**
+ * Geliştirme ve demo için operatör sinyalleri. Numaraya göre tanımlı hatlar, tanımsız numara "temiz hat" gibi davranır.
+ * simulateSimSwap demo panelinden "SIM değişti" senaryosunu canlı göstermek için.
+ */
+export class MockOperatorSignals implements OperatorSignals {
+  name = "mock";
+  calls: { op: string; phone: string }[] = [];
+  private lines: Map<string, MockLine>;
+  constructor(lines: Record<string, MockLine> = {}) {
+    this.lines = new Map(Object.entries(lines));
+  }
+  async simSwapDate(phone: string) {
+    this.calls.push({ op: "simSwapDate", phone });
+    const l = this.lines.get(phone);
+    if (l?.supported === false) return { supported: false, latestSimChange: null };
+    return { supported: true, latestSimChange: l?.simChangedAt ?? null };
+  }
+  async kycMatch(phone: string, input: { givenName: string; familyName: string }) {
+    this.calls.push({ op: "kycMatch", phone });
+    const l = this.lines.get(phone);
+    if (l?.supported === false) return { supported: false, nameMatch: "not_available" as const };
+    if (!l?.holder) return { supported: true, nameMatch: "true" as const };
+    const given = norm(l.holder.givenName) === norm(input.givenName);
+    const family = norm(l.holder.familyName) === norm(input.familyName);
+    if (given && family) return { supported: true, nameMatch: "true" as const };
+    // CAMARA, eşleşmeyen adda 0-100 benzerlik puanı döner; burada ad ve soyadın tutup tutmamasına göre kaba bir puan
+    return { supported: true, nameMatch: "false" as const, nameMatchScore: family ? 55 : given ? 40 : 10 };
+  }
+  /** Demo: hatta şimdi SIM değişikliği olmuş gibi yap (at verilmezse kaldır) */
+  simulateSimSwap(phone: string, at: Date | null) {
+    const l = this.lines.get(phone) ?? {};
+    this.lines.set(phone, { ...l, simChangedAt: at ?? undefined });
+  }
+}
+
 export interface Integrations {
   psp: PspAdapter;
   carrier: CarrierAdapter;
   taxpayer: TaxpayerVerifier;
+  operator: OperatorSignals;
 }
 
-export function mockIntegrations(): Integrations & { psp: MockPsp; carrier: MockCarrier } {
-  return { psp: new MockPsp(), carrier: new MockCarrier(), taxpayer: new MockTaxpayerVerifier() };
+export function mockIntegrations(
+  operatorLines: Record<string, MockLine> = {},
+): Integrations & { psp: MockPsp; carrier: MockCarrier; operator: MockOperatorSignals } {
+  return { psp: new MockPsp(), carrier: new MockCarrier(), taxpayer: new MockTaxpayerVerifier(), operator: new MockOperatorSignals(operatorLines) };
 }
