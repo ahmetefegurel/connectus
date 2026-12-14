@@ -286,6 +286,33 @@ Sınır: sentetik satıcıların davranışı zamanla değişmiyor; gerçek paza
 
 **Dürüstlük notu:** Veri sentetik ve karakter→davranış kurallarını biz yazdık; sonuç *yöntemin sohbetlerden satıcı davranışını geri çıkarabildiğini* gösterir, gerçek pazarda aynı başarıyı garanti etmez. Gerçek sohbetler geldikçe aynı ölçüm, sipariş/iade kayıtları doğru cevap kabul edilerek tekrarlanır. Şablon dil sınırlı (distinct-2 ≈ 0,08); kelime çeşitliliğini artırmak için sıradaki adım iskeleti modelle yeniden yazdırmak. Kaynaklar (oranların dayanağı): [Capterra B2B dönüşüm](https://www.capterra.com/resources/average-b2b-conversion-rate/), [Elogic teklif→sipariş](https://elogic.co/blog/quote-to-order-cycle-time-manufacturing-scorecard/), [Alibaba satıcı yanıt rehberi](https://seller.alibaba.com/kr/usage-guidelines/respond-to-inquiries-and-messages), [Alibaba yıldız puanı](https://seller.alibaba.com/kr/usage-guidelines/star-ratings-2026-july-update), [Ecosire Alibaba B2B](https://ecosire.com/blog/alibaba-b2b-selling), [Claimlane iade oranları](https://www.claimlane.com/resources/blog/average-ecommerce-return-rates), [Claimlane mobilya iadesi](https://www.claimlane.com/resources/blog/furniture-returns-management), [Eightx mobilya iadesi](https://eightx.co/blog/average-furniture-and-home-return-rate-benchmarks), [Firstchair mobilya iade istatistikleri](https://www.firstchair.app/blog/furniture-return-rate-statistics), [uShip mobilya hasarı](https://www.uship.com/blog/business-shipping/reducing-damage-claims-furniture-deliveries/), [Shopify B2B iadeler](https://www.shopify.com/uk/blog/b2b-returns), [Distribution Strategy](https://distributionstrategy.com/reducing-product-returns-treat-the-cause-not-the-symptom), [Shopify TR iadeler](https://www.shopify.com/tr/blog/e-ticaret-iadeleri), [ikas iade oranı](https://ikas.com/tr/blog/urun-iade-orani-nedir-nasil-azaltilir), [Ticaret Bakanlığı e-ticaret raporu](https://ticaret.gov.tr/duyurular/turkiyede-e-ticaretin-gorunumu-raporu-yayinlandi-12-05-2026), [Ekonomist](https://www.ekonomist.com.tr/haberler/e-ticaret-hacminde-istikrarli-ve-dengeli-buyume-beklentisi-70638).
 
+## Sipariş risk skoru (fintek: dolandırıcılık ve risk analizi)
+
+Alıcı sipariş vermeden önce sorar: **"Bu sipariş sorunlu biter mi, neden, ne yapmalıyım?"** Sorunlu = iade/itiraz açıldı ya da söz verilen günden geç teslim edildi. Modül: `apps/api/src/modules/risk`.
+
+- **İki ayrı açıklanabilir model:** iade/itiraz ve gecikme için birer L2 düzenlemeli lojistik regresyon (bağımlılık yok, deterministik). Sorunlu sipariş olasılığı = 1 − (1 − P(iade)) × (1 − P(gecikme)). Her özelliğin katkısı tek sayı (ağırlık × standart değer), bu yüzden gerekçe kesin: "Bu sohbette satıcı WhatsApp'a çekmeye çalıştı", "Ölçü yazılı teyit edilmedi", "Satıcı sonucu belli N siparişin K tanesini söz verdiği günden geç teslim etmiş".
+- **Özellikler yalnızca sipariş anında bilinenle hesaplanır:** sohbetin sipariş verilene kadarki kısmı (sonraki "kargo nerede", "iade açtım" mesajları kullanılmaz), satıcının o ana kadar sonucu belli olmuş siparişleri (teslim + 2 gün), o anki platform ortalamaları. Testler bunu ayrıca denetler: siparişin kendi sonucunu tersine çevirmek ya da gelecekte kayıt eklemek skoru değiştirmez.
+- **Özellikler:** satıcının geçmiş iade, gecikme ve platform dışına çekme oranı (Beta öncüllü), sonucu belli sipariş sayısı; bu sohbette platform dışı ödeme teklifi, ölçünün yazılı teyidi, ölçü sorusunun geçiştirilmesi, pazarlıkta indirim; adetin satıcının bu ailede teslim ettiği en büyük siparişe oranı, söz verilen süre, fiyatın platform ortalamasına oranı.
+- **Bantlar ve öneri:** olasılık platform tabanının 1,6 katı ve üstüyse "Yüksek", 1,2 katı ve üstüyse "Orta". Riski artıran etkene göre öneri: ödemeyi teslim onayına kadar emanette tutmak, ölçüyü yazılı teyit ettirmek, WhatsApp/elden ödemeye geçmemek, parti parti sevkiyat. Model karar vermez; üyelik paketi skoru etkilemez.
+
+Uçlar (giriş gerekli): `POST /risk/siparis` (verilmemiş siparişi puanla), `GET /risk/sohbet/:id` (geçmiş sipariş: sipariş anında model ne derdi, sonra ne oldu), `GET /risk/model` (ağırlıklar), `GET /risk/dogrulama` (aşağıdaki test).
+
+### Zaman bölmeli doğrulama (`GET /risk/dogrulama`)
+
+Siparişler sipariş anına göre sıralanır; eski %70 ile eğitilir, yeni %30 tahmin edilir. Karne de her test siparişi için o anda bilinen kayıtlarla yeniden kurulur, yani iki yöntem aynı bilgiyi görür. 8 farklı tohumla üretilmiş sentetik veri setinin ortalaması (parantezde en kötü):
+
+| Olay | Ortalama | Karne | Model: yalnızca satıcı geçmişi | Model: satıcı geçmişi + sohbet |
+|---|---|---|---|---|
+| İade/itiraz açılır mı (AUC) | 0,50 | 0,71 (0,56) | 0,73 (0,62) | **0,79 (0,68)** |
+| Teslim gecikir mi (AUC) | 0,50 | 0,63 (0,52) | 0,62 (0,51) | 0,62 (0,51) |
+| Sorunlu sipariş (AUC) | 0,50 | 0,67 (0,61) | 0,67 (0,62) | 0,68 (0,59) |
+
+En riskli %20'lik dilim iadelerin %55'ini yakalıyor (karne %51, rastgele %20). "Yüksek" bandına düşen siparişlerin sorunlu bitme oranı, tüm test siparişlerindeki oranın ortalama iki katı (tohuma göre 1,3–3,3 kat).
+
+Okuma: kazanç iadede ve sohbetten geliyor; ölçünün yazılı teyit edilmemesi ve platform dışı ödeme teklifi iadeyi en güçlü öngören iki sinyal. Gecikmede model karneyle aynı düzeyde: sentetik veride gecikme yalnızca satıcının huyuna bağlı, sohbette ek bilgi yok (acil, parti bölme ve yanıt süresi denendi, gürültü eklediği için gecikme modelinden çıkarıldı).
+
+**Dürüstlük notu:** Veri sentetik ve üreteç iade olasılığını ölçü teyidine bilerek bağlıyor; modelin bunu geri bulması yöntemin çalıştığını gösterir, gerçek pazarda aynı başarıyı garanti etmez. Özellik seçimi de bu 8 tohumdaki sonuçlara bakılarak yapıldı, bu yüzden sayılar iyimser. Sıradaki adımlar: gerçek sipariş/iade kayıtlarıyla yeniden eğitmek, belge–beyan tutarsızlığı (ConnectUs güven skoru) gibi sinyalleri eklemek, kalibrasyonu gerçek veride ölçmek.
+
 ## KVKK ve izinler
 
 Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:

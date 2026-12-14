@@ -24,6 +24,7 @@ import { pnlRoutes } from "./modules/finance/pnl";
 import { mediaRoutes } from "./modules/catalog-import/media";
 import { catalogImportRoutes } from "./modules/catalog-import/routes";
 import { karneRoutes } from "./modules/karne/routes";
+import { riskRoutes } from "./modules/risk/routes";
 import { devRoutes } from "./modules/trade/dev-routes";
 import { tradeRoutes } from "./modules/trade/routes";
 
@@ -129,6 +130,7 @@ export async function buildApp(opts: {
   await app.register(catalogImportRoutes);
   await app.register(mediaRoutes);
   await app.register(karneRoutes);
+  await app.register(riskRoutes);
   await app.register(rfqRoutes);
   await app.register(membershipRoutes);
   await app.register(connectusRoutes);
