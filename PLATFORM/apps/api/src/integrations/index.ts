@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { PaymentMethod } from "@tedarikhub/shared";
+import { verifySignature } from "./signing";
+
+/** Geliştirme ve testlerdeki sahte adaptörlerin webhook anahtarı; prod'da kullanılamaz (bkz. integrations/profile.ts) */
+export const DEV_WEBHOOK_SECRET = "dev-webhook-secret";
 
 /**
  * Dış servis adaptörleri. MVP'de mock implementasyonlar ile çalışır.
@@ -10,6 +14,8 @@ import type { PaymentMethod } from "@tedarikhub/shared";
 // ───────────── Ödeme kuruluşu (PSP) — Karar 10 ─────────────
 export interface PspAdapter {
   name: string;
+  /** Arayüzde gösterilen ad, ör. "Paycell (simülasyon)" */
+  label?: string;
   /** Alt üye işyeri kaydı: satıcı onaylandığında */
   createSubMerchant(input: { orgId: string; legalName: string; taxId: string; iban: string }): Promise<{
     subMerchantKey: string;
@@ -36,8 +42,9 @@ export interface PspAdapter {
 
 export class MockPsp implements PspAdapter {
   name = "mock";
+  label = "Ödeme kuruluşu (simülasyon)";
   calls: { op: string; input: unknown }[] = [];
-  constructor(private webhookSecret = "mock-secret") {}
+  constructor(protected webhookSecret = DEV_WEBHOOK_SECRET) {}
 
   async createSubMerchant(input: { orgId: string }) {
     this.calls.push({ op: "createSubMerchant", input });
@@ -60,8 +67,8 @@ export class MockPsp implements PspAdapter {
     this.calls.push({ op: "refund", input });
     return { ref: `ref_${randomUUID().slice(0, 8)}` };
   }
-  verifyWebhook(signature: string | undefined) {
-    return signature === this.webhookSecret;
+  verifyWebhook(signature: string | undefined, rawBody: string) {
+    return verifySignature(this.webhookSecret, signature, rawBody);
   }
 }
 
@@ -172,6 +179,8 @@ export class MockOperatorSignals implements OperatorSignals {
  */
 export interface FinancingPartner {
   name: string;
+  /** Arayüzde gösterilen ad, ör. "Financell (simülasyon)" */
+  label?: string;
   /** Vadeye alınan tutarı emanete aktar; dönen referans ortağın kredi kaydıdır */
   fund(input: { planId: string; checkoutId: string; buyerOrgId: string; amount: number; dueDate: Date }): Promise<{ ref: string }>;
   /** Alıcıya geri ödeme için size özel IBAN üret (kart ile ödeme sayfası da olabilir) */
@@ -183,8 +192,9 @@ export interface FinancingPartner {
 
 export class MockFinancingPartner implements FinancingPartner {
   name = "mock";
+  label = "Finansman ortağı (simülasyon)";
   calls: { op: string; input: unknown }[] = [];
-  constructor(private webhookSecret = "mock-partner-secret") {}
+  constructor(protected webhookSecret = DEV_WEBHOOK_SECRET) {}
   async fund(input: Parameters<FinancingPartner["fund"]>[0]) {
     this.calls.push({ op: "fund", input });
     return { ref: `fin_${randomUUID().slice(0, 8)}` };
@@ -197,8 +207,28 @@ export class MockFinancingPartner implements FinancingPartner {
     this.calls.push({ op: "reducePrincipal", input });
     return { ok: true as const };
   }
-  verifyWebhook(signature: string | undefined) {
-    return signature === this.webhookSecret;
+  verifyWebhook(signature: string | undefined, rawBody: string) {
+    return verifySignature(this.webhookSecret, signature, rawBody);
+  }
+}
+
+// ───────────── Bildirim kanalı (BiP, SMS…) ─────────────
+/** Kullanıcının telefonuna kısa bildirim. Gönderilemezse akış durmaz; sonuç denetim kaydına yazılır. */
+export interface Notifier {
+  name: string;
+  label?: string;
+  send(msg: { toPhone: string; kind: string; text: string; ref?: string }): Promise<{ id: string; delivered: boolean }>;
+}
+
+/** Testler ve geliştirme: gönderileni yalnızca kaydeder */
+export class MockNotifier implements Notifier {
+  name = "mock";
+  label = "Bildirim (kayıt)";
+  sent: { toPhone: string; kind: string; text: string; ref?: string; id: string }[] = [];
+  async send(msg: Parameters<Notifier["send"]>[0]) {
+    const id = `ntf_${randomUUID().slice(0, 8)}`;
+    this.sent.push({ ...msg, id });
+    return { id, delivered: true };
   }
 }
 
@@ -208,10 +238,18 @@ export interface Integrations {
   taxpayer: TaxpayerVerifier;
   operator: OperatorSignals;
   financing: FinancingPartner;
+  notifier: Notifier;
 }
 
 export function mockIntegrations(
   operatorLines: Record<string, MockLine> = {},
-): Integrations & { psp: MockPsp; carrier: MockCarrier; operator: MockOperatorSignals; financing: MockFinancingPartner } {
-  return { psp: new MockPsp(), carrier: new MockCarrier(), taxpayer: new MockTaxpayerVerifier(), operator: new MockOperatorSignals(operatorLines), financing: new MockFinancingPartner() };
+): Integrations & { psp: MockPsp; carrier: MockCarrier; operator: MockOperatorSignals; financing: MockFinancingPartner; notifier: MockNotifier } {
+  return {
+    psp: new MockPsp(),
+    carrier: new MockCarrier(),
+    taxpayer: new MockTaxpayerVerifier(),
+    operator: new MockOperatorSignals(operatorLines),
+    financing: new MockFinancingPartner(),
+    notifier: new MockNotifier(),
+  };
 }

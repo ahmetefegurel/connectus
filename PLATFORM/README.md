@@ -405,12 +405,27 @@ Adaptör: `apps/api/src/integrations/camara.ts`. `OPERATOR_API_BASE` (ve `OPERAT
 
 Geliştirme modunda operatör sayfasındaki "Demo: SIM değişti say" düğmesi herhangi bir hattı anında yüksek riske çeker (`POST /admin/operator/simule`, prod'da 404). Testler: `apps/api/src/operator.test.ts`.
 
+## Turkcell ekosistemi: Paycell, Financell, BiP
+
+Ödeme, vadeli alımın finansmanı ve bildirim üç adaptörün arkasında (`PspAdapter`, `FinancingPartner`, `Notifier`). Hangilerinin kullanılacağı ayrı bir kod dalıyla değil, ortam değişkeniyle seçilir:
+
+| `ENTEGRASYON_PROFILI` | Ödeme ve emanet | Vadeli alımın finansmanı | Bildirim |
+|---|---|---|---|
+| `turkcell` (varsayılan) | Paycell | Financell | BiP |
+| `genel` | adsız ödeme kuruluşu | adsız finansman ortağı | yalnızca kayıt |
+
+- **Üçü de simülasyon.** Davranışları sahte adaptörlerle aynı; kimlikleri, referans biçimleri (`PCL-…`, `FNC-…`, `BIP-…`) ve arayüzdeki adları bu kurumlara göre. Gerçek bağlantı her kurumla sözleşme ve kurumun API belgeleriyle `apps/api/src/integrations/turkcell.ts` içindeki sınıfları değiştirmekle olur; geri kalan kod değişmez. Arayüzde "(simülasyon)" yazar.
+- **Marka:** arayüzde yalnızca ad yazılır (`lib/partners.tsx` → "ödeme kuruluşu (Paycell)"), logo kullanılmaz.
+- **Bildirimler** (`modules/notify`): ödeme emanete alınınca satıcıya, vadeli alım başlayınca ve takvimdeki her hatırlatmada (7 ve 1 gün kala, vade günü, gecikme, tahsilat) alıcıya. Firmanın telefonu kayıtlı ilk kullanıcısına (önce sahibi) gider; gönderilemezse akış durmaz. Sonuç denetim kaydına maskeli numarayla yazılır, operasyon panelinde **Bildirimler** sayfasında (`GET /admin/bildirimler`) görünür.
+- **Webhook imzası:** `x-psp-signature` ve `x-partner-signature` başlıkları ham gövdenin HMAC-SHA256'sıdır (`sha256=<hex>`, `integrations/signing.ts`); ayrıştırılıp yeniden yazılmış JSON'a değil, ağdan gelen metne bakılır. Anahtarlar `PSP_WEBHOOK_SECRET`, `FINANSMAN_WEBHOOK_SECRET`; geliştirmede verilmezse sabit geliştirme anahtarı, prod'da ikisi de zorunlu.
+- `GET /entegrasyonlar` arayüz metinleri için adları döner (gizli bilgi yok). Testler: `apps/api/src/turkcell.test.ts`.
+
 ## Jüri demosu ve etki ölçümü
 
 Yerelde `http://localhost:3000/demo` açılır (yalnızca API geliştirme modunda, `ENABLE_DEV_ROUTES`):
 
 1. **Demo verisini hazırla** düğmesi gerçek API akışıyla, geçmiş tarihli üç vadeli alım kurar: zamanında erken ödenmiş, vadesine 5 gün kalmış ve 11 gün gecikmiş (yeni demo alıcısı Kafe Bahar). Hatırlatma geçmişi takip işinin tarih sırasıyla çalıştırılmasıyla oluşur. Ayrıca Kerem ile satıcı arasında, satıcının ödemeyi platform dışına çekmeye çalıştığı örnek bir sohbet açar. Bir kez çalışır (`DEMO_SCENARIO_PREPARED` denetim kaydı).
-2. On adımlık senaryo: her adım ilgili kurgusal demo hesabına şifresiz geçer ve doğru ekranı açar (sepet, vadeler, sohbet, gecikmiş borç, IBAN değişikliğinin SIM sinyaliyle durması, risk merkezi, sahte belge, operatör sinyalleri, vade portföyü, etki ölçümü). Her adımda gösterilecek şey ve jüriye söylenecek tek cümle yazılıdır.
+2. On bir adımlık senaryo: her adım ilgili kurgusal demo hesabına şifresiz geçer ve doğru ekranı açar (sepet, vadeler, sohbet, gecikmiş borç, IBAN değişikliğinin SIM sinyaliyle durması, risk merkezi, sahte belge, operatör sinyalleri, vade portföyü, telefon bildirimleri, etki ölçümü). Her adımda gösterilecek şey ve jüriye söylenecek tek cümle yazılıdır.
 
 Uç noktalar: `GET /dev/demo`, `POST /dev/demo/hazirla`, `POST /dev/demo/giris` (yalnızca sabit demo hesap anahtarları). Üçü de prod'da kayıtlı değildir.
 
@@ -447,7 +462,8 @@ OWASP API Security Top 10, ASVS ve PCI DSS kapsamına göre gözden geçirildi. 
 - [ ] Arama: katalog büyüyünce aynı analiz zinciriyle Meilisearch/Typesense/OpenSearch'e taşıma (şu an bellek içi BM25, ~2000 ürüne kadar)
 - [ ] Üyelik: PSP abonelik API'si, otomatik yenileme ve fatura
 - [ ] Katalog aktarma: büyük kataloglar için arka plan işi ve ilerleme, ürün görsellerinin kendi depomuza kopyalanması, taranmış PDF'de sayfa → görsel dönüşümü
-- [ ] Vadeli alım: finansman ortağı anlaşması ve gerçek adaptör (`FinancingPartner`: fonlama, güne özel IBAN, iade mahsubu, imzalı bildirim), oranların ortakla netleştirilmesi, hatırlatmaların e-posta/SMS ile gönderilmesi, ortak ile mutabakat raporu
+- [ ] Vadeli alım: finansman ortağı (Financell) anlaşması ve gerçek adaptör (`FinancingPartner`: fonlama, güne özel IBAN, iade mahsubu), oranların ortakla netleştirilmesi, ortak ile mutabakat raporu
+- [ ] Paycell pazaryeri sözleşmesi ve gerçek `PspAdapter`; BiP kurumsal mesaj hesabı ve gerçek `Notifier` (şu an üçü de simülasyon)
 - [ ] Operatör sinyali: Turkcell / Open Gateway ağ geçidi hesabı ve kapsam (`OPERATOR_API_BASE`), KVKK aydınlatma metnine operatör sorgusunun eklenmesi
 - [ ] Refresh token, şifre sıfırlama, e-posta/SMS doğrulama, stok ayırma, ödeme isteğinde tekrar anahtarı (ayrıntı: [docs/GUVENLIK.md](docs/GUVENLIK.md))
 

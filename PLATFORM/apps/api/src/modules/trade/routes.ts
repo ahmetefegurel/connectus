@@ -4,14 +4,13 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireAuth, requireOrgType } from "../../app";
 import { disputes, orderItems, orders, organizations, settlements, shipments } from "../../db/schema";
-import { AppError, forbidden, notFound } from "../../lib/core";
+import { forbidden, notFound } from "../../lib/core";
 import {
   attachInvoice,
   cancelBySeller,
   confirmReceipt,
   createCheckout,
   deliverWithPin,
-  handlePaymentSucceeded,
   openDispute,
   priceCart,
   publicQuote,
@@ -60,18 +59,6 @@ export async function tradeRoutes(app: FastifyInstance) {
     const body = checkoutSchema.parse(req.body);
     const r = await createCheckout(ctx, req.user, body);
     return reply.status(201).send(r);
-  });
-
-  /** PSP webhook (imzalı). Gerçek PSP'de ödeme/havale bildirim formatına göre uyarlanır. */
-  app.post("/webhooks/psp", async (req) => {
-    const signature = req.headers["x-psp-signature"] as string | undefined;
-    if (!ctx.integrations.psp.verifyWebhook(signature, JSON.stringify(req.body))) {
-      throw new AppError(401, "BAD_SIGNATURE", "Geçersiz imza");
-    }
-    const body = z
-      .object({ event: z.literal("payment.succeeded"), pspPaymentId: z.string(), amount: z.number().int() })
-      .parse(req.body);
-    return handlePaymentSucceeded(ctx, body.pspPaymentId, body.amount);
   });
 
   // ── Sipariş listeleri ──

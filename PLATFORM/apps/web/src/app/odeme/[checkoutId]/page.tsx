@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
+import { PartnerTag, partnerName, usePartners } from "@/lib/partners";
 
 /**
  * GELİŞTİRME SİMÜLASYONU.
@@ -21,6 +22,7 @@ function Payment() {
   const financed = Number(sp.get("financed") ?? 0);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const partners = usePartners();
 
   const simulate = async () => {
     try {
@@ -36,11 +38,11 @@ function Payment() {
       <div className="card" style={{ maxWidth: 560, margin: "40px auto", textAlign: "center" }}>
         <h1>Ödemeniz alındı ✓</h1>
         <p className="muted">
-          Tutar ödeme kuruluşunda bekletiliyor. Satıcı faturayı kesip kargoya verdiğinde bilgilendirileceksiniz.
+          Tutar ödeme kuruluşunda<PartnerTag kind="payment" /> bekletiliyor. Satıcı faturayı kesip kargoya verdiğinde bilgilendirileceksiniz.
         </p>
         {vadeDays && (
           <p className="muted">
-            Vadeye alınan <span className="num">{formatTL(financed)}</span> finansman ortağınca ödendi. Bu tutarı {vadeDays} gün içinde ortağa ödersiniz.
+            Vadeye alınan <span className="num">{formatTL(financed)}</span> finansman ortağınca<PartnerTag kind="financing" /> ödendi. Bu tutarı {vadeDays} gün içinde ortağa ödersiniz.
           </p>
         )}
         <div className="row" style={{ justifyContent: "center", gap: 8, marginTop: 12 }}>
@@ -60,14 +62,14 @@ function Payment() {
   return (
     <div className="card stack" style={{ maxWidth: 560, margin: "40px auto" }}>
       <span className="badge badge-warn" style={{ alignSelf: "flex-start" }}>
-        Geliştirme ortamı · Ödeme kuruluşu simülasyonu
+        Geliştirme ortamı · {partnerName(partners, "payment") ?? "Ödeme kuruluşu"} simülasyonu
       </span>
       {iban ? (
         <>
           <h1>Havale / EFT ile ödeme</h1>
           <p>Aşağıdaki IBAN’a tam tutarı gönderin. Açıklamaya bir şey yazmanız gerekmez, IBAN size özeldir.</p>
           <div className="card" style={{ background: "var(--paper-2)", boxShadow: "none" }}>
-            <div className="subtle">Alıcı: Ödeme kuruluşu havuz hesabı</div>
+            <div className="subtle">Alıcı: {partnerName(partners, "payment") ?? "Ödeme kuruluşu"} havuz hesabı</div>
             <div className="num" style={{ fontSize: 20, fontWeight: 700, margin: "6px 0" }}>{iban}</div>
             <div>
               Tutar: <strong className="num">{formatTL(total)}</strong>
@@ -81,7 +83,7 @@ function Payment() {
         <>
           <h1>3D Secure ödeme</h1>
           <p className="muted">
-            Gerçek ortamda bu adımda ödeme kuruluşunun güvenli kart sayfası açılır. Kart bilgileriniz Al Götür’e hiç gelmez.
+            Gerçek ortamda bu adımda ödeme kuruluşunun<PartnerTag kind="payment" /> güvenli kart sayfası açılır. Kart bilgileriniz Al Götür’e hiç gelmez.
           </p>
           <div>
             Tutar: <strong className="num">{formatTL(total)}</strong>

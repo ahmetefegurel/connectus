@@ -8,6 +8,7 @@
 import { formatTL } from "@tedarikhub/shared";
 import { useEffect, useState } from "react";
 import { api, errMsg } from "@/lib/api";
+import { PartnerTag } from "@/lib/partners";
 
 type Level = "dusuk" | "orta" | "yuksek";
 interface VadeOffer {
@@ -105,7 +106,7 @@ export function VadeOfferCard({ items, onChange }: { items: { variantId: string;
           <span style={{ flex: 1 }}>
             <strong>Bu siparişi vadeli öde</strong>
             <div className="subtle">
-              Vadeye alınan kısmı finansman ortağı satıcıya şimdi öder, siz seçtiğiniz gün ortağa ödersiniz. Erken öderseniz vade farkı azalır.
+              Vadeye alınan kısmı finansman ortağı<PartnerTag kind="financing" /> satıcıya şimdi öder, siz seçtiğiniz gün ortağa ödersiniz. Erken öderseniz vade farkı azalır.
             </div>
           </span>
         </label>

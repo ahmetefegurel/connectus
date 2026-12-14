@@ -1,10 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
-import { AppError } from "../../lib/core";
 import { priceCart } from "../trade/service";
 import { buildVadeOffer } from "./offer";
-import { buyerPlans, handleRepayment, startRepayment } from "./plans";
+import { buyerPlans, startRepayment } from "./plans";
 
 export { buyerHistory } from "./offer";
 
@@ -29,12 +28,4 @@ export async function vadeRoutes(app: FastifyInstance) {
 
   /** "Şimdi öde": finansman ortağından bu plana özel IBAN ve bugünkü kapama tutarı */
   app.post<{ Params: { id: string } }>("/vade/planlar/:id/odeme", buyer, async (req) => startRepayment(ctx, req.user, z.uuid().parse(req.params.id)));
-
-  /** Finansman ortağı webhook'u (imzalı): geri ödeme alındı */
-  app.post("/webhooks/finansman", async (req) => {
-    const signature = req.headers["x-partner-signature"] as string | undefined;
-    if (!ctx.integrations.financing.verifyWebhook(signature, JSON.stringify(req.body))) throw new AppError(401, "BAD_SIGNATURE", "Geçersiz imza");
-    const body = z.object({ event: z.literal("repayment.succeeded"), planId: z.uuid(), amount: z.number().int() }).parse(req.body);
-    return handleRepayment(ctx, body.planId, body.amount);
-  });
 }

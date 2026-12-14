@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { buildApp } from "./app";
 import type { Db } from "./db/client";
 import { checkouts, orders, settlements, users } from "./db/schema";
-import { mockIntegrations } from "./integrations";
+import { mockIntegrations, type Integrations } from "./integrations";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "./seed-data";
 
 /**
@@ -40,10 +40,10 @@ const PLANS: Plan[] = [
 const address = { fullName: "Kerem Yıldırım", phone: "05321234567", city: "Ankara", district: "Çankaya", line: "Kızılay Atatürk Bulvarı No:112" };
 const HOUR = 3_600_000;
 
-export async function seedDemoOrders(db: Db) {
+export async function seedDemoOrders(db: Db, integrations: Integrations = mockIntegrations()) {
   const real = Date.now();
   let now = new Date(real);
-  const app = await buildApp({ db, integrations: mockIntegrations(), jwtSecret: "seed-orders", clock: { now: () => now }, enableDevRoutes: true });
+  const app = await buildApp({ db, integrations, jwtSecret: "seed-orders", clock: { now: () => now }, enableDevRoutes: true });
   const tokens = new Map<string, string>();
   const call = async (method: "GET" | "POST", url: string, who?: string, payload?: unknown) => {
     const res = await app.inject({ method, url, payload: payload as object | undefined, headers: who ? { authorization: `Bearer ${tokens.get(who)}` } : {} });

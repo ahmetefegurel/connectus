@@ -1,3 +1,4 @@
+import { notifyOrg } from "../notify/service";
 import {
   acceptanceWindowHours,
   assertTransition,
@@ -264,7 +265,7 @@ export async function createCheckout(
 /** PSP webhook'u: ödeme başarılı (3DS tamamlandı / havale havuza düştü). Idempotent. */
 export async function handlePaymentSucceeded(ctx: AppContext, pspPaymentId: string, paidAmount: number) {
   const { db, clock } = ctx;
-  return db.transaction(async (tx) => {
+  const r = await db.transaction(async (tx) => {
     const checkout = await tx.query.checkouts.findFirst({ where: eq(checkouts.pspPaymentId, pspPaymentId) });
     if (!checkout) throw notFound("Ödeme");
     if (checkout.status === "PAID") return { alreadyProcessed: true };
@@ -288,7 +289,8 @@ export async function handlePaymentSucceeded(ctx: AppContext, pspPaymentId: stri
       }
     }
     // Vadeli kısım finansman ortağından emanete gelir; plan bugünden itibaren işler
-    if (checkout.financed > 0) await activatePlan(ctx, tx, checkout.id, now);
+    const plan = checkout.financed > 0 ? await activatePlan(ctx, tx, checkout.id, now) : null;
+    const vade = plan?.dueDate ? { planId: plan.id, financed: plan.financed, dueDate: plan.dueDate } : null;
     await postLedger(tx, `Ödeme alındı (checkout ${checkout.id})`, [
       { account: "PSP_ESCROW", debit: checkout.total },
       ...(checkout.financed > 0 ? [{ account: "PSP_ESCROW" as const, debit: checkout.financed, orgId: checkout.buyerOrgId }] : []),
@@ -296,9 +298,35 @@ export async function handlePaymentSucceeded(ctx: AppContext, pspPaymentId: stri
       { account: "INSTALLMENT_FEE_PASSTHROUGH", credit: checkout.installmentFee },
     ]);
     await audit(tx, null, "PAYMENT_SUCCEEDED", "checkout", checkout.id, { total: checkout.total, financed: checkout.financed });
-    return { alreadyProcessed: false, orderIds: os.map((o) => o.id) };
+    return {
+      alreadyProcessed: false,
+      orderIds: os.map((o) => o.id),
+      notices: { buyerOrgId: checkout.buyerOrgId, checkoutId: checkout.id, orders: os.map((o) => ({ id: o.id, orderNo: o.orderNo, sellerOrgId: o.sellerOrgId, gross: o.gross })), vade },
+    };
   });
+  if (!("notices" in r) || !r.notices) return r;
+  // İşlem kaydedildikten sonra: satıcıya "ödeme emanette, kargoya ver", vadeli alımda alıcıya son ödeme günü
+  const { notices, ...out } = r;
+  for (const o of notices.orders) {
+    await notifyOrg(ctx, o.sellerOrgId, {
+      kind: "odeme_alindi",
+      text: `Al Götür: ${o.orderNo} numaralı siparişin ödemesi (${formatKurus(o.gross)}) emanete alındı. Faturayı kesip kargoya verebilirsiniz; tutar alıcının teslim onayından sonra hesabınıza geçer.`,
+      entity: "order",
+      entityId: o.id,
+    });
+  }
+  if (notices.vade) {
+    await notifyOrg(ctx, notices.buyerOrgId, {
+      kind: "vade_basladi",
+      text: `Al Götür: ${formatKurus(notices.vade.financed)} tutarındaki vadeli alımınız başladı. Son ödeme günü ${notices.vade.dueDate.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Istanbul" })}.`,
+      entity: "vade_plan",
+      entityId: notices.vade.planId,
+    });
+  }
+  return out;
 }
+
+const formatKurus = (k: number) => `${(k / 100).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
 
 // ───────────────────────── Yardımcılar ─────────────────────────
 async function loadOrderForUpdate(db: DbOrTx, orderId: string) {

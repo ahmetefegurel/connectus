@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ErrorBox, RequireRole, StatusBadge } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
+import { PartnerTag } from "@/lib/partners";
 
 interface Settlement {
   id: string;
@@ -183,7 +184,7 @@ function Detail() {
             {o.vade && (
               <div className="vade-order-note">
                 <span>
-                  Alıcı bu siparişin <strong className="num">{formatTL(o.vade.financed)}</strong> kısmını {o.vade.termDays} gün vadeli aldı. Tutarı finansman ortağı ödedi; hakedişiniz peşin siparişle aynı şekilde aktarılır.
+                  Alıcı bu siparişin <strong className="num">{formatTL(o.vade.financed)}</strong> kısmını {o.vade.termDays} gün vadeli aldı. Tutarı finansman ortağı<PartnerTag kind="financing" /> ödedi; hakedişiniz peşin siparişle aynı şekilde aktarılır.
                 </span>
               </div>
             )}
