@@ -8,9 +8,9 @@ import { hasConsent, orgsWithConsent } from "../consent/service";
 import { familyOf } from "../karne/vocab";
 import { featuresAt, isLate, orderTime, type RiskRow } from "./features";
 import { describe, explain } from "./model";
-import { loadModel, loadRiskRows, loadValidation } from "./service";
+import { loadModel, loadRiskRows, loadValidation, scoreOrder } from "./service";
 
-const DISCLOSURE =
+export const DISCLOSURE =
   "Risk skoru bu satıcıyla yapılan geçmiş siparişlerin sonucundan (iade, gecikme, platform dışı ödeme teklifi) ve bu sohbetin sipariş öncesi kısmından hesaplanır. Bir tahmindir, karar değildir; üyelik paketi skoru etkilemez.";
 
 /**
@@ -36,18 +36,8 @@ export async function riskRoutes(app: FastifyInstance) {
           .default([]),
       })
       .parse(req.body);
-    const { model, rows } = await loadModel(db);
-    const target = {
-      sellerOrgId: body.sellerOrgId,
-      family: familyOf(body.productTitle) ?? "",
-      productTitle: body.productTitle,
-      quantity: body.quantity,
-      unitPrice: body.unitPrice,
-      messages: body.messages.map((m, i) => ({ from: m.from, text: m.text, at: m.at ?? i })),
-      facts: { ordered: false, promisedDays: body.promisedDays ?? null, deliveredDays: null, returned: false },
-    };
-    const ctx = featuresAt(target, rows, Date.now());
-    return { ...explain(model, ctx, { chat: body.messages.length > 0 }), disclosure: DISCLOSURE };
+    const r = await scoreOrder(db, { ...body, messages: body.messages.map((m, i) => ({ from: m.from, text: m.text, at: m.at ?? i })) });
+    return { ...r, disclosure: DISCLOSURE };
   });
 
   /** Geçmiş bir sipariş: sipariş verilirken model ne derdi, sonra ne oldu (demo ve denetim için) */

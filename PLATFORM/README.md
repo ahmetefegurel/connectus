@@ -319,6 +319,15 @@ Okuma: kazanç iadede ve sohbetten geliyor; ölçünün yazılı teyit edilmemes
 
 **Dürüstlük notu:** Veri sentetik ve üreteç iade olasılığını ölçü teyidine bilerek bağlıyor; modelin bunu geri bulması yöntemin çalıştığını gösterir, gerçek pazarda aynı başarıyı garanti etmez. Özellik seçimi de bu 8 tohumdaki sonuçlara bakılarak yapıldı, bu yüzden sayılar iyimser. Sıradaki adımlar: gerçek sipariş/iade kayıtlarıyla yeniden eğitmek, belge–beyan tutarsızlığı (ConnectUs güven skoru) gibi sinyalleri eklemek, kalibrasyonu gerçek veride ölçmek.
 
+## Vadeli alım (pilot teklif)
+
+Alıcı sepette **"Bu sepeti vadeli alabilir miyim, ne kadar, kaç gün?"** sorusunun cevabını görür. Modül: `apps/api/src/modules/vade`, uç `POST /vade/teklif` (yalnızca alıcı), ekran: sepetteki "Vadeli alım" kartı.
+
+Vadeli ödemeyi bir finansman ortağı (banka/faktoring) karşılar; satıcıya ödeme bugünkü akıştaki gibi teslim onayından sonra geçer. **Bu sürüm yalnızca teklifi hesaplar, vadeli ödeme alınmaz** ve ödeme akışına dokunmaz. İki risk ayrı bakılır:
+
+1. **Alıcı öder mi?** Gerçek geri ödeme verisi olmadığı için model değil, açık kurallar (`policy.ts`): kimliği doğrulanmış firmaya 25.000 TL başlangıç limiti, son 12 ayda tamamlanan sipariş hacminin yarısı eklenir (üst sınır 1.000.000 TL); her itiraz limiti %20, ödenmeden süresi dolan her ödeme %25 düşürür, 3 ödenmeyen ödemede vadeli alım kapanır. 60 gün için 3, 90 gün için 6 tamamlanmış sipariş gerekir. Vade farkı örnek aylık %3,5. Sayılar finansman ortağıyla ayarlanacak varsayımlardır.
+2. **Sipariş sorunlu biter mi?** Sepetteki her satıcı siparişi risk skoruyla puanlanır (en büyük kalem; rıza varsa alıcının o satıcıyla son sohbeti). Yüksek riskli sipariş peşin ödenir, orta riskli sepette en fazla 30 gün açılır. Gerekçe: iade/itirazla biten siparişte alıcı vadesinde ödemeyi durdurur, finansman anlaşmazlığa döner. Kart riski düşürecek adımları da gösterir (ör. ölçüyü yazılı teyit ettirmek).
+
 ## KVKK ve izinler
 
 Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:
