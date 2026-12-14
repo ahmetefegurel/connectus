@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { setConsent } from "@/components/consents";
+import { RiskInputs, RiskView, toInt, toKurus, type RiskInput, type RiskResult } from "@/components/risk";
 import { aiErrorText, ErrorBox, RequireRole } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { useAuth } from "@/lib/store";
@@ -99,6 +100,77 @@ function InsightsPanel({ id, count }: { id: string; count: number }) {
   );
 }
 
+interface ConvRisk extends Partial<RiskResult> {
+  available: boolean;
+  needsInput?: boolean;
+  input?: { quantity: number | null; unitPrice: number | null; promisedDays: number | null; assumed: { quantity: boolean; unitPrice: boolean; promisedDays: boolean } };
+}
+
+const tl = (kurus: number) => (kurus / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+
+/** Alıcıya: "şimdi sipariş versem ne olur?" Sohbetin şu ana kadarki kısmı, satıcının geçmişi ve yazılan adet/fiyat/terminle; mesaj geldikçe yenilenir */
+function OrderRiskPanel({ id, count }: { id: string; count: number }) {
+  const [d, setD] = useState<ConvRisk | null>(null);
+  const [input, setInput] = useState<RiskInput>({ adet: "", fiyat: "", termin: "" });
+  const [applied, setApplied] = useState<RiskInput>({ adet: "", fiyat: "", termin: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(
+    async (v: RiskInput) => {
+      const qs = new URLSearchParams();
+      const adet = toInt(v.adet);
+      const fiyat = toKurus(v.fiyat);
+      const termin = toInt(v.termin);
+      if (adet) qs.set("adet", String(adet));
+      if (fiyat) qs.set("fiyat", String(fiyat));
+      if (termin) qs.set("termin", String(termin));
+      setBusy(true);
+      try {
+        const r = await api<ConvRisk>(`/conversations/${id}/risk${qs.size ? `?${qs}` : ""}`);
+        setD(r);
+        setError(null);
+        // İlk yüklemede varsayılan adet ve fiyatı kutulara yaz ki alıcı neyin hesaplandığını görsün
+        if (r.input && !v.adet && !v.fiyat) {
+          const filled = { adet: r.input.quantity ? String(r.input.quantity) : "", fiyat: r.input.unitPrice ? tl(r.input.unitPrice) : "", termin: v.termin };
+          setInput((old) => (old.adet || old.fiyat ? old : filled));
+        }
+      } catch (e) {
+        setError(errMsg(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [id],
+  );
+  useEffect(() => {
+    void load(applied);
+  }, [load, applied, count]);
+  if (!d?.available) return null;
+  const a = d.input?.assumed;
+  const assumedNote =
+    a && (a.quantity || a.unitPrice)
+      ? `${[a.quantity ? "Adet ürünün en az sipariş miktarından" : "", a.unitPrice ? "fiyat ilk kademe fiyatından" : ""].filter(Boolean).join(", ")} alındı. Konuştuğunuz rakamları yazıp yeniden hesaplayın.`
+      : undefined;
+  return (
+    <div className="card card-flat" style={{ padding: 16 }}>
+      {d.needsInput || d.probability == null ? (
+        <>
+          <span className="eyebrow">Sipariş riski</span>
+          <p className="subtle" style={{ margin: "6px 0 10px" }}>
+            Kaç adet ve hangi fiyattan almayı düşündüğünüzü yazın; bu sohbet ve satıcının geçmişiyle sipariş riskini hesaplayalım.
+          </p>
+        </>
+      ) : (
+        <RiskView d={d as RiskResult} title="Şimdi sipariş versem? · sipariş riski" note={assumedNote} />
+      )}
+      <div style={{ marginTop: 10 }}>
+        <RiskInputs value={input} onChange={setInput} onSubmit={() => setApplied({ ...input })} busy={busy} />
+      </div>
+      <ErrorBox error={error} />
+    </div>
+  );
+}
+
 function Chat() {
   const { id } = useParams<{ id: string }>();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -168,6 +240,7 @@ function Chat() {
         <div ref={endRef} />
       </div>
       {!isSeller && <InsightsPanel id={id} count={msgs.length} />}
+      {!isSeller && <OrderRiskPanel id={id} count={msgs.length} />}
       {warning && <div className="alert alert-warn">{warning}</div>}
       <ErrorBox error={error} />
       {suggest && (

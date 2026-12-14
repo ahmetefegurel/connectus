@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import { createDb, type DbHandle } from "./db/client";
-import { organizations, tradeConversations } from "./db/schema";
+import { conversations, messages, organizations, products, tradeConversations, users } from "./db/schema";
 import { mockIntegrations } from "./integrations";
 import { fold } from "./modules/catalog/search-engine";
 import { MockLlm } from "./modules/ai/mock-llm";
@@ -154,6 +154,14 @@ describe("risk uçları", () => {
     expect(r.body.up.length).toBeGreaterThan(0);
     expect(r.body.actions.length).toBeGreaterThan(0);
     expect(r.body.disclosure).toMatch(/üyelik paketi skoru etkilemez/);
+
+    // Sohbet başlamadan: sohbet sinyalleri "olmadı" diye gerekçe yazılmaz, yalnızca ölçü teyidi eksikliği söylenir
+    const noChat = await call("/risk/siparis", { sellerOrgId: await sellerId("mh-ikitelli"), productTitle: "Kulp 128 mm", quantity: 2000, unitPrice: 900 });
+    const shown = [...noChat.body.up, ...noChat.body.down].map((f: any) => f.feature);
+    expect(shown).not.toContain("sohbetDisari");
+    expect(shown).not.toContain("pazarlikIndirim");
+    expect(shown).not.toContain("saticiDeneyim");
+    expect(noChat.body.up.find((f: any) => f.feature === "olcuTeyit")?.text ?? "").toMatch(/henüz/);
   }, 60_000);
 
   it("geçmiş sipariş, model ağırlıkları ve doğrulama", async () => {
@@ -169,5 +177,31 @@ describe("risk uçları", () => {
     expect(v.body.note).toMatch(/sentetik/);
     const noAuth = await app.inject({ method: "GET", url: "/risk/model" });
     expect(noAuth.statusCode).toBe(401);
+  }, 120_000);
+
+  it("canlı sohbette alıcıya sipariş riski: mesajlar ve yazılan adetle değişir", async () => {
+    const seller = await sellerId("mh-ikitelli");
+    const [product] = await handle.db.select({ id: products.id }).from(products).where(eq(products.sellerOrgId, seller)).limit(1);
+    const conv = await call("/conversations", { sellerOrgId: seller, productId: product!.id });
+    expect(conv.status).toBeLessThan(300);
+    const id = conv.body.id as string;
+
+    const first = await call(`/conversations/${id}/risk`);
+    expect(first.status).toBe(200);
+    if (!first.body.available) throw new Error(`risk kutusu kapalı: ${JSON.stringify(first.body)}`);
+    expect(first.body.needsInput).toBe(false);
+    expect(first.body.input.assumed.quantity).toBe(true);
+
+    // Satıcı platform dışına çağırınca risk yükselir ve nedeni söylenir
+    const [sellerConv] = await handle.db.select().from(conversations).where(eq(conversations.id, id));
+    const [sellerUser] = await handle.db.select({ id: users.id }).from(users).where(eq(users.orgId, sellerConv!.sellerOrgId)).limit(1);
+    await handle.db.insert(messages).values({ conversationId: id, senderUserId: sellerUser!.id, senderOrgId: sellerConv!.sellerOrgId, body: "whatsapp'tan yazsana, faturasız olursa %10 düşerim", rawBody: "whatsapp'tan yazsana, faturasız olursa %10 düşerim" });
+    const after = await call(`/conversations/${id}/risk?adet=5000&termin=10`);
+    expect(after.body.input).toMatchObject({ quantity: 5000, promisedDays: 10, assumed: { quantity: false } });
+    expect(after.body.probability).toBeGreaterThan(first.body.probability);
+    expect(after.body.up.map((u: any) => u.feature)).toContain("sohbetDisari");
+
+    const bad = await call(`/conversations/${id}/risk?adet=-3`);
+    expect(bad.status).toBe(400);
   }, 120_000);
 });
