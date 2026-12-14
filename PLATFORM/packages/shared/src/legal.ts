@@ -22,7 +22,7 @@ export const DATA_CONTROLLER = {
   email: "[kvkk@alanadi.com.tr]",
 };
 
-export const CONSENT_KINDS = ["aydinlatma", "uyelik", "ai_yurtdisi", "sohbet_analizi", "ticari_ileti"] as const;
+export const CONSENT_KINDS = ["aydinlatma", "uyelik", "ai_yurtdisi", "sohbet_analizi", "operator_kredi", "ticari_ileti"] as const;
 export type ConsentKind = (typeof CONSENT_KINDS)[number];
 
 export interface ConsentInfo {
@@ -79,6 +79,16 @@ export const CONSENTS: Record<ConsentKind, ConsentInfo> = {
       "Satıcılarla yaptığınız pazarlık ve sipariş yazışmalarından anlaşma, teslim ve yanıt hızı gibi göstergeler çıkarılır. Satıcı karnesi ve sohbet ekranındaki risk/öneri kutusu bu analizle çalışır. Yazışma metinleri diğer kullanıcılara gösterilmez.",
     doc: "acik-riza",
     ifNot: "Yazışmalarınız satıcı değerlendirmesine katılmaz ve sohbet ekranında risk/öneri kutusu görünmez. Mesajlaşma normal çalışır.",
+  },
+  operator_kredi: {
+    kind: "operator_kredi",
+    required: false,
+    title: "Operatör hat bilgileriyle vadeli alım limiti",
+    label: "Vadeli alım limitimin belirlenmesi için cep telefonu hattımın operatörümden sorgulanmasına (numaranın bu cihaza ait olduğu, hattın ne zamandır kullanıldığı ve türü, hat sahibinin adımla eşleşip eşleşmediği) açık rıza veriyorum.",
+    detail:
+      "Kredi geçmişi olmayan firmalara daha yüksek başlangıç limiti açabilmek için operatörünüzden yalnızca evet/hayır cevapları alınır: numara doğrulandı mı, hat 1 ya da 3 yıldan uzun süredir aynı abonede mi, hat türü (kurumsal, faturalı, ön ödemeli), hat sahibi adınızla eşleşiyor mu. Konum, arama ya da mesaj kaydı alınmaz.",
+    doc: "acik-riza",
+    ifNot: "Vadeli alım yine açılır; limitiniz yalnızca platformdaki geçmişinize göre hesaplanır. SIM değişikliği ve arama yönlendirme kontrolü dolandırıcılığı önlemek için bu rızadan bağımsız yapılır.",
   },
   ticari_ileti: {
     kind: "ticari_ileti",

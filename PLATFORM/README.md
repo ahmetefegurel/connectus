@@ -405,6 +405,26 @@ Adaptör: `apps/api/src/integrations/camara.ts`. `OPERATOR_API_BASE` (ve `OPERAT
 
 Geliştirme modunda operatör sayfasındaki "Demo: SIM değişti say" düğmesi herhangi bir hattı anında yüksek riske çeker (`POST /admin/operator/simule`, prod'da 404). Testler: `apps/api/src/operator.test.ts`.
 
+## Operatör güven sinyali: kredi geçmişi olmayan KOBİ'ye limit
+
+Bankada ya da platformda geçmişi olmayan küçük atölyenin elindeki en uzun süreli kayıt çoğu zaman telefon hattıdır. Alıcı açık rıza verirse (`operator_kredi`) operatöre GSMA Open Gateway (CAMARA) ile yalnızca evet/hayır soruları sorulur (`modules/operator/trust.ts`):
+
+| Sinyal | CAMARA API | Soru |
+|---|---|---|
+| Numara doğrulaması | Number Verification | Bu işlemi yapan cihaz gerçekten bu numaraya mı bağlı? (gerçekte mobil veriyle, SMS kodu olmadan) |
+| Hat süresi ve türü | KYC Tenure | Hat 3 / 1 yıldan uzun süredir aynı abonede mi? Kurumsal, faturalı, ön ödemeli? |
+| Hat sahibi | KYC Match | Hattın sahibi, firmada yetkili olarak kayıtlı kişi mi? |
+
+**Karar (açık kurallar, başlangıç değerleri):** numara doğrulanmış + hat sahibi eşleşiyor + 3+ yıllık faturalı ya da kurumsal hat → **güçlü**, başlangıç limiti ×2 (25.000 → 50.000 TL). Numara doğrulanmış + sahibi çelişmiyor + 1+ yıllık hat → **orta**, ×1,4. Numara doğrulanmadan hiçbir artış yok. Artış yalnızca başlangıç limitine ve yalnızca platformda 3'ten az tamamlanmış siparişi olan alıcıya uygulanır; geçmiş oluştukça limit sipariş ve ödeme geçmişinden gelir. Çarpanlar finansman ortağının gerçek geri ödeme verisiyle ayarlanmalıdır; bu bir kredi modeli değil, kimlik ve süreklilik sinyalidir.
+
+- Rıza yoksa operatöre bu sorular hiç sorulmaz (testli). Rıza sepetteki vadeli alım kartında, ne için olduğu yazılarak alınır; Gizlilik ve izinler'den geri alınınca limit hemen eski haline döner. Açık Rıza ve Aydınlatma metinlerine eklendi.
+- Numara doğrulaması 90 gün geçerli, sonucu denetim kaydında maskeli numarayla (`LINE_NUMBER_VERIFIED`). Başka cihazdan yapılan başarısız doğrulama artışı kaldırır.
+- Uçlar: `GET /vade/operator`, `POST /vade/operator/dogrula` (alıcı). Teklifte `operator` alanı ve limit gerekçesi.
+
+**Arama yönlendirme (Call Forwarding Signal, güvenlik, rızadan bağımsız):** hatta koşulsuz yönlendirme açıksa IBAN değişikliği (`CALL_FORWARDING_HOLD`) ve vadeli alım durur; doğrulama araması dolandırıcıya gidemez. SIM değişikliğinin aksine süre beklenmez, kullanıcı yönlendirmeyi kapatınca işlem hemen açılır. Operatör sinyalleri sayfasında "Demo: arama yönlendir" düğmesi.
+
+Adaptör yolları CAMARA belgelerindeki biçimde ve yapılandırılabilir (`integrations/camara.ts`). Number Verification gerçekte kullanıcının cihazından başlayan ağ tabanlı yetkilendirme ister; ön yüz akışı ağ geçidine göre eklenir. Demo: jüri demosunda **Usta Nalbur** (platformda siparişi yok, 9 yıllık faturalı hat). Testler: `apps/api/src/operator-trust.test.ts`.
+
 ## Turkcell ekosistemi: Paycell, Financell, BiP
 
 Ödeme, vadeli alımın finansmanı ve bildirim üç adaptörün arkasında (`PspAdapter`, `FinancingPartner`, `Notifier`). Hangilerinin kullanılacağı ayrı bir kod dalıyla değil, ortam değişkeniyle seçilir:
@@ -425,7 +445,7 @@ Geliştirme modunda operatör sayfasındaki "Demo: SIM değişti say" düğmesi 
 Yerelde `http://localhost:3000/demo` açılır (yalnızca API geliştirme modunda, `ENABLE_DEV_ROUTES`):
 
 1. **Demo verisini hazırla** düğmesi gerçek API akışıyla, geçmiş tarihli üç vadeli alım kurar: zamanında erken ödenmiş, vadesine 5 gün kalmış ve 11 gün gecikmiş (yeni demo alıcısı Kafe Bahar). Hatırlatma geçmişi takip işinin tarih sırasıyla çalıştırılmasıyla oluşur. Ayrıca Kerem ile satıcı arasında, satıcının ödemeyi platform dışına çekmeye çalıştığı örnek bir sohbet açar. Bir kez çalışır (`DEMO_SCENARIO_PREPARED` denetim kaydı).
-2. On bir adımlık senaryo: her adım ilgili kurgusal demo hesabına şifresiz geçer ve doğru ekranı açar (sepet, vadeler, sohbet, gecikmiş borç, IBAN değişikliğinin SIM sinyaliyle durması, risk merkezi, sahte belge, operatör sinyalleri, vade portföyü, telefon bildirimleri, etki ölçümü). Her adımda gösterilecek şey ve jüriye söylenecek tek cümle yazılıdır.
+2. On iki adımlık senaryo: her adım ilgili kurgusal demo hesabına şifresiz geçer ve doğru ekranı açar (sepet, vadeler, kredi geçmişi olmayan alıcının operatör sinyaliyle limit alması, sohbet, gecikmiş borç, IBAN değişikliğinin SIM sinyaliyle durması, risk merkezi, sahte belge, operatör sinyalleri, vade portföyü, telefon bildirimleri, etki ölçümü). Her adımda gösterilecek şey ve jüriye söylenecek tek cümle yazılıdır.
 
 Uç noktalar: `GET /dev/demo`, `POST /dev/demo/hazirla`, `POST /dev/demo/giris` (yalnızca sabit demo hesap anahtarları). Üçü de prod'da kayıtlı değildir.
 

@@ -55,6 +55,8 @@ export const LEGAL_DOCS: LegalDoc[] = [
                 ["İtiraz ve uyuşmazlıklarda hakkın tesisi ve korunması", "Bir hakkın tesisi, kullanılması veya korunması (5/2-e)"],
                 ["Yapay zekâ özellikleriyle isteğin yurt dışındaki model sağlayıcısına gönderilmesi", "Açık rıza (5/1, md. 9)"],
                 ["Ticari yazışmaların satıcı değerlendirmesi ve öneri için analizi", "Açık rıza (5/1)"],
+                ["Hesap ele geçirmeye karşı hattın SIM değişikliği ve arama yönlendirme durumunun operatörden sorgulanması", "Meşru menfaat (5/2-f)"],
+                ["Vadeli alım limiti için hat bilgilerinin (numara doğrulaması, hat süresi ve türü, hat sahibi eşleşmesi) operatörden sorgulanması", "Açık rıza (5/1)"],
                 ["Tanıtım amaçlı ticari elektronik ileti gönderimi", "Açık rıza / 6563 sayılı Kanun kapsamında onay"],
               ],
             },
@@ -115,7 +117,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   {
     slug: "acik-riza",
     title: "Açık Rıza Metni",
-    short: "Yapay zekâ ile işleme ve yurt dışına aktarım; yazışmaların analizi. İsteğe bağlı.",
+    short: "Yapay zekâ ile işleme ve yurt dışına aktarım; yazışmaların analizi; operatör hat bilgileriyle vade limiti. İsteğe bağlı.",
     intro: `Aşağıdaki işlemler yalnızca açık rızanızla yapılır. Her biri ayrı ayrı verilir, hizmetin ön şartı değildir ve Hesabım › Gizlilik ve izinler ekranından her an geri alınabilir. Geri alma, geri aldığınız andan sonraki işlemler için geçerlidir. Veri sorumlusu: ${controller}.`,
     sections: [
       {
@@ -140,6 +142,21 @@ export const LEGAL_DOCS: LegalDoc[] = [
             ],
           },
           { note: "Rıza vermezseniz yazışmalarınız analize katılmaz ve sohbet ekranındaki risk/öneri kutusu görünmez. Mesajlaşma normal çalışır." },
+        ],
+      },
+      {
+        h: "3. Operatör hat bilgileriyle vadeli alım limiti",
+        body: [
+          "Kredi geçmişi olmayan firmalara daha yüksek başlangıç limiti açabilmek için, firmanızın yetkilisi olarak kayıtlı cep telefonu hattınız mobil operatörünüzden GSMA Open Gateway (CAMARA) arayüzleriyle sorgulanır. Operatörden yalnızca evet/hayır ya da sınıf cevapları alınır:",
+          {
+            list: [
+              "Numara doğrulaması: işlemi yapan cihazın bu numaraya ait olup olmadığı,",
+              "Hat süresi ve türü: hattın 1 ya da 3 yıldan uzun süredir aynı abonede olup olmadığı; kurumsal, faturalı ya da ön ödemeli olduğu,",
+              "Hat sahibi eşleşmesi: hattın operatör kaydındaki sahibinin adınızla eşleşip eşleşmediği (operatör adı söylemez).",
+            ],
+          },
+          "Konum, arama, mesaj ya da internet kullanım kaydı alınmaz. Sonuç yalnızca vadeli alım limitinin hesabında ve finansman ortağına iletilen limit gerekçesinde kullanılır. Platformda sipariş geçmişiniz oluştukça limit bu geçmişe göre hesaplanır.",
+          { note: "Rıza vermezseniz vadeli alım yine açılır; limitiniz yalnızca platformdaki geçmişinize göre hesaplanır. SIM değişikliği ve arama yönlendirme kontrolü, hesabınızı ele geçirilmeye karşı korumak için meşru menfaate dayanarak bu rızadan bağımsız yapılır." },
         ],
       },
     ],

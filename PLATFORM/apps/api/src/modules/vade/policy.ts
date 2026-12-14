@@ -31,6 +31,8 @@ export const VADE_POLICY = {
   unpaidPenalty: 0.25,
   /** Bu kadar ödenmeyen ödeme varsa vadeli alım açılmaz */
   unpaidBlock: 3,
+  /** Tamamlanan sipariş bu sayının altındaysa "ince dosya": operatör güven sinyali başlangıç limitini büyütebilir */
+  operatorThinFileOrders: 3,
   terms: [
     { days: 30, minCompleted: 0, maxDisputes: Number.POSITIVE_INFINITY },
     { days: 60, minCompleted: 3, maxDisputes: 1 },
@@ -65,8 +67,13 @@ export interface BuyerHistory {
   disputes: number;
   /** Sipariş oluşturup ödemesi yapılmadan süresi dolan ya da başarısız olan ödemeler (son 12 ay) */
   unpaidCheckouts: number;
-  /** Operatör sinyali: hesaba bağlı telefon hattında yakın zamanda SIM değişikliği (bkz. modules/operator) */
-  line?: { level: "temiz" | "dikkat" | "yuksek" | "bilinmiyor"; text: string };
+  /** Operatör sinyali: hesaba bağlı telefon hattında yakın zamanda SIM değişikliği ya da arama yönlendirme (bkz. modules/operator) */
+  line?: { level: "temiz" | "dikkat" | "yuksek" | "bilinmiyor"; text: string; cause?: "sim" | "yonlendirme" };
+  /**
+   * Operatör güven profili (açık rızayla; bkz. modules/operator/trust.ts): numara doğrulaması, hat süresi ve türü, hat sahibi.
+   * Yalnızca platform geçmişi ince olan alıcının başlangıç limitini büyütür.
+   */
+  operator?: { level: "guclu" | "orta" | "yok"; factor: number; text: string };
   /** Platformdaki vadeli alım geçmişi (bkz. plans.ts) */
   vade?: VadeHistory;
 }
@@ -150,7 +157,10 @@ function baseLimit(b: BuyerHistory, p: VadePolicy): { limit: number; reasons: Va
     return {
       limit: 0,
       reasons,
-      blocker: `${b.line.text}; hesabınızı korumak için SIM değişikliğinden sonraki ${LINE_HOLD_HOURS} saat vadeli alım kapalı. Bu sipariş peşin ödenebilir.`,
+      blocker:
+        b.line.cause === "yonlendirme"
+          ? `${b.line.text}; hesabınızı korumak için yönlendirme açıkken vadeli alım kapalı. Telefonunuzdan kapattığınızda hemen açılır; bu sipariş peşin de ödenebilir.`
+          : `${b.line.text}; hesabınızı korumak için SIM değişikliğinden sonraki ${LINE_HOLD_HOURS} saat vadeli alım kapalı. Bu sipariş peşin ödenebilir.`,
     };
   if (b.vade?.collection)
     return { limit: 0, reasons, blocker: "Son 12 ayda tahsilata devredilmiş vadeli ödemeniz var; vadeli alım kapalı. Bu sipariş peşin ödenebilir." };
@@ -163,8 +173,17 @@ function baseLimit(b: BuyerHistory, p: VadePolicy): { limit: number; reasons: Va
   if (b.unpaidCheckouts >= p.unpaidBlock)
     return { limit: 0, reasons, blocker: `Son 12 ayda ${b.unpaidCheckouts} siparişin ödemesi yapılmadan süresi doldu; vadeli alım için önce peşin alışverişle ödeme geçmişi gerekir.` };
 
-  let limit: number = p.starterLimit;
+  // Kredi geçmişi olmayan firma: operatörün "bu hat yıllardır bu kişide, numara doğrulandı" cevabı başlangıç limitini büyütür.
+  // Platform geçmişi oluştukça bu katkı kalkar; limit sipariş ve ödeme geçmişinden gelir.
+  const thin = b.completedOrders < p.operatorThinFileOrders;
+  const opFactor = b.operator && b.operator.factor > 1 && thin ? b.operator.factor : 1;
+  const starter = Math.round(p.starterLimit * opFactor);
+  let limit: number = starter;
   reasons.push({ text: `Kimliği doğrulanmış firmaya başlangıç limiti ${tl(p.starterLimit)}.`, effect: "bilgi" });
+  if (opFactor > 1)
+    reasons.push({ text: `Operatör sinyali (${b.operator!.text}) başlangıç limitini ${tl(starter)} yapıyor.`, effect: "artirir" });
+  else if (b.operator && b.operator.factor > 1)
+    reasons.push({ text: `Platformda ${b.completedOrders} tamamlanmış siparişiniz var; limit artık sipariş geçmişinize göre, operatör sinyali yalnızca güvenlik için kullanılıyor.`, effect: "bilgi" });
   if (b.completedOrders > 0) {
     const add = b.completedVolume * p.historyShare;
     limit += add;

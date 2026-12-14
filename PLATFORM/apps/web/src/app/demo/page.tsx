@@ -6,7 +6,7 @@ import { ErrorBox, packLabel } from "@/components/ui";
 import { api, ApiError, errMsg } from "@/lib/api";
 import { useAuth, useCart } from "@/lib/store";
 
-type AccountKey = "alici" | "satici" | "aksesuar" | "atolye" | "gecikmis" | "operasyon";
+type AccountKey = "alici" | "satici" | "aksesuar" | "atolye" | "gecikmis" | "yeni" | "operasyon";
 
 interface DemoStatus {
   prepared: boolean;
@@ -25,6 +25,8 @@ interface Step {
   /** Demo verisi hazırlanmadan anlamlı değil */
   needsPrepared?: boolean;
   fillCart?: boolean;
+  /** Sepetteki koli sayılarını çarp (limit farkını görünür kılmak için) */
+  cartScale?: number;
 }
 
 const STEPS: Step[] = [
@@ -44,6 +46,17 @@ const STEPS: Step[] = [
     show: "Biri zamanında kapanmış, biri 5 gün sonra dolacak iki vade. Erken ödeyince vade farkı düşer.",
     say: "Küçük işletme stoğu bugün alır, 30 gün sonra öder; satıcı parasını hemen alır.",
     target: () => "/hesabim/vadeler",
+    needsPrepared: true,
+  },
+  {
+    account: "yeni",
+    role: "Yeni alıcı",
+    title: "Kredi geçmişi yok, operatör var",
+    show: "Usta Nalbur'un platformda hiç siparişi yok: limit 25.000 TL, sepetin kalanı peşin. Vadeli alım kartında rıza ver ve numarayı doğrula: operatör hattın 9 yıllık faturalı olduğunu ve sahibinin eşleştiğini söyler, limit 50.000 TL olur ve sepetin tamamı vadeye girer.",
+    say: "Bankada dosyası olmayan atölyenin en uzun kaydı telefon hattıdır; operatör kişisel veri vermeden yalnızca evet/hayır der.",
+    target: () => "/sepet",
+    fillCart: true,
+    cartScale: 2,
     needsPrepared: true,
   },
   {
@@ -91,7 +104,7 @@ const STEPS: Step[] = [
     account: "operasyon",
     role: "Operasyon",
     title: "Operatör sinyalleri",
-    show: "SIM'i yeni değişen ve hat sahibi firma yetkilisiyle uyuşmayan hatlar; az önce durdurulan IBAN değişikliği burada görünür.",
+    show: "SIM'i yeni değişen ve hat sahibi firma yetkilisiyle uyuşmayan hatlar; az önce durdurulan IBAN değişikliği burada görünür. Bir satıcıda “Demo: arama yönlendir” de: doğrulama araması dolandırıcıya gidemez, IBAN değişikliği durur.",
     say: "Operatörün hat bilgisini B2B ödeme güvenliğine bağlıyoruz.",
     target: () => "/yonetim/operator",
   },
@@ -168,7 +181,7 @@ export default function DemoPage() {
     }
   }
 
-  async function fillCart(s: DemoStatus) {
+  async function fillCart(s: DemoStatus, scale = 1) {
     cart.clear();
     for (const c of s.cart) {
       const p = await api<ProductDetail>(`/products/${c.productId}`);
@@ -177,7 +190,7 @@ export default function DemoPage() {
       cart.setPacks(
         {
           variantId: v.id,
-          packs: c.packs,
+          packs: c.packs * scale,
           productId: p.id,
           title: p.title,
           color: v.color,
@@ -186,7 +199,7 @@ export default function DemoPage() {
           packLabel: packLabel(p),
           moqPacks: p.moqPacks,
         },
-        c.packs,
+        c.packs * scale,
       );
     }
   }
@@ -199,7 +212,7 @@ export default function DemoPage() {
     try {
       const r = await api<{ token: string }>("/dev/demo/giris", { method: "POST", body: { account: step.account } });
       await setToken(r.token);
-      if (step.fillCart) await fillCart(status);
+      if (step.fillCart) await fillCart(status, step.cartScale ?? 1);
       const to = step.target(status);
       if (to) router.push(to);
     } catch (e) {

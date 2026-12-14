@@ -3,8 +3,9 @@ import { checkouts, disputes, orders, organizations, vadePlans } from "../../db/
 import type { DbOrTx } from "../../lib/core";
 import type { OperatorSignals } from "../../integrations";
 import { checkUserLine } from "../operator/signals";
+import { operatorTrust, TRUST_POLICY } from "../operator/trust";
 import { latestChat, scoreOrder } from "../risk/service";
-import { vadeOffer, type BuyerHistory, type OrderForVade, type VadeHistory } from "./policy";
+import { VADE_POLICY, vadeOffer, type BuyerHistory, type OrderForVade, type VadeHistory } from "./policy";
 
 const DAY = 86_400_000;
 const YEAR = 365 * DAY;
@@ -83,7 +84,9 @@ export async function buildVadeOffer(
   const { db, now } = ctx;
   const history = await buyerHistory(db, actor.orgId, now);
   const line = await checkUserLine(db, ctx.operator, actor.userId, now);
-  history.line = { level: line.level, text: line.text };
+  history.line = { level: line.level, text: line.text, cause: line.cause };
+  const trust = await operatorTrust(db, ctx.operator, actor, now);
+  history.operator = { level: trust.level, factor: trust.factor, text: trust.text };
   const forVade: OrderForVade[] = [];
   for (const g of priced.sellerGroups) {
     const main = [...g.lines].sort((a, b) => b.price.gross - a.price.gross)[0]!;
@@ -101,7 +104,9 @@ export async function buildVadeOffer(
       risk: { probability: risk.probability, level: risk.level, levelLabel: risk.levelLabel, baseRate: risk.baseRate, actions: risk.actions },
     });
   }
-  return vadeOffer(history, forVade, now);
+  // Arayüz için: operatör sinyali bu alıcının limitini etkileyebilir mi (platform geçmişi ince mi)
+  const appliesToLimit = history.completedOrders < VADE_POLICY.operatorThinFileOrders;
+  return { ...vadeOffer(history, forVade, now), operator: { ...trust, appliesToLimit, strongLimit: Math.round(VADE_POLICY.starterLimit * TRUST_POLICY.strongFactor) } };
 }
 
 /** Vadeye alınan tutarı vadeye uygun siparişlere tutarlarıyla orantılı dağıtır (yuvarlama farkı sonuncuya) */

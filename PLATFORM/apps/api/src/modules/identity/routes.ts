@@ -27,7 +27,7 @@ const registerSchema = z.object({
   kvkkConsent: z.literal(true, { message: "KVKK Aydınlatma Metni’ni okuduğunuzu işaretleyin" }),
   termsAccepted: z.literal(true, { message: "Üyelik ve Kullanım Koşulları’nı kabul etmeniz gerekiyor" }),
   /** İsteğe bağlı açık rızalar: verilmemesi kaydı engellemez */
-  consents: z.object({ ai_yurtdisi: z.boolean(), sohbet_analizi: z.boolean(), ticari_ileti: z.boolean() }).partial().optional(),
+  consents: z.object({ ai_yurtdisi: z.boolean(), sohbet_analizi: z.boolean(), operator_kredi: z.boolean(), ticari_ileti: z.boolean() }).partial().optional(),
 });
 
 /** Var olmayan kullanıcıda karşılaştırılan sahte özet (zamanlama ile kullanıcı sızdırmamak için) */
@@ -182,7 +182,12 @@ export async function identityRoutes(app: FastifyInstance) {
         // Operatör sinyali: SIM'i yeni değişen hatla ele geçirilmiş hesapta ödemelerin başka hesaba çevrilmesini durdurur
         const line = await checkUserLine(db, app.ctx.integrations.operator, req.user.userId, app.ctx.clock.now());
         if (line.level === "yuksek") {
-          await audit(db, req.user.userId, "OPERATOR_HOLD", "organization", req.user.orgId, { action: "IBAN_CHANGE", hoursSinceSwap: line.hoursSinceSwap });
+          await audit(db, req.user.userId, "OPERATOR_HOLD", "organization", req.user.orgId, { action: "IBAN_CHANGE", cause: line.cause ?? "sim", hoursSinceSwap: line.hoursSinceSwap });
+          if (line.cause === "yonlendirme")
+            throw conflict(
+              "CALL_FORWARDING_HOLD",
+              `${line.text}. IBAN değişikliğini doğrulamak için sizi arıyoruz; yönlendirme açıkken bu arama başka bir numaraya gidebilir. Telefonunuzdan arama yönlendirmeyi kapatıp tekrar deneyin.`,
+            );
           throw conflict(
             "SIM_SWAP_HOLD",
             `${line.text}. Hesabınızı korumak için SIM değişikliğinden sonraki ${LINE_POLICY.holdHours} saat IBAN değiştirilemez. SIM değişikliğini siz yaptıysanız bu süre sonunda tekrar deneyin ya da operasyon ekibiyle görüşün.`,

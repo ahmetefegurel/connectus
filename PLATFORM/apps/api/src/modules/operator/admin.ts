@@ -53,7 +53,8 @@ export async function operatorOverview(db: DbOrTx, op: OperatorSignals, now: Dat
     withoutPhone: people.filter((p) => !p.phone && p.orgType !== "PLATFORM").length,
     summary: {
       lines: rows.length,
-      yuksek: rows.filter((r) => r.line.level === "yuksek").length,
+      yuksek: rows.filter((r) => r.line.level === "yuksek" && r.line.cause !== "yonlendirme").length,
+      forwarding: rows.filter((r) => r.line.forwarding === true).length,
       dikkat: rows.filter((r) => r.line.level === "dikkat").length,
       holderMismatch: rows.filter((r) => r.holder?.result === "false").length,
     },
@@ -65,6 +66,7 @@ export async function operatorOverview(db: DbOrTx, op: OperatorSignals, now: Dat
       person: actors.find((a) => a.id === h.actorUserId)?.fullName ?? null,
       action: h.data.action === "IBAN_CHANGE" ? "IBAN değişikliği" : String(h.data.action ?? ""),
       hoursSinceSwap: (h.data.hoursSinceSwap as number | null | undefined) ?? null,
+      cause: h.data.cause === "yonlendirme" ? ("yonlendirme" as const) : ("sim" as const),
     })),
   };
 }

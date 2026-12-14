@@ -12,16 +12,16 @@ interface LineRow {
   org: string;
   orgType: "BUYER" | "SELLER";
   orgStatus: "PENDING" | "VERIFIED" | "REJECTED";
-  line: { masked: string | null; level: LineLevel; text: string; restrictions: string[] };
+  line: { masked: string | null; level: LineLevel; text: string; restrictions: string[]; cause?: "sim" | "yonlendirme"; forwarding?: boolean | null };
   holder: { result: "true" | "false" | "not_available" | "telefon_yok" | "kapsam_disi"; score: number | null; text: string } | null;
 }
 interface Overview {
   operator: string;
   policy: { holdHours: number; watchDays: number };
   withoutPhone: number;
-  summary: { lines: number; yuksek: number; dikkat: number; holderMismatch: number };
+  summary: { lines: number; yuksek: number; dikkat: number; holderMismatch: number; forwarding: number };
   rows: LineRow[];
-  holds: { id: string; at: string; org: string; person: string | null; action: string; hoursSinceSwap: number | null }[];
+  holds: { id: string; at: string; org: string; person: string | null; action: string; hoursSinceSwap: number | null; cause: "sim" | "yonlendirme" }[];
   canSimulate: boolean;
 }
 
@@ -42,11 +42,11 @@ export default function OperatorSignalsPage() {
   }, []);
   useEffect(load, [load]);
 
-  async function simulate(userId: string, swapped: boolean) {
+  async function simulate(userId: string, change: { swapped?: boolean; forwarding?: boolean }) {
     setBusy(userId);
     setError(null);
     try {
-      await api("/admin/operator/simule", { method: "POST", body: { userId, swapped } });
+      await api("/admin/operator/simule", { method: "POST", body: { userId, ...change } });
       load();
       refresh();
     } catch (e) {
@@ -60,7 +60,7 @@ export default function OperatorSignalsPage() {
     <div className="stack-lg">
       <OpsHeader
         title="Operatör sinyalleri"
-        lead="Hesaba bağlı telefon hattından gelen iki sinyal: SIM değişikliği (hesap ele geçirme belirtisi) ve hattın kimin adına kayıtlı olduğu. Veri operatörün Open Gateway (CAMARA) servislerinden gelir: numara ve yetkili adı operatöre sorulur, operatör yalnızca eşleşip eşleşmediğini söyler, hat sahibinin bilgisini vermez."
+        lead="Hesaba bağlı telefon hattından gelen güvenlik sinyalleri: SIM değişikliği ve arama yönlendirme (hesap ele geçirme belirtileri) ve hattın kimin adına kayıtlı olduğu. Veri operatörün Open Gateway (CAMARA) servislerinden gelir: numara ve yetkili adı operatöre sorulur, operatör yalnızca eşleşip eşleşmediğini söyler, hat sahibinin bilgisini vermez."
       />
       <ErrorBox error={error} />
 
@@ -74,6 +74,10 @@ export default function OperatorSignalsPage() {
           <span>Alıcının hattında SIM yeni değiştiyse vadeli alım kapanır, sipariş peşin ödenebilir. {data?.policy.watchDays ?? 30} güne kadar limit yarıya iner.</span>
         </div>
         <div className="op-how-item">
+          <strong>Arama yönlendirme</strong>
+          <span>Hatta koşulsuz yönlendirme açıksa doğrulama araması başka numaraya gidebilir: IBAN değişikliği ve vadeli alım durur, kullanıcı yönlendirmeyi kapatınca hemen açılır.</span>
+        </div>
+        <div className="op-how-item">
           <strong>Satıcı doğrulama</strong>
           <span>Yetkilinin adı hat sahibiyle eşleşmiyorsa dosyada uyarı çıkar ve görüşmede sorulur. Tek başına reddettirmez.</span>
         </div>
@@ -85,7 +89,7 @@ export default function OperatorSignalsPage() {
         <>
           <p className="subtle" style={{ margin: 0 }}>
             {data.summary.lines} hat sorgulandı: <strong>{data.summary.yuksek}</strong> hatta SIM son {data.policy.holdHours} saatte değişti,{" "}
-            <strong>{data.summary.dikkat}</strong> hat takipte, <strong>{data.summary.holderMismatch}</strong> satıcı hattı başka biri adına.
+            <strong>{data.summary.dikkat}</strong> hat takipte, <strong>{data.summary.forwarding}</strong> hatta arama yönlendirme açık, <strong>{data.summary.holderMismatch}</strong> satıcı hattı başka biri adına.
             {data.withoutPhone > 0 && ` ${data.withoutPhone} kullanıcının telefonu yok.`}
           </p>
           <div className="op-lines">
@@ -99,7 +103,7 @@ export default function OperatorSignalsPage() {
                       {r.line.masked && <span className="mono"> · {r.line.masked}</span>}
                     </span>
                   </div>
-                  <span className={`badge ${LEVEL[r.line.level].tone}`}>{LEVEL[r.line.level].label}</span>
+                  <span className={`badge ${LEVEL[r.line.level].tone}`}>{r.line.cause === "yonlendirme" ? "Yönlendirme açık" : LEVEL[r.line.level].label}</span>
                 </div>
                 <span>{r.line.text}</span>
                 {r.line.restrictions.length > 0 && <span className="op-line-hold">Şu an kapalı: {r.line.restrictions.join(", ")}</span>}
@@ -110,15 +114,18 @@ export default function OperatorSignalsPage() {
                 )}
                 {data.canSimulate && (
                   <div className="op-line-actions">
-                    {r.line.level === "yuksek" ? (
-                      <button className="btn btn-ghost btn-sm" disabled={busy === r.userId} onClick={() => simulate(r.userId, false)}>
+                    {r.line.level === "yuksek" && r.line.cause !== "yonlendirme" ? (
+                      <button className="btn btn-ghost btn-sm" disabled={busy === r.userId} onClick={() => simulate(r.userId, { swapped: false })}>
                         Demo: SIM değişikliğini geri al
                       </button>
                     ) : (
-                      <button className="btn btn-ghost btn-sm" disabled={busy === r.userId} onClick={() => simulate(r.userId, true)}>
+                      <button className="btn btn-ghost btn-sm" disabled={busy === r.userId} onClick={() => simulate(r.userId, { swapped: true })}>
                         Demo: SIM değişti say
                       </button>
                     )}
+                    <button className="btn btn-ghost btn-sm" disabled={busy === r.userId} onClick={() => simulate(r.userId, { forwarding: !r.line.forwarding })}>
+                      {r.line.forwarding ? "Demo: yönlendirmeyi kapat" : "Demo: arama yönlendir"}
+                    </button>
                   </div>
                 )}
               </article>
@@ -136,7 +143,11 @@ export default function OperatorSignalsPage() {
                     <span>
                       <strong>{h.action}</strong> · {h.org}
                       {h.person && <span className="subtle"> · {h.person}</span>}
-                      {h.hoursSinceSwap != null && <span className="subtle"> · SIM {h.hoursSinceSwap} saat önce değişmişti</span>}
+                      {h.cause === "yonlendirme" ? (
+                        <span className="subtle"> · arama yönlendirme açıktı</span>
+                      ) : (
+                        h.hoursSinceSwap != null && <span className="subtle"> · SIM {h.hoursSinceSwap} saat önce değişmişti</span>
+                      )}
                     </span>
                     <span className="subtle ops-log-meta">{fmtDateTime(h.at)}</span>
                   </li>
@@ -147,8 +158,9 @@ export default function OperatorSignalsPage() {
 
           <p className="subtle" style={{ margin: 0 }}>
             {data.operator === "mock"
-              ? "Demo modu: operatör ağ geçidi bağlı değil, hat durumları örnek veriden gelir. OPERATOR_API_BASE tanımlanınca gerçek SIM Swap ve KYC Match sorguları yapılır."
+              ? "Demo modu: operatör ağ geçidi bağlı değil, hat durumları örnek veriden gelir. OPERATOR_API_BASE tanımlanınca gerçek SIM Swap, Call Forwarding Signal, KYC Match, KYC Tenure ve Number Verification sorguları yapılır."
               : `Kaynak: ${data.operator} ağ geçidi.`}{" "}
+            Alıcıların hat süresi, hat türü ve numara doğrulaması burada gösterilmez: bunlar yalnızca açık rızayla, vadeli alım limiti için kullanılır.
             Sinyal alınamayan hatta hiçbir işlem durdurulmaz.
           </p>
         </>
