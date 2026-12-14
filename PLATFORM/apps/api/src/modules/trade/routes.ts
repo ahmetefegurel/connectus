@@ -17,6 +17,7 @@ import {
   publicQuote,
   shipOrder,
 } from "./service";
+import { vadeOfOrder } from "../vade/plans";
 
 const cartItems = z.array(z.object({ variantId: z.uuid(), packs: z.number().int().positive() })).min(1).max(100);
 const paymentSchema = z.object({
@@ -32,6 +33,8 @@ const checkoutSchema = quoteSchema.extend({
     district: z.string().min(2),
     line: z.string().min(5),
   }),
+  /** Vadeli alım: sepetin vadeye uygun kısmı finansman ortağına, kalanı seçilen yöntemle şimdi */
+  vade: z.object({ days: z.number().int().positive() }).optional(),
 });
 
 export async function tradeRoutes(app: FastifyInstance) {
@@ -109,13 +112,14 @@ export async function tradeRoutes(app: FastifyInstance) {
     const isBuyer = o.buyerOrgId === req.user.orgId;
     const isSeller = o.sellerOrgId === req.user.orgId;
     if (!isBuyer && !isSeller && req.user.orgType !== "PLATFORM") throw forbidden();
-    const [items, shipment, dispute, settles, seller, buyer] = await Promise.all([
+    const [items, shipment, dispute, settles, seller, buyer, vade] = await Promise.all([
       db.select().from(orderItems).where(eq(orderItems.orderId, id)),
       db.query.shipments.findFirst({ where: eq(shipments.orderId, id) }),
       db.query.disputes.findFirst({ where: eq(disputes.orderId, id) }),
       db.select().from(settlements).where(eq(settlements.orderId, id)),
       db.query.organizations.findFirst({ where: eq(organizations.id, o.sellerOrgId) }),
       db.query.organizations.findFirst({ where: eq(organizations.id, o.buyerOrgId) }),
+      vadeOfOrder(db, id, o.checkoutId),
     ]);
     const { deliveryPin, ...rest } = o;
     return {
@@ -128,6 +132,8 @@ export async function tradeRoutes(app: FastifyInstance) {
       settlements: isSeller || req.user.orgType === "PLATFORM" ? settles : undefined,
       seller: seller && { id: seller.id, legalName: seller.legalName, city: seller.city },
       buyer: buyer && { id: buyer.id, legalName: buyer.legalName, city: buyer.city },
+      // Satıcı yalnızca siparişin vadeli alındığını görür; alıcının vade durumu ona açılmaz
+      vade: vade && (isSeller ? { termDays: vade.termDays, financed: vade.financed } : vade),
     };
   });
 

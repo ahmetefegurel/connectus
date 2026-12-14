@@ -9,7 +9,9 @@ import type { DbOrTx } from "../../lib/core";
  *  Ödeme:   Dr PSP_ESCROW            / Cr ORDER_LIABILITY (sipariş başı), INSTALLMENT_FEE_PASSTHROUGH
  *  Hakediş: Dr ORDER_LIABILITY       / Cr SELLER_PAYABLE, PLATFORM_FEE_REVENUE, PLATFORM_FEE_VAT_PAYABLE,
  *                                         PAYMENT_FEE, STOPAJ_PAYABLE
- *  İade:    Dr ORDER_LIABILITY       / Cr BUYER_REFUND
+ *  İade:    Dr ORDER_LIABILITY       / Cr BUYER_REFUND, VADE_PARTNER_REFUND (vadeli kısım: alıcının ortağa borcundan düşer)
+ *  Vadeli alımda ödeme: emanete alıcının peşin kısmı ve finansman ortağının vadeli kısmı birlikte girer (Dr PSP_ESCROW iki satır).
+ *  Alıcının vade sonundaki geri ödemesi ortağa gider, platform defterine girmez.
  */
 export type LedgerAccount =
   | "PSP_ESCROW"
@@ -20,7 +22,8 @@ export type LedgerAccount =
   | "PLATFORM_FEE_VAT_PAYABLE"
   | "PAYMENT_FEE"
   | "STOPAJ_PAYABLE"
-  | "BUYER_REFUND";
+  | "BUYER_REFUND"
+  | "VADE_PARTNER_REFUND";
 
 export interface LedgerLine {
   account: LedgerAccount;

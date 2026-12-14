@@ -165,15 +165,53 @@ export class MockOperatorSignals implements OperatorSignals {
   }
 }
 
+// ───────────── Vadeli alım finansman ortağı (banka / faktoring) ─────────────
+/**
+ * Vadeye alınan tutarı siparişte ödeme kuruluşundaki emanet hesabına yatırır, vade sonunda alıcıdan tahsil eder.
+ * Alıcının geri ödemesi ortağa gider; platform parayı hiç tutmaz.
+ */
+export interface FinancingPartner {
+  name: string;
+  /** Vadeye alınan tutarı emanete aktar; dönen referans ortağın kredi kaydıdır */
+  fund(input: { planId: string; checkoutId: string; buyerOrgId: string; amount: number; dueDate: Date }): Promise<{ ref: string }>;
+  /** Alıcıya geri ödeme için size özel IBAN üret (kart ile ödeme sayfası da olabilir) */
+  initRepayment(input: { planId: string; ref: string; amount: number }): Promise<{ repaymentRef: string; virtualIban: string }>;
+  /** İade/iptalde vadeli anaparadan düşülen tutarı ortağa bildir */
+  reducePrincipal(input: { ref: string; amount: number }): Promise<{ ok: true }>;
+  verifyWebhook(signature: string | undefined, rawBody: string): boolean;
+}
+
+export class MockFinancingPartner implements FinancingPartner {
+  name = "mock";
+  calls: { op: string; input: unknown }[] = [];
+  constructor(private webhookSecret = "mock-partner-secret") {}
+  async fund(input: Parameters<FinancingPartner["fund"]>[0]) {
+    this.calls.push({ op: "fund", input });
+    return { ref: `fin_${randomUUID().slice(0, 8)}` };
+  }
+  async initRepayment(input: Parameters<FinancingPartner["initRepayment"]>[0]) {
+    this.calls.push({ op: "initRepayment", input });
+    return { repaymentRef: `rep_${randomUUID().slice(0, 8)}`, virtualIban: "TR41 0001 2009 8760 0010 0045 12" };
+  }
+  async reducePrincipal(input: Parameters<FinancingPartner["reducePrincipal"]>[0]) {
+    this.calls.push({ op: "reducePrincipal", input });
+    return { ok: true as const };
+  }
+  verifyWebhook(signature: string | undefined) {
+    return signature === this.webhookSecret;
+  }
+}
+
 export interface Integrations {
   psp: PspAdapter;
   carrier: CarrierAdapter;
   taxpayer: TaxpayerVerifier;
   operator: OperatorSignals;
+  financing: FinancingPartner;
 }
 
 export function mockIntegrations(
   operatorLines: Record<string, MockLine> = {},
-): Integrations & { psp: MockPsp; carrier: MockCarrier; operator: MockOperatorSignals } {
-  return { psp: new MockPsp(), carrier: new MockCarrier(), taxpayer: new MockTaxpayerVerifier(), operator: new MockOperatorSignals(operatorLines) };
+): Integrations & { psp: MockPsp; carrier: MockCarrier; operator: MockOperatorSignals; financing: MockFinancingPartner } {
+  return { psp: new MockPsp(), carrier: new MockCarrier(), taxpayer: new MockTaxpayerVerifier(), operator: new MockOperatorSignals(operatorLines), financing: new MockFinancingPartner() };
 }

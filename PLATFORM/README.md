@@ -76,6 +76,8 @@ Belge kontrolü için örnek belgeler: `apps/web/public/ornek-belgeler/` (E1 bel
 - `POST /dev/psp/complete/:checkoutId`: 3D Secure onayı veya havalenin havuza düşmesi
 - `POST /dev/carrier/deliver/:orderId`: kargo API'sinden "teslim edildi" bilgisi
 - `POST /dev/jobs/auto-release`: kabul penceresi dolan siparişleri otomatik onayla
+- `POST /dev/vade/odeme/:planId`: finansman ortağından "vadeli borç ödendi" bildirimi
+- `POST /dev/jobs/vade`: vade hatırlatma ve gecikme takibi
 
 ## Mimari
 
@@ -319,14 +321,26 @@ Okuma: kazanç iadede ve sohbetten geliyor; ölçünün yazılı teyit edilmemes
 
 **Dürüstlük notu:** Veri sentetik ve üreteç iade olasılığını ölçü teyidine bilerek bağlıyor; modelin bunu geri bulması yöntemin çalıştığını gösterir, gerçek pazarda aynı başarıyı garanti etmez. Özellik seçimi de bu 8 tohumdaki sonuçlara bakılarak yapıldı, bu yüzden sayılar iyimser. Sıradaki adımlar: gerçek sipariş/iade kayıtlarıyla yeniden eğitmek, belge–beyan tutarsızlığı (ConnectUs güven skoru) gibi sinyalleri eklemek, kalibrasyonu gerçek veride ölçmek.
 
-## Vadeli alım (pilot teklif)
+## Vadeli alım
 
 Alıcı sepette **"Bu sepeti vadeli alabilir miyim, ne kadar, kaç gün?"** sorusunun cevabını görür. Modül: `apps/api/src/modules/vade`, uç `POST /vade/teklif` (yalnızca alıcı), ekran: sepetteki "Vadeli alım" kartı.
 
-Vadeli ödemeyi bir finansman ortağı (banka/faktoring) karşılar; satıcıya ödeme bugünkü akıştaki gibi teslim onayından sonra geçer. **Bu sürüm yalnızca teklifi hesaplar, vadeli ödeme alınmaz** ve ödeme akışına dokunmaz. İki risk ayrı bakılır:
+Vadeli ödemeyi bir finansman ortağı (banka/faktoring) karşılar; satıcıya ödeme bugünkü akıştaki gibi teslim onayından sonra geçer. İki risk ayrı bakılır:
 
 1. **Alıcı öder mi?** Gerçek geri ödeme verisi olmadığı için model değil, açık kurallar (`policy.ts`): kimliği doğrulanmış firmaya 25.000 TL başlangıç limiti, son 12 ayda tamamlanan sipariş hacminin yarısı eklenir (üst sınır 1.000.000 TL); her itiraz limiti %20, ödenmeden süresi dolan her ödeme %25 düşürür, 3 ödenmeyen ödemede vadeli alım kapanır. 60 gün için 3, 90 gün için 6 tamamlanmış sipariş gerekir. Vade farkı örnek aylık %3,5. Sayılar finansman ortağıyla ayarlanacak varsayımlardır.
 2. **Sipariş sorunlu biter mi?** Sepetteki her satıcı siparişi risk skoruyla puanlanır (en büyük kalem; rıza varsa alıcının o satıcıyla son sohbeti). Yüksek riskli sipariş peşin ödenir, orta riskli sepette en fazla 30 gün açılır. Gerekçe: iade/itirazla biten siparişte alıcı vadesinde ödemeyi durdurur, finansman anlaşmazlığa döner. Kart riski düşürecek adımları da gösterir (ör. ölçüyü yazılı teyit ettirmek).
+
+### Uçtan uca akış (`modules/vade/plans.ts`)
+
+1. **Sipariş.** Alıcı sepette "Bu siparişi vadeli öde"yi ve vadeyi seçer, `POST /checkout` `vade: { days }` ile gider. Vadeye alınabilen tutar kullanılabilir limitle sınırlanır (limit eksi açık vadelerin anaparası) ve peşin olmayan satıcı siparişlerine tutarları oranında dağıtılır. Kalanı alıcı seçtiği yöntemle hemen öder; sepetin tamamı vadeye alındıysa ödenecek bir şey kalmaz. Taksitli kartla birleşmez. Ödeme gelince ortak vadeli kısmı emanete yatırır (`FinancingPartner.fund`), plan **Aktif** olur, vade günü o andan sayılır. Defterde emanet sipariş toplamı kadar dolar, satıcı hakedişi değişmez.
+2. **Hatırlatma ve gecikme.** `runVadeCollections` sunucu açılınca ve her saat (ayrıca `jobs:auto-release` betiğinde) çalışır: vadeden 7 ve 1 gün önce, vade günü, gecikmenin 1., 7. ve 14. gününde hatırlatma yazar (her biri bir kez). Vade geçince plan **Vadesi geçti** olur, günlük %0,15 gecikme faizi işler ve alıcının vadeli alımı ödenene kadar kapanır. 30 günü geçen borç **Tahsilatta** olur; 12 ay vadeli alım açılmaz.
+3. **Geri ödeme.** Alıcı "Vadeli alımlarım" sayfasında `POST /vade/planlar/:id/odeme` ile ortaktan güne özel IBAN ve tutar alır. Erken ödemede vade farkı geçen gün kadar alınır (en az 15 gün). Ortağın bildirimi `POST /webhooks/finansman` (`x-partner-signature`) tutarı doğrular, planı kapatır; yanlış tutar 409 ile reddedilir ve kayda geçer. Para ortağa gider, platform defterine girmez.
+4. **Geçmiş limiti etkiler.** Zamanında ödenen her vade limiti %10 artırır (en fazla %50), geç ödenen %20 düşürür.
+5. **İade.** Satıcı iptali ya da itirazla iade olursa tutar önce o siparişin vadeli kısmından düşülür ve ortağa döner (`VADE_PARTNER_REFUND`); kalanı alıcıya gider. Borç sıfırlanırsa plan kapanır.
+
+Ekranlar: alıcıda **Firmam → Vadeli alımlarım** (`/hesabim/vadeler`), operasyonda **Vadeli alımlar** (`/yonetim/vade`, menüde vadesi geçenlerin sayısı), sipariş detayında vadeli tutar. Satıcı yalnızca siparişin ne kadarının kaç gün vadeli alındığını görür, alıcının ödeme durumunu görmez.
+
+**Demo.** Alıcı hesabıyla sepette vadeli öde → ödeme simülasyonu. Operasyon hesabıyla `/yonetim/vade`'de "7 gün ileri", "vadeyi geçir", "31 gün ileri" düğmeleri planın tarihlerini geri kaydırıp takibi çalıştırır; "ödendi say" geri ödemeyi simüle eder. Alıcı sayfasında "Erken öde" ardından "Demo: ödeme geldi say" da aynısını yapar. Bu düğmeler yalnızca `ENABLE_DEV_ROUTES` açıkken görünür.
 
 ## Belge sahteciliği kontrolü
 
@@ -422,6 +436,7 @@ OWASP API Security Top 10, ASVS ve PCI DSS kapsamına göre gözden geçirildi. 
 - [ ] Arama: katalog büyüyünce aynı analiz zinciriyle Meilisearch/Typesense/OpenSearch'e taşıma (şu an bellek içi BM25, ~2000 ürüne kadar)
 - [ ] Üyelik: PSP abonelik API'si, otomatik yenileme ve fatura
 - [ ] Katalog aktarma: büyük kataloglar için arka plan işi ve ilerleme, ürün görsellerinin kendi depomuza kopyalanması, taranmış PDF'de sayfa → görsel dönüşümü
+- [ ] Vadeli alım: finansman ortağı anlaşması ve gerçek adaptör (`FinancingPartner`: fonlama, güne özel IBAN, iade mahsubu, imzalı bildirim), oranların ortakla netleştirilmesi, hatırlatmaların e-posta/SMS ile gönderilmesi, ortak ile mutabakat raporu
 - [ ] Operatör sinyali: Turkcell / Open Gateway ağ geçidi hesabı ve kapsam (`OPERATOR_API_BASE`), KVKK aydınlatma metnine operatör sorgusunun eklenmesi
 - [ ] Refresh token, şifre sıfırlama, e-posta/SMS doğrulama, stok ayırma, ödeme isteğinde tekrar anahtarı (ayrıntı: [docs/GUVENLIK.md](docs/GUVENLIK.md))
 

@@ -30,6 +30,10 @@ import {
 } from "../../db/schema";
 import { AppError, audit, badRequest, conflict, ETTN_RE, forbidden, newDeliveryPin, newOrderNo, notFound, type DbOrTx } from "../../lib/core";
 import { postLedger } from "./ledger";
+import { vadePlans } from "../../db/schema";
+import { allocateFinanced, buildVadeOffer } from "../vade/offer";
+import { activatePlan, applyRefundToVade } from "../vade/plans";
+import { VADE_POLICY } from "../vade/policy";
 
 export interface CartItem {
   variantId: string;
@@ -130,6 +134,7 @@ export async function createCheckout(
     method: PaymentMethod;
     installments: number;
     shippingAddress: NonNullable<OrderRow["shippingAddress"]>;
+    vade?: { days: number };
   },
 ) {
   const { db, integrations, clock } = ctx;
@@ -141,7 +146,17 @@ export async function createCheckout(
   if (sellerIds.includes(actor.orgId) || parties.some((p) => p.id !== actor.orgId && buyerTax && p.taxId === buyerTax)) {
     throw badRequest("SELF_PURCHASE", "Kendi ürününüzü satın alamazsınız");
   }
-  const charge = quoteBuyerCharge(priced.totals.gross, input.method, input.installments);
+  // Vadeli alım: teklif sunucuda yeniden hesaplanır (alıcı ekranda gördüğünden fazlasını vadeye alamaz)
+  let vade: { days: number; financed: number; fee: number; allocation: Map<string, number> } | null = null;
+  if (input.vade) {
+    if (input.method === "CARD_INSTALLMENT") throw badRequest("VADE_METHOD", "Vadeli alımda peşin kısım kartla tek çekim ya da havaleyle ödenir");
+    const offer = await buildVadeOffer({ db, operator: integrations.operator, now: clock.now() }, actor, priced);
+    if (!offer.eligible) throw badRequest("VADE_NOT_ELIGIBLE", offer.blocker ?? "Bu sepet için vadeli alım açılmıyor");
+    const term = offer.terms.find((t) => t.days === input.vade!.days);
+    if (!term?.available) throw badRequest("VADE_TERM", term?.reason ?? "Bu vade seçilemez");
+    vade = { days: term.days, financed: offer.financed, fee: term.fee, allocation: allocateFinanced(offer.orders, offer.financed) };
+  }
+  const charge = quoteBuyerCharge(priced.totals.gross - (vade?.financed ?? 0), input.method, vade ? 1 : input.installments);
 
   const result = await db.transaction(async (tx) => {
     const [checkout] = await tx
@@ -153,6 +168,7 @@ export async function createCheckout(
         goodsGross: charge.goodsGross,
         installmentFee: charge.installmentFee,
         total: charge.total,
+        financed: vade?.financed ?? 0,
       })
       .returning();
     const createdOrders: OrderRow[] = [];
@@ -193,6 +209,23 @@ export async function createCheckout(
       );
       createdOrders.push(order!);
     }
+    if (vade) {
+      const allocations: Record<string, { financed: number; reduced: number }> = {};
+      for (const o of createdOrders) {
+        const f = vade.allocation.get(o.sellerOrgId);
+        if (f) allocations[o.id] = { financed: f, reduced: 0 };
+      }
+      await tx.insert(vadePlans).values({
+        checkoutId: checkout!.id,
+        buyerOrgId: actor.orgId,
+        termDays: vade.days,
+        financed: vade.financed,
+        fee: vade.fee,
+        monthlyRate: String(VADE_POLICY.monthlyRate),
+        partner: integrations.financing.name,
+        allocations,
+      });
+    }
     return { checkout: checkout!, orders: createdOrders };
   });
 
@@ -212,12 +245,19 @@ export async function createCheckout(
     .set({ pspPaymentId: psp.pspPaymentId, virtualIban: psp.virtualIban ?? null })
     .where(eq(checkouts.id, result.checkout.id));
 
+  // Sepetin tamamı vadeye alındıysa alıcının şimdi ödeyeceği bir şey yok: ortağın ödemesiyle sipariş hemen kesinleşir
+  const paid = charge.total === 0;
+  if (paid) await handlePaymentSucceeded(ctx, psp.pspPaymentId, 0);
+
   return {
     checkoutId: result.checkout.id,
     orderIds: result.orders.map((o) => o.id),
     charge,
-    paymentPageUrl: psp.paymentPageUrl,
-    virtualIban: psp.virtualIban,
+    financed: vade?.financed ?? 0,
+    vade: vade ? { days: vade.days, fee: vade.fee, dueTotal: vade.financed + vade.fee } : null,
+    paid,
+    paymentPageUrl: paid ? undefined : psp.paymentPageUrl,
+    virtualIban: paid ? undefined : psp.virtualIban,
   };
 }
 
@@ -247,12 +287,15 @@ export async function handlePaymentSucceeded(ctx: AppContext, pspPaymentId: stri
           .where(eq(productVariants.id, it.variantId));
       }
     }
+    // Vadeli kısım finansman ortağından emanete gelir; plan bugünden itibaren işler
+    if (checkout.financed > 0) await activatePlan(ctx, tx, checkout.id, now);
     await postLedger(tx, `Ödeme alındı (checkout ${checkout.id})`, [
       { account: "PSP_ESCROW", debit: checkout.total },
+      ...(checkout.financed > 0 ? [{ account: "PSP_ESCROW" as const, debit: checkout.financed, orgId: checkout.buyerOrgId }] : []),
       ...os.map((o) => ({ account: "ORDER_LIABILITY" as const, credit: o.gross, orgId: o.sellerOrgId, orderId: o.id })),
       { account: "INSTALLMENT_FEE_PASSTHROUGH", credit: checkout.installmentFee },
     ]);
-    await audit(tx, null, "PAYMENT_SUCCEEDED", "checkout", checkout.id, { total: checkout.total });
+    await audit(tx, null, "PAYMENT_SUCCEEDED", "checkout", checkout.id, { total: checkout.total, financed: checkout.financed });
     return { alreadyProcessed: false, orderIds: os.map((o) => o.id) };
   });
 }
@@ -344,11 +387,14 @@ async function refundToBuyer(ctx: AppContext, tx: DbOrTx, o: OrderRow, amount: n
   if (amount <= 0) return;
   const checkout = await tx.query.checkouts.findFirst({ where: eq(checkouts.id, o.checkoutId) });
   if (!checkout?.pspPaymentId) throw new AppError(500, "PSP_STATE", "PSP ödeme kaydı eksik");
+  // Vadeli alınan siparişte iade önce alıcının ortağa borcundan düşer; kalan alıcıya döner
+  const toPartner = checkout.financed > 0 ? await applyRefundToVade(ctx, tx, o.id, checkout.id, amount) : 0;
   const r = await ctx.integrations.psp.refund({ pspPaymentId: checkout.pspPaymentId, orderId: o.id, amount });
-  await tx.insert(refunds).values({ orderId: o.id, amount, reason, pspRefundRef: r.ref });
+  await tx.insert(refunds).values({ orderId: o.id, amount, reason: toPartner ? `${reason} (${toPartner / 100} TL vadeli borçtan düşüldü)` : reason, pspRefundRef: r.ref });
   await postLedger(tx, `İade (sipariş ${o.orderNo})`, [
     { account: "ORDER_LIABILITY", debit: amount, orgId: o.sellerOrgId, orderId: o.id },
-    { account: "BUYER_REFUND", credit: amount, orgId: o.buyerOrgId, orderId: o.id },
+    ...(amount - toPartner > 0 ? [{ account: "BUYER_REFUND" as const, credit: amount - toPartner, orgId: o.buyerOrgId, orderId: o.id }] : []),
+    ...(toPartner > 0 ? [{ account: "VADE_PARTNER_REFUND" as const, credit: toPartner, orgId: o.buyerOrgId, orderId: o.id }] : []),
   ]);
 }
 

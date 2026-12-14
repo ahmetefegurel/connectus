@@ -2,12 +2,13 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
-import { organizations, orgDocuments, users } from "../../db/schema";
+import { organizations, orgDocuments, users, vadePlans } from "../../db/schema";
 import { MockOperatorSignals } from "../../integrations";
 import { audit, badRequest, notFound } from "../../lib/core";
 import { operatorOverview } from "../operator/admin";
 import { toE164 } from "../operator/signals";
 import { resolveDispute } from "../trade/service";
+import { handleRepayment, payoff, runVadeCollections, shiftPlan, vadePortfolio } from "../vade/plans";
 import { disputeList, leakageList, opsSummary, orderList, recentOps, sellerDossier, sellerList } from "./ops";
 import { fraudQueue, riskCenter } from "./riskcenter";
 
@@ -129,6 +130,29 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!e164) throw badRequest("NO_PHONE", "Kullanıcının cep telefonu yok");
     integrations.operator.simulateSimSwap(e164, body.swapped ? clock.now() : null);
     return { ok: true };
+  });
+
+  /** Vadeli alım portföyü: açık vadeler, yaklaşanlar, gecikenler, tahsilattakiler */
+  app.get("/admin/vade", adminOnly, async () => ({ ...(await vadePortfolio(db, clock.now())), canSimulate: ctx.enableDevRoutes }));
+
+  /** Hatırlatma ve gecikme işini şimdi çalıştır (normalde saatlik) */
+  app.post("/admin/vade/calistir", adminOnly, async () => runVadeCollections(ctx));
+
+  /** Demo: planın takvimini geri kaydırarak zamanı ileri sar, sonra işi çalıştır (yalnızca geliştirme) */
+  app.post<{ Params: { id: string } }>("/admin/vade/:id/ileri-sar", adminOnly, async (req) => {
+    if (!ctx.enableDevRoutes) throw notFound("Uç");
+    const { days } = z.object({ days: z.number().int().min(1).max(120) }).parse(req.body);
+    await shiftPlan(db, z.uuid().parse(req.params.id), days);
+    return runVadeCollections(ctx);
+  });
+
+  /** Demo: finansman ortağından "geri ödeme alındı" bildirimi gelmiş gibi (yalnızca geliştirme) */
+  app.post<{ Params: { id: string } }>("/admin/vade/:id/odendi", adminOnly, async (req) => {
+    if (!ctx.enableDevRoutes) throw notFound("Uç");
+    const id = z.uuid().parse(req.params.id);
+    const [plan] = await db.select().from(vadePlans).where(eq(vadePlans.id, id));
+    if (!plan) throw notFound("Vadeli alım");
+    return handleRepayment(ctx, id, payoff(plan, clock.now()).total);
   });
 
   /** Kaçak (WhatsApp'a geçiş) sinyalleri: maskelenmiş mesajlar */

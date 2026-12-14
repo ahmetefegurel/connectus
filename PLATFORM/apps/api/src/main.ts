@@ -3,6 +3,7 @@ import { config } from "./config";
 import { createDb } from "./db/client";
 import { mockIntegrations, type Integrations } from "./integrations";
 import { CamaraOperatorSignals } from "./integrations/camara";
+import { runVadeCollections } from "./modules/vade/plans";
 import { demoOperatorLines } from "./modules/operator/demo-lines";
 import { llmFromEnv } from "./modules/ai/llm";
 import { seed, syncCatalogPhotos } from "./seed-data";
@@ -55,3 +56,8 @@ const app = await buildApp({
   trustProxy: config.trustProxy,
 });
 await app.listen({ port: config.port, host: "0.0.0.0" });
+
+// Vadeli alım hatırlatma ve gecikme takibi: açılışta ve saatte bir (tek süreçli kurulum; çok süreçte cron betiği kullanılır)
+const vadeJob = () => runVadeCollections(app.ctx).catch((e) => app.log.error(e, "vade işi"));
+await vadeJob();
+setInterval(vadeJob, 60 * 60 * 1000).unref();

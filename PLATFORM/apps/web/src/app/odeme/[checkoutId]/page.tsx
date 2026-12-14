@@ -17,6 +17,8 @@ function Payment() {
   const sp = useSearchParams();
   const iban = sp.get("iban");
   const total = Number(sp.get("total") ?? 0);
+  const vadeDays = sp.get("vade");
+  const financed = Number(sp.get("financed") ?? 0);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,9 +38,21 @@ function Payment() {
         <p className="muted">
           Tutar ödeme kuruluşunda bekletiliyor. Satıcı faturayı kesip kargoya verdiğinde bilgilendirileceksiniz.
         </p>
-        <Link href="/siparisler" className="btn btn-primary" style={{ marginTop: 12 }}>
-          Siparişlerime git
-        </Link>
+        {vadeDays && (
+          <p className="muted">
+            Vadeye alınan <span className="num">{formatTL(financed)}</span> finansman ortağınca ödendi. Bu tutarı {vadeDays} gün içinde ortağa ödersiniz.
+          </p>
+        )}
+        <div className="row" style={{ justifyContent: "center", gap: 8, marginTop: 12 }}>
+          <Link href="/siparisler" className="btn btn-primary">
+            Siparişlerime git
+          </Link>
+          {vadeDays && (
+            <Link href="/hesabim/vadeler" className="btn btn-ghost">
+              Vadeli alımlarım
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
