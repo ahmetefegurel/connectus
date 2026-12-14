@@ -36,6 +36,8 @@ export default function CartPage() {
   const [addr, setAddr] = useState({ fullName: "", phone: "", city: "", district: "", line: "" });
   /** Ödeme butonuna eksik adresle basıldı: eksik alanlar kırmızı gösterilir */
   const [showMissing, setShowMissing] = useState(false);
+  /** Kullanıcının dokunup çıktığı alanlar: durumları (kırmızı/yeşil) o andan itibaren gösterilir */
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   const items = useMemo(() => cart.lines.map((l) => ({ variantId: l.variantId, packs: l.packs })), [cart.lines]);
   const isBuyer = me?.org.type === "BUYER";
@@ -129,7 +131,8 @@ export default function CartPage() {
   ];
   const missing = ADDR_FIELDS.filter((f) => !f.ok(addr[f.key]));
   const addrValid = missing.length === 0;
-  const isMissing = (k: keyof typeof addr) => showMissing && missing.some((m) => m.key === k);
+  const isMissing = (k: keyof typeof addr) => (showMissing || touched[k]) && missing.some((m) => m.key === k);
+  const isValid = (k: keyof typeof addr) => (showMissing || touched[k] || addrValid) && !missing.some((m) => m.key === k);
   const goToAddress = () => {
     setShowMissing(true);
     const first = missing[0];
@@ -140,11 +143,25 @@ export default function CartPage() {
   const payAmount = quote ? (vade ? vade.payNow : quote.charge.total) : null;
 
   const field = (k: keyof typeof addr, label: string, extra: { inputMode?: "tel"; placeholder?: string; wide?: boolean } = {}) => (
-    <div className={`field${isMissing(k) ? " missing" : ""}`} style={extra.wide ? { gridColumn: "1 / -1" } : undefined}>
+    <div className={`field addr-field${isMissing(k) ? " missing" : isValid(k) ? " valid" : ""}`} style={extra.wide ? { gridColumn: "1 / -1" } : undefined}>
       <label htmlFor={`addr-${k}`}>
         {label} <span className="req" aria-hidden>*</span>
+        {isMissing(k) && <span className="field-state bad">Eksik</span>}
+        {isValid(k) && (
+          <span className="field-state good">
+            <Icon name="check" size={12} />
+          </span>
+        )}
       </label>
-      <input id={`addr-${k}`} value={addr[k]} inputMode={extra.inputMode} placeholder={extra.placeholder} onChange={(e) => setAddr({ ...addr, [k]: e.target.value })} aria-invalid={isMissing(k)} />
+      <input
+        id={`addr-${k}`}
+        value={addr[k]}
+        inputMode={extra.inputMode}
+        placeholder={extra.placeholder}
+        onChange={(e) => setAddr({ ...addr, [k]: e.target.value })}
+        onBlur={() => setTouched((t) => ({ ...t, [k]: true }))}
+        aria-invalid={isMissing(k)}
+      />
     </div>
   );
 
@@ -211,8 +228,13 @@ export default function CartPage() {
 
         {isBuyer && (
           <>
-            <StepHead n={2} title="Teslimat adresi" hint={addrValid ? <span className="ok-text">Tamam</span> : "Zorunlu"} />
-            <div className={`card address-card${addrValid ? " done" : ""}`} id="teslimat">
+            <StepHead
+              n={2}
+              title="Teslimat adresi"
+              state={addrValid ? "good" : "bad"}
+              hint={addrValid ? <span className="addr-status good"><Icon name="check" size={14} /> Tamam</span> : <span className="addr-status bad">{missing.length} alan eksik</span>}
+            />
+            <div className={`card address-card ${addrValid ? "good" : "bad"}`} id="teslimat">
               <div className="grid-2">
                 {field("fullName", "Teslim alacak kişi")}
                 {field("phone", "Telefon", { inputMode: "tel", placeholder: "05xx xxx xx xx" })}
@@ -323,15 +345,20 @@ export default function CartPage() {
             )}
             <ErrorBox error={error} />
 
+            {addrValid && (
+              <div className="addr-line good">
+                <Icon name="check" size={16} />
+                <span>Teslimat adresi</span>
+                <strong>Tamam</strong>
+              </div>
+            )}
             {!addrValid ? (
               <>
-                <button className="btn btn-lg btn-block cta-todo" onClick={goToAddress} disabled={!quote}>
+                <button className="cta-todo" onClick={goToAddress} disabled={!quote}>
                   <Icon name="pin" size={18} />
                   Önce teslimat adresini tamamlayın
                 </button>
-                <div className="cta-why">
-                  Eksik: {missing.map((m) => m.label).join(", ")}
-                </div>
+                <div className="cta-why">Eksik: {missing.map((m) => m.label).join(", ")}</div>
               </>
             ) : (
               <button className="btn btn-accent btn-lg btn-block cta-pay" disabled={!quote || busy} onClick={submit}>
@@ -353,11 +380,11 @@ export default function CartPage() {
       {isBuyer && quote && (
         <div className="pay-bar" aria-hidden>
           <span>
-            <span className="subtle">{vade ? "Şimdi ödenecek" : "Ödenecek tutar"}</span>
+            <span className={`addr-status ${addrValid ? "good" : "bad"}`}>{addrValid ? "✓ Adres tamam" : `Adres: ${missing.length} alan eksik`}</span>
             <strong className="num">{formatTL(payAmount ?? 0)}</strong>
           </span>
           <button
-            className={`btn ${addrValid ? "btn-accent" : "cta-todo"}`}
+            className={`btn ${addrValid ? "btn-accent" : "btn-addr"}`}
             tabIndex={-1}
             onClick={() => (addrValid ? document.getElementById("odeme")?.scrollIntoView({ behavior: "smooth", block: "start" }) : goToAddress())}
           >
@@ -370,9 +397,9 @@ export default function CartPage() {
 }
 
 /** Numaralı bölüm başlığı: sayfanın akışı (ürünler → adres → vade → ödeme) */
-function StepHead({ n, title, hint }: { n: number; title: string; hint?: ReactNode }) {
+function StepHead({ n, title, hint, state }: { n: number; title: string; hint?: ReactNode; state?: "good" | "bad" }) {
   return (
-    <div className="step-h">
+    <div className={`step-h${state ? ` ${state}` : ""}`}>
       <span className="step-n" aria-hidden>
         {n}
       </span>

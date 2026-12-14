@@ -30,6 +30,9 @@ html[data-theme="dark"] {
   --danger-tint: #361d20;
   --info: #9ab3d6;
   --info-tint: #1a2331;
+  --money: #6cc28e;
+  --money-tint: #15281d;
+  --money-deep: #a3e0b9;
 
   --logo-dark: #8a4527;
   --logo-copper: #d0763f;
