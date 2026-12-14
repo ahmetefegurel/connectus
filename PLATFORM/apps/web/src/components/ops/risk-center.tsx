@@ -3,7 +3,6 @@
 import { DISPUTE_REASON_LABELS, formatTL, type DisputeReason, type OrderStatus } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Kpi } from "@/components/dashboard";
 import { ErrorBox, StatusBadge } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 
@@ -83,16 +82,35 @@ export function RiskCenter() {
 
   return (
     <div className="stack-lg">
-      <div className="kpi-grid">
-        <Kpi
-          icon="package"
-          label="Açık sipariş"
-          value={<span className="num">{s.openOrders}</span>}
-          hint={`${s.byLevel.yuksek} yüksek · ${s.byLevel.orta} orta · ${s.byLevel.dusuk} düşük risk`}
-          accent={s.byLevel.yuksek > 0}
-        />
-        <Kpi icon="wallet" label="Dikkat isteyen tutar" value={tl0(s.grossAtRisk)} hint="Orta ya da yüksek riskli ve itirazlı siparişler" />
-        <Kpi icon="store" label="Dikkat isteyen satıcı" value={<span className="num">{s.sellersWithSignals}</span>} hint="İade, gecikme, belge, kaçak ya da itiraz sinyali" />
+      <div className="rc-summary card">
+        <div className="rc-sum-block rc-sum-orders">
+          <span className="rc-sum-label">Açık sipariş</span>
+          <span className="rc-sum-value num">{s.openOrders}</span>
+          {s.openOrders > 0 && (
+            <>
+              <div className="rc-levels" aria-hidden>
+                {(["yuksek", "orta", "dusuk"] as const).map((l) =>
+                  s.byLevel[l] > 0 ? <span key={l} className={`lvl-${l}`} style={{ flexGrow: s.byLevel[l] }} /> : null,
+                )}
+              </div>
+              <div className="rc-legend">
+                <span className="lvl-yuksek">{s.byLevel.yuksek} yüksek</span>
+                <span className="lvl-orta">{s.byLevel.orta} orta</span>
+                <span className="lvl-dusuk">{s.byLevel.dusuk} düşük</span>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="rc-sum-block">
+          <span className="rc-sum-label">Dikkat isteyen tutar</span>
+          <span className="rc-sum-value num">{tl0(s.grossAtRisk)}</span>
+          <span className="subtle">Orta ya da yüksek riskli ve itirazlı siparişlerde</span>
+        </div>
+        <div className="rc-sum-block">
+          <span className="rc-sum-label">Dikkat isteyen satıcı</span>
+          <span className="rc-sum-value num">{s.sellersWithSignals}</span>
+          <span className="subtle">İade, gecikme, belge, kaçak ya da itiraz sinyali olan</span>
+        </div>
       </div>
 
       <section className="stack">
