@@ -328,6 +328,20 @@ Vadeli ödemeyi bir finansman ortağı (banka/faktoring) karşılar; satıcıya 
 1. **Alıcı öder mi?** Gerçek geri ödeme verisi olmadığı için model değil, açık kurallar (`policy.ts`): kimliği doğrulanmış firmaya 25.000 TL başlangıç limiti, son 12 ayda tamamlanan sipariş hacminin yarısı eklenir (üst sınır 1.000.000 TL); her itiraz limiti %20, ödenmeden süresi dolan her ödeme %25 düşürür, 3 ödenmeyen ödemede vadeli alım kapanır. 60 gün için 3, 90 gün için 6 tamamlanmış sipariş gerekir. Vade farkı örnek aylık %3,5. Sayılar finansman ortağıyla ayarlanacak varsayımlardır.
 2. **Sipariş sorunlu biter mi?** Sepetteki her satıcı siparişi risk skoruyla puanlanır (en büyük kalem; rıza varsa alıcının o satıcıyla son sohbeti). Yüksek riskli sipariş peşin ödenir, orta riskli sepette en fazla 30 gün açılır. Gerekçe: iade/itirazla biten siparişte alıcı vadesinde ödemeyi durdurur, finansman anlaşmazlığa döner. Kart riski düşürecek adımları da gösterir (ör. ölçüyü yazılı teyit ettirmek).
 
+## Belge sahteciliği kontrolü
+
+Belge AI kontrolü belgeyi firmanın kendi profiliyle karşılaştırır (unvan, süre, kapsam, kapasite). Sahtecilik kontrolü (`apps/api/src/modules/docs/fraud.ts`) belgenin kendisine ve platformdaki diğer belgelere bakar:
+
+- **Aynı dosya başka firmada:** dosyanın SHA-256 özeti başka bir firmanın belgesinde de varsa.
+- **Aynı belge numarası başka firmada:** aynı türde, numarası (boşluk ve tireler atılarak) aynı olan belge başka firmada kayıtlıysa.
+- **Düzenleyen kuruluş:** bilinen belgelendirme kuruluşları listesinde değilse uyarı. Liste elle tutulur; TÜRKAK veya kuruluş sicillerine henüz bağlanmıyor.
+- **Geçerlilik süresi:** belge türü için olağan süreden uzunsa uyarı (ör. ISO 9001 ve 14001 için 3 yıl).
+- **Düzenleme izi:** yüklenen görselin meta verisinde Photoshop, GIMP, Canva gibi bir program izi varsa uyarı.
+
+Aynı dosya ya da numara iki firmada varsa, sonradan yükleyen "sahtecilik şüphesi yüksek", önce yükleyen "incelenmeli" olur. Yüksek şüpheli belge güven skoruna ve doğrulanmış belgelere sayılmaz; alıcı yalnızca belgenin incelemede olduğunu görür. Satıcı diğer firmanın adını görmez. Operasyon ekibi şüpheli belgeleri ve hangi firmalarla çakıştığını Yönetim paneli → Belge sahteciliği sekmesinde (`GET /admin/doc-fraud`) görür.
+
+Demo verisinde Ümraniye Kilit'in CE belgesi profiliyle tutarlı görünür, ama numarası Konya Bağlantı'nın CE belgesiyle aynıdır, kuruluşu tanınmaz, geçerliliği 7 yıldır ve dosyada Photoshop izi vardır (kurgusal kayıt). Gömülü demo veritabanı bu sürümle bir kez yeniden yüklenir.
+
 ## KVKK ve izinler
 
 Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:

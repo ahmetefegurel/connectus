@@ -11,6 +11,10 @@ import { checkConsistency } from "../match/consistency";
 import { effectiveCapability } from "../match/load";
 import { DEMO_DOCS } from "./demo-docs";
 import { DocExtract } from "./extract-schema";
+import { editingSoftware, withFraud, type FraudResult } from "./fraud";
+
+/** Satıcı diğer firmaların kim olduğunu görmez; yalnızca kural sonuçlarını görür. */
+const sellerView = <T extends { fraud: FraudResult }>({ fraud, ...d }: T) => ({ ...d, fraud: { level: fraud.level, rules: fraud.rules, summary: fraud.summary } });
 
 export const DOC_LABEL: Record<string, string> = {
   ISO_9001: "ISO 9001 belgesi",
@@ -117,11 +121,13 @@ export async function analyzeDocument(db: DbOrTx, llm: Llm | null, orgId: string
   const docSource = source === "model" ? "model" : demo ? "kayit" : "ocr";
   const [row] = await db
     .insert(orgAiDocuments)
-    .values({ orgId, fileName: file.name.slice(0, 120), sha256: sha, docType: extract.docType, extract, consistency, source: docSource })
+    .values({ orgId, fileName: file.name.slice(0, 120), sha256: sha, docType: extract.docType, extract, consistency: { ...consistency, forensics: { software: editingSoftware(buf) } }, source: docSource })
     .returning();
-  return { document: row!, source: docSource, modelError: source === "kural" ? (error ?? null) : null };
+  const [document] = (await withFraud(db, [row!])).map(sellerView);
+  return { document: document!, source: docSource, modelError: source === "kural" ? (error ?? null) : null };
 }
 
 export async function listDocuments(db: DbOrTx, orgId: string) {
-  return db.select().from(orgAiDocuments).where(eq(orgAiDocuments.orgId, orgId)).orderBy(desc(orgAiDocuments.createdAt));
+  const rows = await db.select().from(orgAiDocuments).where(eq(orgAiDocuments.orgId, orgId)).orderBy(desc(orgAiDocuments.createdAt));
+  return (await withFraud(db, rows)).map(sellerView);
 }

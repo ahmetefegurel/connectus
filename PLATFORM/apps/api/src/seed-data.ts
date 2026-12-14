@@ -315,8 +315,9 @@ export async function seed(db: Db) {
     ["masko", "ISO_9001", "Ofis mobilyası üretimi", "Bureau Veritas", null],
     ["konya", "ISO_9001", "Vida, cıvata ve somun üretimi", "TSE", null],
     ["kilit", "TSE", "Kapı kilidi ve kapı kolu", "TSE", null],
+    ["konya", "CE", "Vida, cıvata ve bağlantı elemanları", "TÜV Austria", null],
   ];
-  for (const [key, docType, scope, issuer, cap] of DOCS) {
+  for (const [i, [key, docType, scope, issuer, cap]] of DOCS.entries()) {
     const orgId = sid[key];
     if (!orgId) continue;
     const legal = (await db.query.organizations.findFirst({ where: eq(organizations.id, orgId) }))!.legalName;
@@ -341,8 +342,47 @@ export async function seed(db: Db) {
       fileName: `${docType.toLowerCase()}-belgesi.png`,
       sha256: createHash("sha256").update(`${key}-${docType}`).digest("hex"),
       docType,
-      extract: { docType, companyName: legal, documentNo: `${docType}-2026-${100 + legal.length}`, validUntil, scope, monthlyCapacity: cap, legibility: "iyi", issuer, embeddedInstructions: false },
+      extract: { docType, companyName: legal, documentNo: `${docType}-2026-${String(4100 + i * 37)}`, validUntil, scope, monthlyCapacity: cap, legibility: "iyi", issuer, embeddedInstructions: false },
       consistency: { verdict: "tutarli", passRate: 1, rules },
+      source: "demo",
+    });
+  }
+
+  // ── Sahtecilik demosu: Ümraniye Kilit'in CE belgesi kendi profiliyle tutarlı görünüyor, ama numarası Konya Bağlantı'nın CE belgesiyle
+  // aynı, düzenleyen kuruluş tanınmıyor, geçerliliği 7 yıl ve dosya Photoshop'ta kaydedilmiş. Belge sahteciliği kuralları (modules/docs/fraud.ts) bunu yakalar,
+  // belge doğrulanmış sayılmaz. Kurgusal veridir.
+  if (sid.kilit && sid.konya) {
+    const konyaCeNo = `CE-2026-${String(4100 + (DOCS.length - 1) * 37)}`;
+    const legal = (await db.query.organizations.findFirst({ where: eq(organizations.id, sid.kilit) }))!.legalName;
+    await db.insert(orgAiDocuments).values({
+      orgId: sid.kilit,
+      fileName: "ce-uygunluk-belgesi.jpg",
+      sha256: createHash("sha256").update("kilit-CE-kopya").digest("hex"),
+      docType: "CE",
+      extract: {
+        docType: "CE",
+        companyName: legal,
+        documentNo: konyaCeNo.replace(/-/g, " "),
+        validUntil: new Date(now.getTime() + 7 * 365 * 86_400_000).toISOString().slice(0, 10),
+        scope: "Kapı kilidi, barel ve kapı kolu",
+        monthlyCapacity: null,
+        legibility: "iyi",
+        issuer: "Global Kalite Belgelendirme Ltd.",
+        embeddedInstructions: false,
+      },
+      consistency: {
+        verdict: "tutarli",
+        passRate: 1,
+        rules: [
+          { key: "okunabilirlik", label: "Belge okunabilir", detail: "Net" },
+          { key: "unvan", label: "Unvan profil ile aynı", detail: "Eşleşiyor" },
+          { key: "gecerlilik", label: "Belge geçerli", detail: "Geçerli" },
+          { key: "kapsam", label: "Kapsam ürünleri içeriyor", detail: "Kapsıyor: Kapı kilidi, barel ve kapı kolu" },
+          { key: "beyan", label: "Beyan edilen sertifikayla aynı", detail: "Profilde beyan edilmiş" },
+          { key: "talimat", label: "Belgede yönlendirici metin yok", detail: "Yok" },
+        ].map((r) => ({ ...r, status: "gecti" })),
+        forensics: { software: "Adobe Photoshop" },
+      },
       source: "demo",
     });
   }
