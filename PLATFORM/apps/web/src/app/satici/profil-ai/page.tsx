@@ -34,8 +34,9 @@ interface Doc {
   id: string;
   fileName: string;
   docType: string;
-  extract: { companyName?: string | null; validUntil?: string | null; scope?: string | null; monthlyCapacity?: number | null; documentNo?: string | null; embeddedInstructions?: boolean };
+  extract: { companyName?: string | null; validUntil?: string | null; scope?: string | null; monthlyCapacity?: number | null; documentNo?: string | null; issuer?: string | null; embeddedInstructions?: boolean };
   consistency: { verdict: string; passRate: number; rules: { key: string; label: string; status: string; detail: string }[] };
+  fraud?: { level: "temiz" | "supheli" | "yuksek"; summary: string; rules: { key: string; label: string; status: string; detail: string }[] };
   source: string;
   createdAt: string;
 }
@@ -44,6 +45,30 @@ const DOC_LABEL: Record<string, string> = {
   ISO_9001: "ISO 9001 belgesi", CE: "CE belgesi", TSE: "TSE belgesi", FSC: "FSC sertifikası", E1: "E1 emisyon belgesi",
   ISO_14001: "ISO 14001 belgesi", KAPASITE_RAPORU: "Kapasite raporu", VERGI_LEVHASI: "Vergi levhası", DIGER: "Diğer belge",
 };
+const FRAUD: Record<string, { label: string; tone: string; note: string }> = {
+  temiz: { label: "Sahtecilik işareti yok", tone: "badge-ok", note: "" },
+  supheli: { label: "İncelenmeli", tone: "badge-warn", note: "Operasyon ekibi belgeye bakacak; asıl belgenin taramasını hazır tutun." },
+  yuksek: {
+    label: "Sahtecilik şüphesi",
+    tone: "badge-danger",
+    note: "Bu belge güven skorunuza ve doğrulanmış belgelerinize sayılmıyor. Belge sizinse operasyon ekibine asıl belgeyle ulaşın.",
+  },
+};
+
+function FraudPanel({ fraud }: { fraud: NonNullable<Doc["fraud"]> }) {
+  const f = FRAUD[fraud.level]!;
+  return (
+    <div className="fraud-panel">
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <span className="eyebrow">Sahtecilik kontrolü</span>
+        <span className={`badge ${f.tone}`}>{f.label}</span>
+      </div>
+      <RuleList rules={fraud.rules.filter((r) => r.status !== "uygulanmaz")} />
+      {f.note && <div className="subtle" style={{ marginTop: 4 }}>{f.note}</div>}
+    </div>
+  );
+}
+
 const VERDICT: Record<string, { label: string; tone: string }> = {
   tutarli: { label: "Tutarlı", tone: "badge-ok" },
   tutarsiz: { label: "Tutarsız", tone: "badge-danger" },
@@ -209,6 +234,8 @@ export default function ProfileAi() {
             <p className="subtle" style={{ margin: 0 }}>
               AI belgeden unvan, belge no, geçerlilik, kapsam ve kapasiteyi okur. Karar kodda verilir: unvan profille aynı mı, süresi geçerli mi,
               kapsam ürünlerinizi içeriyor mu, kapasite beyanla ±%20 uyumlu mu. Belgeye yazılmış “onayla” gibi talimatlar yok sayılır.
+              Sahtecilik kontrolü de belgenin başka bir firmada kullanılıp kullanılmadığına, düzenleyen kuruluşa, geçerlilik süresine ve
+              dosyada düzenleme programı izine bakar.
             </p>
             <div className="subtle">
               Örnek belgeler (Öztürk Ahşap): <a href="/ornek-belgeler/1-e1-belgesi-ozturk.png" download>E1 belgesi</a> ·{" "}
@@ -220,6 +247,7 @@ export default function ProfileAi() {
                 <strong>{DOC_LABEL[upResult.doc.docType] ?? upResult.doc.docType}: {VERDICT[upResult.doc.consistency.verdict]?.label}</strong>
                 {upResult.before != null && upResult.after != null && <> · Güven skoru {upResult.before} → <strong>{upResult.after}</strong></>}
                 <RuleList rules={upResult.doc.consistency.rules} />
+                {upResult.doc.fraud && <FraudPanel fraud={upResult.doc.fraud} />}
                 <div style={{ marginTop: 6 }}><SourceTag source={upResult.doc.source} what="Belge okuma" /></div>
               </div>
             )}
@@ -229,16 +257,21 @@ export default function ProfileAi() {
                   <details key={d.id} className="card card-flat" style={{ padding: "12px 16px" }}>
                     <summary className="row-between" style={{ cursor: "pointer" }}>
                       <span><strong>{DOC_LABEL[d.docType] ?? d.docType}</strong> <span className="subtle">· {d.fileName} · {fmtDate(d.createdAt)}</span></span>
-                      <span className={`badge ${VERDICT[d.consistency.verdict]?.tone ?? ""}`}>{VERDICT[d.consistency.verdict]?.label ?? d.consistency.verdict}</span>
+                      <span className="row" style={{ gap: 6 }}>
+                        {d.fraud && d.fraud.level !== "temiz" && <span className={`badge ${FRAUD[d.fraud.level]!.tone}`}>{FRAUD[d.fraud.level]!.label}</span>}
+                        <span className={`badge ${VERDICT[d.consistency.verdict]?.tone ?? ""}`}>{VERDICT[d.consistency.verdict]?.label ?? d.consistency.verdict}</span>
+                      </span>
                     </summary>
                     <div className="breakdown" style={{ marginTop: 10 }}>
                       <span className="subtle">Unvan</span><span>{d.extract.companyName ?? "—"}</span>
                       <span className="subtle">Belge no</span><span>{d.extract.documentNo ?? "—"}</span>
+                      <span className="subtle">Düzenleyen</span><span>{d.extract.issuer ?? "—"}</span>
                       <span className="subtle">Geçerlilik</span><span>{d.extract.validUntil ?? "—"}</span>
                       <span className="subtle">Kapsam</span><span>{d.extract.scope ?? "—"}</span>
                       {d.extract.monthlyCapacity != null && <><span className="subtle">Aylık kapasite</span><span>{d.extract.monthlyCapacity.toLocaleString("tr-TR")}</span></>}
                     </div>
                     <RuleList rules={d.consistency.rules} />
+                    {d.fraud && <FraudPanel fraud={d.fraud} />}
                     <SourceTag source={d.source} what="Belge okuma" />
                   </details>
                 ))}

@@ -2,7 +2,8 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { requireOrgType } from "../../app";
-import { disputes, messages, orders, organizations, orgDocuments } from "../../db/schema";
+import { disputes, messages, orders, organizations, orgAiDocuments, orgDocuments } from "../../db/schema";
+import { withFraud } from "../docs/fraud";
 import { audit, badRequest, notFound } from "../../lib/core";
 import { resolveDispute } from "../trade/service";
 
@@ -24,6 +25,37 @@ export async function adminRoutes(app: FastifyInstance) {
       )
       .orderBy(desc(organizations.createdAt));
     return rows;
+  });
+
+  /** Belge sahteciliği kuyruğu: şüpheli ya da yüksek şüpheli AI belgeleri, en riskliler önce. */
+  app.get("/admin/doc-fraud", adminOnly, async () => {
+    const rows = await db
+      .select({ doc: orgAiDocuments, orgName: organizations.legalName })
+      .from(orgAiDocuments)
+      .innerJoin(organizations, eq(organizations.id, orgAiDocuments.orgId))
+      .orderBy(desc(orgAiDocuments.createdAt));
+    const names = new Map(rows.map((r) => [r.doc.orgId, r.orgName]));
+    const docs = await withFraud(db, rows.map((r) => r.doc));
+    const order = { yuksek: 0, supheli: 1, temiz: 2 } as const;
+    const flagged = docs
+      .filter((d) => d.fraud.level !== "temiz")
+      .sort((a, b) => order[a.fraud.level] - order[b.fraud.level])
+      .map((d) => ({
+        id: d.id,
+        orgId: d.orgId,
+        orgName: names.get(d.orgId) ?? "",
+        docType: d.docType,
+        fileName: d.fileName,
+        documentNo: (d.extract.documentNo as string | null) ?? null,
+        issuer: (d.extract.issuer as string | null) ?? null,
+        validUntil: (d.extract.validUntil as string | null) ?? null,
+        verdict: d.consistency.verdict,
+        source: d.source,
+        createdAt: d.createdAt,
+        fraud: { level: d.fraud.level, rules: d.fraud.rules, summary: d.fraud.summary },
+        sharedWith: [...new Set([...d.fraud.peers.sameFile, ...d.fraud.peers.sameNumber])].map((id) => names.get(id) ?? id),
+      }));
+    return { total: docs.length, flagged };
   });
 
   app.get<{ Params: { id: string } }>("/admin/sellers/:id/documents", adminOnly, async (req) =>

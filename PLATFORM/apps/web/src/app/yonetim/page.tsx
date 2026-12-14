@@ -2,10 +2,11 @@
 
 import { DISPUTE_REASON_LABELS, formatTL, tlToKurus, type DisputeReason, type OrderStatus } from "@tedarikhub/shared";
 import { useCallback, useEffect, useState } from "react";
+import { cert, RuleList } from "@/components/connectus";
 import { ErrorBox, RequireRole, StatusBadge } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 
-type Tab = "sellers" | "disputes" | "leakage";
+type Tab = "sellers" | "disputes" | "leakage" | "docfraud";
 
 // ───────────── Satıcı doğrulama ─────────────
 type VerStatus = "PENDING" | "VERIFIED" | "REJECTED";
@@ -314,11 +315,76 @@ function Leakage() {
   );
 }
 
+// ───────────── Belge sahteciliği ─────────────
+interface FraudDoc {
+  id: string;
+  orgName: string;
+  docType: string;
+  fileName: string;
+  documentNo: string | null;
+  issuer: string | null;
+  validUntil: string | null;
+  verdict: string;
+  source: string;
+  createdAt: string;
+  fraud: { level: "supheli" | "yuksek"; summary: string; rules: { key: string; label: string; status: string; detail: string }[] };
+  sharedWith: string[];
+}
+
+function DocFraud() {
+  const [data, setData] = useState<{ total: number; flagged: FraudDoc[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ total: number; flagged: FraudDoc[] }>("/admin/doc-fraud").then(setData).catch((e) => setError(errMsg(e)));
+  }, []);
+  const high = data?.flagged.filter((d) => d.fraud.level === "yuksek").length ?? 0;
+
+  return (
+    <div className="stack">
+      <ErrorBox error={error} />
+      {data && (
+        <p className="subtle" style={{ margin: 0 }}>
+          {data.total} belgeden {data.flagged.length} tanesi işaretli, {high} tanesi yüksek şüpheli. Yüksek şüpheli belge satıcının güven skoruna ve
+          doğrulanmış belgelerine sayılmaz. Kontrol: aynı dosya ya da belge numarası başka firmada var mı, düzenleyen kuruluş tanınıyor mu,
+          geçerlilik süresi olağan mı, dosyada düzenleme programı izi var mı.
+        </p>
+      )}
+      {data && data.flagged.length === 0 && <div className="card empty">İşaretli belge yok.</div>}
+      {data?.flagged.map((d) => (
+        <details key={d.id} className="card" open={d.fraud.level === "yuksek"}>
+          <summary className="row-between" style={{ cursor: "pointer" }}>
+            <span>
+              <strong>{d.orgName}</strong> <span className="subtle">· {cert(d.docType)} · {d.fileName}</span>
+            </span>
+            <span className={`badge ${d.fraud.level === "yuksek" ? "badge-danger" : "badge-warn"}`}>
+              {d.fraud.level === "yuksek" ? "Sahtecilik şüphesi" : "İncelenmeli"}
+            </span>
+          </summary>
+          <div className="breakdown" style={{ marginTop: 10 }}>
+            <span className="subtle">Belge no</span><span className="mono">{d.documentNo ?? "—"}</span>
+            <span className="subtle">Düzenleyen</span><span>{d.issuer ?? "—"}</span>
+            <span className="subtle">Geçerlilik</span><span>{d.validUntil ?? "—"}</span>
+            <span className="subtle">Profil tutarlılığı</span><span>{d.verdict === "tutarli" ? "Tutarlı" : d.verdict === "tutarsiz" ? "Tutarsız" : "İncelenmeli"}</span>
+            {d.sharedWith.length > 0 && (
+              <>
+                <span className="subtle">Aynı belge</span><span>{d.sharedWith.join(", ")}</span>
+              </>
+            )}
+          </div>
+          <RuleList rules={d.fraud.rules.filter((r) => r.status !== "uygulanmaz")} />
+          {d.source === "demo" && <div className="subtle">Kurgusal demo kaydı.</div>}
+        </details>
+      ))}
+    </div>
+  );
+}
+
 // ───────────── Sayfa ─────────────
 const TABS: { key: Tab; label: string }[] = [
   { key: "sellers", label: "Satıcı doğrulama" },
   { key: "disputes", label: "İhtilaflar" },
   { key: "leakage", label: "Kaçak uyarıları" },
+  { key: "docfraud", label: "Belge sahteciliği" },
 ];
 
 function Admin() {
@@ -341,6 +407,7 @@ function Admin() {
       {tab === "sellers" && <Sellers />}
       {tab === "disputes" && <Disputes />}
       {tab === "leakage" && <Leakage />}
+      {tab === "docfraud" && <DocFraud />}
     </div>
   );
 }

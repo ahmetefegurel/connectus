@@ -77,7 +77,7 @@ export interface TrustView {
   parts: { kimlik: number; tutarlilik: number; sertifika: number; doluluk: number };
   verifiedDocs: string[];
   declaredCerts: string[];
-  docs?: { docType: string; verdict: string; validUntil: string | null; source: string }[];
+  docs?: { docType: string; verdict: string; validUntil: string | null; source: string; fraud?: "temiz" | "supheli" | "yuksek" | null }[];
 }
 
 export function TrustCard({ trust, title = "Güven skoru", children }: { trust: TrustView; title?: string; children?: ReactNode }) {
@@ -107,6 +107,14 @@ export function TrustCard({ trust, title = "Güven skoru", children }: { trust: 
         ))}
         {!trust.verifiedDocs.length && !trust.declaredCerts.length && <span className="subtle">Henüz belge yok.</span>}
       </div>
+      {(() => {
+        const held = (trust.docs ?? []).filter((d) => d.fraud === "yuksek");
+        return held.length ? (
+          <div className="subtle">
+            {held.map((d) => cert(d.docType)).join(", ")} {held.length > 1 ? "belgeleri" : "belgesi"} incelemede; doğrulanmış sayılmıyor.
+          </div>
+        ) : null;
+      })()}
       {children}
     </div>
   );

@@ -577,7 +577,9 @@ export const orgAiDocuments = pgTable("org_ai_documents", {
   sha256: text("sha256").notNull(),
   docType: text("doc_type").notNull(),
   extract: jsonb("extract").$type<Record<string, unknown>>().notNull(),
-  consistency: jsonb("consistency").$type<{ verdict: string; passRate: number; rules: { key: string; label: string; status: string; detail: string }[] }>().notNull(),
+  consistency: jsonb("consistency")
+    .$type<{ verdict: string; passRate: number; rules: { key: string; label: string; status: string; detail: string }[]; forensics?: { software: string | null } | null }>()
+    .notNull(),
   /** model | kayit (model yoksa demo belgesinin kayıtlı çıkarımı) */
   source: text("source").notNull().default("model"),
   createdAt: createdAt(),

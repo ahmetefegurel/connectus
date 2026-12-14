@@ -6,8 +6,8 @@ import { llmFromEnv } from "./modules/ai/llm";
 import { seed, syncCatalogPhotos } from "./seed-data";
 import { seedDemoOrders } from "./seed-orders";
 
-// Gömülü demo veritabanı eski katalogla (ör. tekstil/gıda) doluysa bir kez sıfırlanır: demo verisi mobilya ve hırdavattır.
-const SEED_VERSION = "mobilya-hirdavat-1";
+// Gömülü demo veritabanı eski sürüm demo verisiyle (ör. tekstil/gıda kataloğu) doluysa bir kez sıfırlanır.
+const SEED_VERSION = "mobilya-hirdavat-2"; // 2: belge sahteciliği demosu
 if (!config.databaseUrl) {
   const { existsSync, readFileSync, rmSync, mkdirSync, writeFileSync } = await import("node:fs");
   const path = await import("node:path");

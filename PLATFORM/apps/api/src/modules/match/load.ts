@@ -3,12 +3,15 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { categories, organizations, orgAiDocuments, products, type Capability } from "../../db/schema";
 import type { DbOrTx } from "../../lib/core";
+import { withFraud, type FraudLevel, type FraudResult } from "../docs/fraud";
 import { guessHs } from "../hs/hs";
 import { profileCompleteness, trustScore, TRUST_WEIGHTS, type TrustInputs } from "./trust";
 import { certCode, type CertCode, type Manufacturer } from "./types";
 
 type OrgRow = typeof organizations.$inferSelect;
-type DocRow = typeof orgAiDocuments.$inferSelect;
+/** Sahtecilik şüphesi yüksek belge güven skoruna ve doğrulanmış belgelere sayılmaz. */
+type DocRow = typeof orgAiDocuments.$inferSelect & { fraud?: FraudResult };
+const usable = (docs: DocRow[]) => docs.filter((d) => d.fraud?.level !== "yuksek");
 
 /** "Aylık 600 sandalye", "Haftalık 4.000 adet", "Günlük 300 koli" → aylık adet (bilinmiyorsa null) */
 export function parseMonthlyCapacity(text?: string | null): number | null {
@@ -45,7 +48,7 @@ export function effectiveCapability(org: OrgRow, prods: { moqPieces: number; lea
 
 export function trustInputs(org: OrgRow, cap: Capability, docs: DocRow[], today = new Date()): TrustInputs {
   const latest = new Map<string, DocRow>();
-  for (const d of [...docs].sort((a, b) => +b.createdAt - +a.createdAt)) if (!latest.has(d.docType)) latest.set(d.docType, d);
+  for (const d of [...usable(docs)].sort((a, b) => +b.createdAt - +a.createdAt)) if (!latest.has(d.docType)) latest.set(d.docType, d);
   const list = [...latest.values()];
   const consistency = list.length ? list.reduce((s, d) => s + (d.consistency.passRate ?? 0), 0) / list.length : 0;
   const declaredCerts = (cap.sertifikalar ?? []).filter((c) => c !== "DIGER");
@@ -64,7 +67,7 @@ export function trustInputs(org: OrgRow, cap: Capability, docs: DocRow[], today 
 }
 
 export function verifiedDocTypes(docs: DocRow[]): string[] {
-  return [...new Set(docs.filter((d) => d.consistency.verdict === "tutarli").map((d) => d.docType))];
+  return [...new Set(usable(docs).filter((d) => d.consistency.verdict === "tutarli").map((d) => d.docType))];
 }
 
 export interface TrustView {
@@ -73,7 +76,7 @@ export interface TrustView {
   weights: typeof TRUST_WEIGHTS;
   verifiedDocs: string[];
   declaredCerts: CertCode[];
-  docs: { docType: string; verdict: string; validUntil: string | null; source: string; createdAt: Date }[];
+  docs: { docType: string; verdict: string; validUntil: string | null; source: string; createdAt: Date; fraud: FraudLevel | null; fraudSummary: string | null }[];
 }
 
 export function trustView(org: OrgRow, cap: Capability, docs: DocRow[]): TrustView {
@@ -84,7 +87,7 @@ export function trustView(org: OrgRow, cap: Capability, docs: DocRow[]): TrustVi
     weights: TRUST_WEIGHTS,
     verifiedDocs: verifiedDocTypes(docs),
     declaredCerts: (cap.sertifikalar ?? []) as CertCode[],
-    docs: docs.map((d) => ({ docType: d.docType, verdict: d.consistency.verdict, validUntil: (d.extract.validUntil as string | null) ?? null, source: d.source, createdAt: d.createdAt })),
+    docs: docs.map((d) => ({ docType: d.docType, verdict: d.consistency.verdict, validUntil: (d.extract.validUntil as string | null) ?? null, source: d.source, createdAt: d.createdAt, fraud: d.fraud?.level ?? null, fraudSummary: d.fraud && d.fraud.level !== "temiz" ? d.fraud.summary : null })),
   };
 }
 
@@ -153,7 +156,7 @@ export async function loadSellers(db: DbOrTx, opts: { onlyOrgIds?: string[]; que
     .from(products)
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .where(and(inArray(products.sellerOrgId, ids), ne(products.status, "PASSIVE")));
-  const docs = await db.select().from(orgAiDocuments).where(inArray(orgAiDocuments.orgId, ids));
+  const docs = await withFraud(db, await db.select().from(orgAiDocuments).where(inArray(orgAiDocuments.orgId, ids)));
   const q = opts.queryText ? textTokens(opts.queryText) : null;
 
   return orgs.map((org) => {
