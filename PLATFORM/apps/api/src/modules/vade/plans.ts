@@ -12,6 +12,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { AppContext } from "../../app";
 import { orders, organizations, vadePlans } from "../../db/schema";
 import { audit, badRequest, conflict, forbidden, notFound, type DbOrTx } from "../../lib/core";
+import { notifyOrg } from "../notify/service";
 import { OPEN_PLAN, principalLeft } from "./offer";
 import { VADE_POLICY, type VadePolicy } from "./policy";
 
@@ -179,6 +180,10 @@ export async function runVadeCollections(ctx: AppContext, p: VadePolicy = VADE_P
     }
     if (status !== plan.status || reminders.length !== plan.reminders.length) {
       await ctx.db.update(vadePlans).set({ status, reminders }).where(eq(vadePlans.id, plan.id));
+    }
+    // Yeni eklenen hatırlatma alıcının telefonuna da gider (BiP); gönderilemezse kayıt yine planda durur
+    for (const r of reminders.slice(plan.reminders.length)) {
+      await notifyOrg(ctx, plan.buyerOrgId, { kind: r.kind, text: `Al Götür: ${r.text}`, entity: "vade_plan", entityId: plan.id });
     }
   }
   return out;

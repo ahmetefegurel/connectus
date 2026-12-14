@@ -28,6 +28,8 @@ import { riskRoutes } from "./modules/risk/routes";
 import { vadeRoutes } from "./modules/vade/routes";
 import { devRoutes } from "./modules/trade/dev-routes";
 import { demoDevRoutes, impactRoutes } from "./modules/demo/routes";
+import { notifyRoutes } from "./modules/notify/routes";
+import { webhookRoutes } from "./modules/webhooks/routes";
 import { tradeRoutes } from "./modules/trade/routes";
 
 export interface AuthUser {
@@ -139,6 +141,8 @@ export async function buildApp(opts: {
   await app.register(connectusRoutes);
   await app.register(consentRoutes);
   await app.register(impactRoutes);
+  await app.register(notifyRoutes);
+  await app.register(webhookRoutes);
   if (opts.enableDevRoutes) {
     await app.register(devRoutes);
     await app.register(demoDevRoutes);

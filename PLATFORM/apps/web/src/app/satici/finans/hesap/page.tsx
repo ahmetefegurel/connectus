@@ -6,6 +6,7 @@ import { PageHead, useLoad } from "@/components/dashboard";
 import { ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import type { SellerSummary } from "../../types";
+import { PartnerTag } from "@/lib/partners";
 
 /** TR IBAN: TR + 24 hane, mod-97 kontrolü */
 function ibanError(raw: string): string | null {
@@ -73,7 +74,7 @@ export default function PayoutAccount() {
             </div>
           )}
           <p className="subtle">
-            Hakedişler lisanslı ödeme kuruluşu tarafından doğrudan bu IBAN’a gönderilir; para platform hesabından geçmez. IBAN’ın ticari
+            Hakedişler lisanslı ödeme kuruluşu<PartnerTag kind="payment" /> tarafından doğrudan bu IBAN’a gönderilir; para platform hesabından geçmez. IBAN’ın ticari
             unvanınıza ait olması gerekir; unvan–IBAN eşleşmesini banka doğrular.
           </p>
           {s && !s.payoutAccountVerified && (

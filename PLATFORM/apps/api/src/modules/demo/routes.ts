@@ -41,7 +41,7 @@ export async function demoDevRoutes(app: FastifyInstance) {
     return { prepared: await demoPrepared(db), accounts, ...(await demoPointers(db)) };
   });
 
-  app.post("/dev/demo/hazirla", async () => prepareJuryDemo(db));
+  app.post("/dev/demo/hazirla", async () => prepareJuryDemo(db, app.ctx.integrations));
 
   app.post("/dev/demo/giris", async (req) => {
     const { account } = z.object({ account: z.string() }).parse(req.body);

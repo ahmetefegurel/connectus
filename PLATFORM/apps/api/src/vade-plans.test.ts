@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import { createDb, type DbHandle } from "./db/client";
 import { auditLog, ledgerEntries, orders, organizations, products, productVariants, users, vadePlans } from "./db/schema";
-import { mockIntegrations } from "./integrations";
+import { DEV_WEBHOOK_SECRET, mockIntegrations } from "./integrations";
+import { signBody } from "./integrations/signing";
 import { allocateFinanced } from "./modules/vade/offer";
 import { daysToDue, payoff } from "./modules/vade/plans";
 import { buyerLimit, VADE_POLICY } from "./modules/vade/policy";
@@ -181,12 +182,18 @@ describe("vadeli alım uçtan uca", () => {
     expect(start.body.iban).toMatch(/^TR/);
     const amount = start.body.amount;
     expect(start.body.breakdown.lateFee).toBeGreaterThan(0);
-    expect((await call("POST", "/webhooks/finansman", "buyer", { event: "repayment.succeeded", planId: id, amount })).status).toBe(401);
-    const sig = { "x-partner-signature": "mock-partner-secret" };
-    expect((await call("POST", "/webhooks/finansman", "buyer", { event: "repayment.succeeded", planId: id, amount: amount - 1 }, sig)).status).toBe(409);
-    const ok = await call("POST", "/webhooks/finansman", "buyer", { event: "repayment.succeeded", planId: id, amount }, sig);
+    const body = { event: "repayment.succeeded", planId: id, amount };
+    expect((await call("POST", "/webhooks/finansman", "buyer", body)).status).toBe(401);
+    // Eski sabit anahtar artık geçmez: imza gövdenin HMAC'i olmalı
+    expect((await call("POST", "/webhooks/finansman", "buyer", body, { "x-partner-signature": DEV_WEBHOOK_SECRET })).status).toBe(401);
+    const sign = (b: object) => ({ "x-partner-signature": signBody(DEV_WEBHOOK_SECRET, JSON.stringify(b)) });
+    const short = { ...body, amount: amount - 1 };
+    expect((await call("POST", "/webhooks/finansman", "buyer", short, sign(short))).status).toBe(409);
+    // Gövde değişirse eski imza tutmaz
+    expect((await call("POST", "/webhooks/finansman", "buyer", body, sign(short))).status).toBe(401);
+    const ok = await call("POST", "/webhooks/finansman", "buyer", body, sign(body));
     expect(ok.body).toMatchObject({ alreadyProcessed: false, onTime: false });
-    expect((await call("POST", "/webhooks/finansman", "buyer", { event: "repayment.succeeded", planId: id, amount }, sig)).body.alreadyProcessed).toBe(true);
+    expect((await call("POST", "/webhooks/finansman", "buyer", body, sign(body))).body.alreadyProcessed).toBe(true);
     const s = (await plans()).body.summary;
     expect(s).toMatchObject({ open: 0, paidLate: 1 });
     const offer = (await call("POST", "/vade/teklif", "buyer", { items: [await cartLine("mh-kayseri-teker")] })).body;

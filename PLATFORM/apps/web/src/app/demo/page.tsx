@@ -107,6 +107,15 @@ const STEPS: Step[] = [
   {
     account: "operasyon",
     role: "Operasyon",
+    title: "Telefon bildirimleri",
+    show: "Satıcıya “ödeme emanette, kargoya ver”, alıcıya vade başlangıcı, vadeye 7 ve 1 gün kala ve gecikmede mesaj. Telefonu kayıtlı olmayan firma ayrıca listelenir.",
+    say: "Atölye ustası panele girmese de hatırlatma cebine gelir; Turkcell profilinde kanal BiP.",
+    target: () => "/yonetim/bildirimler",
+    needsPrepared: true,
+  },
+  {
+    account: "operasyon",
+    role: "Operasyon",
     title: "Etki ölçümü",
     show: "Her korumanın bu kurulumda ne yaptığı, kendi kaydından sayılmış hâli ve pilotta ölçülecekler.",
     say: "Tahmini kazanç yazmıyoruz; neyin kanıtlandığını ve pilotta neyi ölçeceğimizi açıkça söylüyoruz.",

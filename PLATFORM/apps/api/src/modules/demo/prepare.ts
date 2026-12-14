@@ -7,14 +7,14 @@ import { and, asc, desc, eq, gte } from "drizzle-orm";
 import { buildApp } from "../../app";
 import type { Db } from "../../db/client";
 import { auditLog, checkouts, conversations, organizations, products, productVariants, users, vadePlans } from "../../db/schema";
-import { mockIntegrations } from "../../integrations";
+import { mockIntegrations, type Integrations } from "../../integrations";
 import { audit, hashPassword } from "../../lib/core";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "../../seed-data";
 import { handleRepayment, payoff, runVadeCollections } from "../vade/plans";
 
 export const DEMO_PREPARED = "DEMO_SCENARIO_PREPARED";
 /** Vadesi geçmiş alıcı örneği: yorum geçmişi olan kurgusal kafe (tohumdaki firma) */
-export const DEMO_LATE_BUYER = { email: "kafe-bahar@tedarikhub.test", fullName: "Bahar Aksoy", org: "Kafe Bahar" };
+export const DEMO_LATE_BUYER = { email: "kafe-bahar@tedarikhub.test", fullName: "Bahar Aksoy", org: "Kafe Bahar", phone: "05000000102" };
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -31,7 +31,7 @@ async function ensureLateBuyer(db: Db) {
   if (!org) return null;
   const [u] = await db
     .insert(users)
-    .values({ orgId: org.id, email: DEMO_LATE_BUYER.email, passwordHash: await hashPassword(DEMO_PASSWORD), fullName: DEMO_LATE_BUYER.fullName, role: "OWNER", kvkkConsentAt: new Date() })
+    .values({ orgId: org.id, email: DEMO_LATE_BUYER.email, passwordHash: await hashPassword(DEMO_PASSWORD), fullName: DEMO_LATE_BUYER.fullName, phone: DEMO_LATE_BUYER.phone, role: "OWNER", kvkkConsentAt: new Date() })
     .returning();
   return u!;
 }
@@ -43,12 +43,13 @@ interface Made {
   dueDate: Date;
 }
 
-export async function prepareJuryDemo(db: Db) {
+/** `integrations`: çalışan uygulamanınki (ör. Turkcell profili), böylece demo ödemeleri, vadeler ve bildirimler aynı adaptörlerden geçer */
+export async function prepareJuryDemo(db: Db, integrations: Integrations = mockIntegrations()) {
   if (await demoPrepared(db)) return { alreadyPrepared: true, plans: 0 };
   const lateBuyer = await ensureLateBuyer(db);
   const real = Date.now();
   let now = new Date(real);
-  const app = await buildApp({ db, integrations: mockIntegrations(), jwtSecret: "demo-prepare", clock: { now: () => now }, enableDevRoutes: true });
+  const app = await buildApp({ db, integrations, jwtSecret: "demo-prepare", clock: { now: () => now }, enableDevRoutes: true });
   const tokens = new Map<string, string>();
   const call = async (method: "GET" | "POST", url: string, who?: string, payload?: unknown) => {
     const res = await app.inject({ method, url, payload: payload as object | undefined, headers: who ? { authorization: `Bearer ${tokens.get(who)}` } : {} });

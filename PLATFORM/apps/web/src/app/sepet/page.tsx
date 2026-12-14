@@ -8,6 +8,7 @@ import { ErrorBox } from "@/components/ui";
 import { VadeOfferCard, type VadeChoice } from "@/components/vade";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, useCart, type CartLine } from "@/lib/store";
+import { PartnerTag } from "@/lib/partners";
 
 interface Quote {
   sellers: {
@@ -220,7 +221,7 @@ export default function CartPage() {
               <input type="radio" checked={method === "BANK_TRANSFER"} onChange={() => setMethod("BANK_TRANSFER")} />
               <span>
                 <strong>Havale / EFT</strong>
-                <div className="subtle">Ödeme kuruluşunun size özel havuz IBAN’ına. Ek ücret yok.</div>
+                <div className="subtle">Ödeme kuruluşunun<PartnerTag kind="payment" /> size özel havuz IBAN’ına. Ek ücret yok.</div>
               </span>
             </label>
             <label className={`option ${method === "CARD" ? "selected" : ""}`}>
@@ -304,7 +305,7 @@ export default function CartPage() {
             </button>
             {!addrValid && <div className="subtle">Teslimat adresini doldurun.</div>}
             <div className="subtle">
-              Ödemeniz lisanslı ödeme kuruluşunda bloke tutulur, teslim onayınızdan sonra satıcıya aktarılır. Satıcı faturası
+              Ödemeniz lisanslı ödeme kuruluşunda<PartnerTag kind="payment" /> bloke tutulur, teslim onayınızdan sonra satıcıya aktarılır. Satıcı faturası
               e-Fatura/e-Arşiv olarak kesilir.
             </div>
           </div>

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { fmtDate, Kpi, PageHead, PAYMENT_METHOD_LABELS, useLoad } from "@/components/dashboard";
 import { ErrorBox } from "@/components/ui";
 import type { BuyerSummary, BuyerTx } from "../types";
+import { PartnerTag } from "@/lib/partners";
 
 const PAGE = 15;
 const PAY_STATUS: Record<string, { label: string; tone: string }> = {
@@ -42,7 +43,7 @@ export default function BuyerPayments() {
       <div className="card stack">
         <div className="eyebrow">Ödeme nasıl işler?</div>
         <div className="steps-h">
-          <div><span className="eyebrow">1 · Ödeme</span>Kart, ticari kart taksiti veya havale ile ödersiniz. Para platforma değil, lisanslı ödeme kuruluşundaki hesaba gider.</div>
+          <div><span className="eyebrow">1 · Ödeme</span>Kart, ticari kart taksiti veya havale ile ödersiniz. Para platforma değil, lisanslı ödeme kuruluşundaki<PartnerTag kind="payment" /> hesaba gider.</div>
           <div><span className="eyebrow">2 · Kargo</span>Satıcı e-Fatura/e-Arşiv faturasını keser ve kargolar. Faturasız sipariş kargolanamaz.</div>
           <div><span className="eyebrow">3 · Kontrol</span>Teslimattan sonra satıcının seviyesine göre 48 saat ile 7 gün arası kontrol süreniz olur. Eksik, yanlış veya kusurlu üründe itiraz açarsınız.</div>
           <div><span className="eyebrow">4 · Aktarım</span>Onay verdiğinizde ya da süre dolduğunda ödeme satıcıya aktarılır. İtirazda yalnızca itiraz edilen tutar blokede kalır.</div>

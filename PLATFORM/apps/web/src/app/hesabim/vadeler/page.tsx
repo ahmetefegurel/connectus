@@ -8,6 +8,7 @@ import { fmtDate, Kpi, PageHead, useLoad } from "@/components/dashboard";
 import { ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { dueText, PLAN_TONE, type BuyerVade, type Repayment, type VadePlan } from "@/lib/vade";
+import { PartnerTag, partnerName, usePartners } from "@/lib/partners";
 
 function PlanCard({ p, canSimulate, onPaid, fresh }: { p: VadePlan; canSimulate: boolean; onPaid: () => void; fresh: boolean }) {
   const [rep, setRep] = useState<Repayment | null>(null);
@@ -119,7 +120,7 @@ function PlanCard({ p, canSimulate, onPaid, fresh }: { p: VadePlan; canSimulate:
       )}
       {rep && (
         <div className="vade-iban">
-          <div className="subtle">Finansman ortağının size özel IBAN’ı · bugün için geçerli tutar</div>
+          <div className="subtle">Finansman ortağının<PartnerTag kind="financing" /> size özel IBAN’ı · bugün için geçerli tutar</div>
           <div className="num vade-iban-no">{rep.iban}</div>
           <div>
             Tutar: <strong className="num">{formatTL(rep.amount)}</strong>
@@ -144,10 +145,17 @@ function PlanCard({ p, canSimulate, onPaid, fresh }: { p: VadePlan; canSimulate:
               </li>
             ))}
           </ul>
+          <ChannelNote />
         </details>
       )}
     </article>
   );
+}
+
+/** Hatırlatmaların telefona hangi kanaldan gittiği (Turkcell profilinde BiP) */
+function ChannelNote() {
+  const ch = partnerName(usePartners(), "notifier");
+  return ch ? <p className="subtle" style={{ margin: "6px 0 0" }}>Hatırlatmalar {ch} mesajı olarak firmanızın kayıtlı cep telefonuna da gönderilir.</p> : null;
 }
 
 function BuyerVadePage() {
@@ -159,7 +167,7 @@ function BuyerVadePage() {
     <div className="stack-lg">
       <PageHead eyebrow="Firmam · Finans" title="Vadeli" accent="alımlarım" />
       <ErrorBox error={error} />
-      {fresh && <div className="alert alert-ok">Siparişiniz vadeli olarak oluşturuldu. Satıcıya ödemeyi finansman ortağı yaptı; siz aşağıdaki tarihe kadar ödersiniz.</div>}
+      {fresh && <div className="alert alert-ok">Siparişiniz vadeli olarak oluşturuldu. Satıcıya ödemeyi finansman ortağı<PartnerTag kind="financing" /> yaptı; siz aşağıdaki tarihe kadar ödersiniz.</div>}
 
       <div className="kpi-grid">
         <Kpi label="Açık vadeli borç" value={s ? formatTL(s.outstanding) : "…"} hint={s ? `${s.open} açık vade` : undefined} accent />
@@ -205,7 +213,7 @@ function BuyerVadePage() {
           <div className="eyebrow">Vadeli alım nasıl işler?</div>
           <div className="steps-h">
             <div>
-              <span className="eyebrow">1 · Sipariş</span>Sepette vadeyi seçersiniz. Vadeye alınan kısmı finansman ortağı satıcıya hemen öder, sipariş peşin alınmış gibi ilerler.
+              <span className="eyebrow">1 · Sipariş</span>Sepette vadeyi seçersiniz. Vadeye alınan kısmı finansman ortağı<PartnerTag kind="financing" /> satıcıya hemen öder, sipariş peşin alınmış gibi ilerler.
             </div>
             <div>
               <span className="eyebrow">2 · Hatırlatma</span>Vadeden 7 gün ve 1 gün önce, vade günü ve gecikmede hatırlatma alırsınız.
