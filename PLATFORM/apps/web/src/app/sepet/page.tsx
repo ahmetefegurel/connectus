@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorBox } from "@/components/ui";
+import { VadeOfferCard } from "@/components/vade";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, useCart, type CartLine } from "@/lib/store";
 
@@ -149,6 +150,8 @@ export default function CartPage() {
             </div>
           );
         })}
+
+        {isBuyer && <VadeOfferCard items={items} />}
 
         {isBuyer && (
           <div className="card">

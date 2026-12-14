@@ -682,6 +682,17 @@ td.r, th.r { text-align: right; }
 .risk-form label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-3); }
 .risk-form input { width: 110px; padding: 6px 10px; font-size: 14px; }
 button.badge { border: 0; cursor: pointer; font-family: inherit; }
+/* Vadeli alım teklifi */
+.vade-card { display: grid; gap: 10px; }
+.vade-head { margin: 0; font-size: 15px; }
+.vade-terms { display: grid; gap: 8px; }
+.option.disabled { opacity: 0.6; cursor: default; }
+.vade-sub { margin-top: 6px; }
+.vade-orders { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.vade-orders li { padding: 10px 12px; border-radius: 12px; background: var(--paper-2); display: grid; gap: 4px; }
+.vade-reasons { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink-2); }
+.vade-reasons li.artirir { color: var(--ok); }
+.vade-reasons li.azaltir { color: var(--danger); }
 @media (max-width: 960px) {
   .mt-layout { grid-template-columns: minmax(0, 1fr); }
   .mt-side { position: static; }
