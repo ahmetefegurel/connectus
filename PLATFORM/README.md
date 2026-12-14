@@ -342,6 +342,17 @@ Aynı dosya ya da numara iki firmada varsa, sonradan yükleyen "sahtecilik şüp
 
 Demo verisinde Ümraniye Kilit'in CE belgesi profiliyle tutarlı görünür, ama numarası Konya Bağlantı'nın CE belgesiyle aynıdır, kuruluşu tanınmaz, geçerliliği 7 yıldır ve dosyada Photoshop izi vardır (kurgusal kayıt). Gömülü demo veritabanı bu sürümle bir kez yeniden yüklenir.
 
+## Risk merkezi (yönetim paneli)
+
+Operasyon ekibinin (`ops@tedarikhub.test`) yönetim panelinde ilk sekme. `GET /admin/risk-merkezi` yalnızca platform hesabına açık ve yeni bir skor üretmez; ayrı çalışan sinyalleri tek sayfada toplar, her satırın nedeni kendi modülünden gelir:
+
+- **Açık siparişler:** ödeme bekleyen, emanette, kargoda, teslim edilmiş ve itirazlı siparişler risk modelinden geçer. Her sipariş verildiği andaki bilgiyle puanlanır (satıcının o güne kadarki geçmişi, ürün ailesi, adet; iki firma da izin verdiyse sipariş öncesi yazışma). İtirazlı siparişler en üstte, sonra risk seviyesi.
+- **Dikkat isteyen satıcılar:** geçmiş iade ve gecikme oranı (en az 10 sonuçlanmış sipariş ve platform ortalamasının 1,5 katı), şüpheli belge, platform dışına çekme mesajı, açık itiraz. Her sinyal ilgili sekmeye bağlanır.
+- **Alıcıların vadeli alım limiti:** vadeli alım teklifiyle aynı kurallar (`buyerLimit`); vade açılmayanlar ve limiti düşürülenler önce.
+- **Model sağlığı:** zaman bölmeli doğrulamada "yüksek" bandın gerçekten daha sorunlu bitip bitmediği.
+
+İlk açılışta risk modeli eğitildiği için birkaç saniye sürer, sonra 5 dakika önbellekte kalır.
+
 ## KVKK ve izinler
 
 Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:
