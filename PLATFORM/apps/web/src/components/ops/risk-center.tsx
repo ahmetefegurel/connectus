@@ -109,64 +109,68 @@ export function RiskCenter() {
         {data.orders.length === 0 ? (
           <div className="card empty">Açık sipariş yok.</div>
         ) : (
-          <div className="rc-table-wrap">
-            <table className="rc-table">
-              <thead>
-                <tr>
-                  <th>Sipariş</th>
-                  <th>Satıcı ve ürün</th>
-                  <th className="num">Tutar</th>
-                  <th>Risk</th>
-                  <th>Neden ve önerilen adım</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.orders.map((o) => (
-                  <tr key={o.id}>
-                    <td>
-                      <div className="mono">{o.orderNo}</div>
-                      <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                        <StatusBadge status={o.status} />
-                        <span className="subtle">{o.ageDays === 0 ? "bugün" : `${o.ageDays} gün önce`}</span>
+          <div className="rc-orders">
+            {data.orders.map((o) => (
+              <article key={o.id} className={`rc-order lvl-${o.risk.level}${o.dispute ? " disputed" : ""}`}>
+                <header className="rc-order-head">
+                  <div className="rc-order-id">
+                    <span className="mono">{o.orderNo}</span>
+                    <StatusBadge status={o.status} />
+                    <span className="subtle">{o.ageDays === 0 ? "bugün" : `${o.ageDays} gün önce`}</span>
+                  </div>
+                  <strong className="rc-order-amount num">{formatTL(o.gross)}</strong>
+                </header>
+
+                <div className="rc-order-body">
+                  <div className="rc-order-who">
+                    <strong>{o.seller}</strong>
+                    <span className="subtle">{o.mainItem}</span>
+                    <span className="subtle">Alıcı: {o.buyer}</span>
+                  </div>
+                  <div className="rc-meter" aria-label={`Risk ${o.risk.levelLabel}, yüzde ${Math.round(o.risk.probability * 100)}`}>
+                    <div className="rc-meter-top">
+                      <span className={`badge ${LEVEL_TONE[o.risk.level]}`}>{o.risk.levelLabel} risk</span>
+                      <span className="rc-meter-pct num">{pctOf(o.risk.probability)}</span>
+                    </div>
+                    <div className="rc-meter-bar">
+                      <span style={{ width: `${Math.max(4, Math.round(o.risk.probability * 100))}%` }} />
+                    </div>
+                    <div className="subtle rc-meter-split">
+                      İade {pctOf(o.risk.iade)} · Gecikme {pctOf(o.risk.gecikme)}
+                    </div>
+                  </div>
+                </div>
+
+                {(o.dispute || o.risk.reasons.length > 0 || o.risk.action) && (
+                  <div className="rc-order-why">
+                    {o.dispute && (
+                      <div className="rc-dispute">
+                        <span>
+                          İtiraz açık: {DISPUTE_REASON_LABELS[o.dispute.reason] ?? o.dispute.reason}, <span className="num">{formatTL(o.dispute.claimedGross)}</span> blokede
+                        </span>
+                        <Link className="link-btn" href="/yonetim/ihtilaflar">
+                          İhtilafa git
+                        </Link>
                       </div>
-                    </td>
-                    <td>
-                      <strong>{o.seller}</strong>
-                      <div className="subtle">{o.mainItem}</div>
-                      <div className="subtle">Alıcı: {o.buyer}</div>
-                    </td>
-                    <td className="num">{formatTL(o.gross)}</td>
-                    <td>
-                      <span className={`badge ${LEVEL_TONE[o.risk.level]}`}>
-                        {o.risk.levelLabel} · {pctOf(o.risk.probability)}
-                      </span>
-                      <div className="subtle rc-heads">
-                        İade {pctOf(o.risk.iade)} · Gecikme {pctOf(o.risk.gecikme)}
+                    )}
+                    {o.risk.reasons.length > 0 && (
+                      <ul className="rc-reasons">
+                        {o.risk.reasons.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {o.risk.action && (
+                      <div className="rc-action">
+                        <span className="rc-action-label">Önerilen adım</span>
+                        {o.risk.action}
                       </div>
-                    </td>
-                    <td>
-                      {o.dispute && (
-                        <div className="rc-dispute">
-                          İtiraz açık: {DISPUTE_REASON_LABELS[o.dispute.reason] ?? o.dispute.reason}, {formatTL(o.dispute.claimedGross)} blokede.{" "}
-                          <Link className="link-btn" href="/yonetim/ihtilaflar">
-                            İhtilafa git
-                          </Link>
-                        </div>
-                      )}
-                      {o.risk.reasons.length > 0 && (
-                        <ul className="rc-reasons">
-                          {o.risk.reasons.map((r) => (
-                            <li key={r}>{r}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {o.risk.action && <div className="rc-action">{o.risk.action}</div>}
-                      {!o.chatUsed && <div className="subtle rc-chat">Yazışma kullanılmadı (sohbet yok ya da izin yok).</div>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    )}
+                  </div>
+                )}
+                {!o.chatUsed && <div className="subtle rc-chat">Sipariş öncesi yazışma hesaba katılmadı (sohbet yok ya da izin verilmedi).</div>}
+              </article>
+            ))}
           </div>
         )}
       </section>
@@ -215,40 +219,32 @@ export function RiskCenter() {
           riskli sipariş vadeye alınmaz, orta riskli en fazla 30 gün.
         </p>
         {buyersShown.length > 0 && (
-          <div className="rc-table-wrap">
-            <table className="rc-table">
-              <thead>
-                <tr>
-                  <th>Alıcı</th>
-                  <th className="num">Limit</th>
-                  <th>Neden</th>
-                </tr>
-              </thead>
-              <tbody>
-                {buyersShown.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      <strong>{b.name}</strong>
-                    </td>
-                    <td className="num">{b.eligible ? formatTL(b.limit) : <span className="badge badge-danger">Kapalı</span>}</td>
-                    <td>
-                      {b.blocker ? (
-                        b.blocker
-                      ) : b.reasons.length ? (
-                        <ul className="rc-reasons">
-                          {b.reasons.map((r) => (
-                            <li key={r}>{r}</li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <span className="subtle">Başlangıç limiti, henüz sipariş geçmişi yok.</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="rc-buyers card">
+            {buyersShown.map((b) => (
+              <li key={b.id}>
+                <div className="rc-buyer-name">
+                  <strong>{b.name}</strong>
+                  {b.blocker ? (
+                    <span className="subtle">{b.blocker}</span>
+                  ) : b.reasons.length ? (
+                    <span className="subtle">{b.reasons.join(" ")}</span>
+                  ) : (
+                    <span className="subtle">Başlangıç limiti, henüz sipariş geçmişi yok.</span>
+                  )}
+                </div>
+                <div className="rc-buyer-limit">
+                  {b.eligible ? (
+                    <>
+                      <span className="subtle">Vade limiti</span>
+                      <strong className="num">{formatTL(b.limit)}</strong>
+                    </>
+                  ) : (
+                    <span className="badge badge-danger">Vade kapalı</span>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
         {rest.length > 0 && (
           <button className="link-btn" style={{ alignSelf: "flex-start" }} onClick={() => setAllBuyers((v) => !v)}>
