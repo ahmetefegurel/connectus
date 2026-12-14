@@ -27,6 +27,7 @@ import { karneRoutes } from "./modules/karne/routes";
 import { riskRoutes } from "./modules/risk/routes";
 import { vadeRoutes } from "./modules/vade/routes";
 import { devRoutes } from "./modules/trade/dev-routes";
+import { demoDevRoutes, impactRoutes } from "./modules/demo/routes";
 import { tradeRoutes } from "./modules/trade/routes";
 
 export interface AuthUser {
@@ -137,7 +138,11 @@ export async function buildApp(opts: {
   await app.register(membershipRoutes);
   await app.register(connectusRoutes);
   await app.register(consentRoutes);
-  if (opts.enableDevRoutes) await app.register(devRoutes);
+  await app.register(impactRoutes);
+  if (opts.enableDevRoutes) {
+    await app.register(devRoutes);
+    await app.register(demoDevRoutes);
+  }
 
   return app;
 }

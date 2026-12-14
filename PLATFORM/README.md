@@ -405,6 +405,17 @@ Adaptör: `apps/api/src/integrations/camara.ts`. `OPERATOR_API_BASE` (ve `OPERAT
 
 Geliştirme modunda operatör sayfasındaki "Demo: SIM değişti say" düğmesi herhangi bir hattı anında yüksek riske çeker (`POST /admin/operator/simule`, prod'da 404). Testler: `apps/api/src/operator.test.ts`.
 
+## Jüri demosu ve etki ölçümü
+
+Yerelde `http://localhost:3000/demo` açılır (yalnızca API geliştirme modunda, `ENABLE_DEV_ROUTES`):
+
+1. **Demo verisini hazırla** düğmesi gerçek API akışıyla, geçmiş tarihli üç vadeli alım kurar: zamanında erken ödenmiş, vadesine 5 gün kalmış ve 11 gün gecikmiş (yeni demo alıcısı Kafe Bahar). Hatırlatma geçmişi takip işinin tarih sırasıyla çalıştırılmasıyla oluşur. Ayrıca Kerem ile satıcı arasında, satıcının ödemeyi platform dışına çekmeye çalıştığı örnek bir sohbet açar. Bir kez çalışır (`DEMO_SCENARIO_PREPARED` denetim kaydı).
+2. On adımlık senaryo: her adım ilgili kurgusal demo hesabına şifresiz geçer ve doğru ekranı açar (sepet, vadeler, sohbet, gecikmiş borç, IBAN değişikliğinin SIM sinyaliyle durması, risk merkezi, sahte belge, operatör sinyalleri, vade portföyü, etki ölçümü). Her adımda gösterilecek şey ve jüriye söylenecek tek cümle yazılıdır.
+
+Uç noktalar: `GET /dev/demo`, `POST /dev/demo/hazirla`, `POST /dev/demo/giris` (yalnızca sabit demo hesap anahtarları). Üçü de prod'da kayıtlı değildir.
+
+**Etki ölçümü** (`GET /admin/etki`, `/yonetim/etki`, prod'da da açık): güvenli ödeme, risk modeli, belge sahteciliği, operatör sinyali, vadeli alım ve kaçak uyarıları için sayılar kendi kayıtlarından çekilir. Risk modeli sayıları sentetik veride zaman bölmeli doğrulamadandır ve öyle etiketlenir. Tahmini kazanç gösterilmez; gerçek etkinin pilotta nasıl ölçüleceği listelenir.
+
 ## KVKK ve izinler
 
 Kullanıcı yazışmaları ve yapay zekâya gönderilen metinler kişisel veri içerir. Bu yüzden:

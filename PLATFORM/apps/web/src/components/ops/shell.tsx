@@ -41,6 +41,7 @@ const NAV: NavItem[] = [
   { href: "/yonetim/kacak", label: "Kaçak uyarıları", icon: "chat", count: (s) => s.leakage7d },
   { href: "/yonetim/vade", label: "Vadeli alımlar", icon: "wallet", count: (s) => s.vadeLate, urgent: true },
   { href: "/yonetim/operator", label: "Operatör sinyalleri", icon: "lock", count: (s) => s.lineHolds, urgent: true },
+  { href: "/yonetim/etki", label: "Etki ölçümü", icon: "spark" },
 ];
 
 export function OpsShell({ children }: { children: ReactNode }) {

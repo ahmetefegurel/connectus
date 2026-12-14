@@ -1067,3 +1067,9 @@ html .dd-panel { box-shadow: inset 0 1px 0 #fff, 0 28px 60px -24px rgba(40,28,18
 .vade-rem summary { cursor: pointer; font-size: 13.5px; color: var(--ink-2); }
 .vade-rem ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
 .vade-order-note { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--info-tint); font-size: 14px; }
+
+/* Jüri demosu */
+.demo-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.demo-step { display: flex; gap: 16px; align-items: flex-start; padding: 20px; }
+.demo-step-no { flex: none; width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; background: var(--ink); color: var(--paper); font-weight: 600; font-size: 14px; }
+.demo-say { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--paper-2); font-size: 13.5px; color: var(--ink-2); font-style: italic; }
