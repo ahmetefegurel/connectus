@@ -2,8 +2,8 @@
 
 import { formatTL } from "@tedarikhub/shared";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { RiskInputs, RiskValidationPanel, RiskView, toInt, type RiskInput, type RiskResult } from "@/components/risk";
 import { ErrorBox, RequireBuyer } from "@/components/ui";
@@ -430,6 +430,12 @@ function Match() {
       setBusy(false);
     }
   };
+  // Ana sayfadan gelen istek: ?q= varsa eşleştirme kendiliğinden başlar
+  const asked = useSearchParams().get("q")?.trim() ?? "";
+  useEffect(() => {
+    if (asked.length >= 3) void run(asked.slice(0, 500));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim().length >= 3) void run(text.trim());
@@ -546,7 +552,9 @@ function Match() {
 export default function MatchPage() {
   return (
     <RequireBuyer>
-      <Match />
+      <Suspense>
+        <Match />
+      </Suspense>
     </RequireBuyer>
   );
 }

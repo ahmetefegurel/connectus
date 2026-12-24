@@ -1,8 +1,9 @@
 /*
  * Gece modu: <html data-theme="dark">. Seçim localStorage "ag_theme" içinde, ilk boyamadan önce layout'taki betikle uygulanır.
+ * .night: gündüz de koyu kalan yüzeyler (üst çubuk, açılış sahnesi) aynı paleti kullanır.
  * Zemin nötr koyu gri; sarı aynı kalır, siyah yazılı sarı yüzeyler gece de siyah yazılıdır.
  */
-html[data-theme="dark"] {
+html[data-theme="dark"], .night {
   color-scheme: dark;
   --paper: #161819;
   --paper-2: #2a2e30;
@@ -33,6 +34,7 @@ html[data-theme="dark"] {
   --money-tint: #17301f;
   --money-deep: #a6e6be;
 }
+.night { color: var(--ink); --logo-dark: #f2f4f3; --logo-copper: #ffc81a; --logo-ink: #f2f4f3; --logo-accent: #f2f4f3; }
 html[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--ink-3); }
 html[data-theme="dark"] :is(.cover img, .shelf-photo img, .hero-photo > img) { filter: brightness(.92); }
 /* Para ve durum renkleri gece açık tonda: üstündeki yazı koyu olur */

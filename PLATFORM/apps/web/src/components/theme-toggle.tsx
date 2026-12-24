@@ -7,9 +7,9 @@ export const THEME_KEY = "ag_theme";
 
 /**
  * İlk boyamadan önce çalışır (layout <head>), böylece gece modunda sayfa bir an açık renkte yanıp sönmez.
- * Varsayılan gündüz: gece modu yalnızca kullanıcı düğmeye bastıysa açılır (sistem teması demo sırasında sürpriz yapmasın).
+ * Varsayılan gece modu (ürünün asıl görünümü); gündüz yalnızca kullanıcı düğmeye bastıysa açılır. Sistem temasına bakılmaz.
  */
-export const themeBootScript = `(function(){try{document.documentElement.dataset.theme=localStorage.getItem("${THEME_KEY}")==="dark"?"dark":"light";}catch(e){}})();`;
+export const themeBootScript = `(function(){try{document.documentElement.dataset.theme=localStorage.getItem("${THEME_KEY}")==="light"?"light":"dark";}catch(e){}})();`;
 
 /** Üst menüde gece / gündüz düğmesi. Seçim tarayıcıda saklanır. */
 export function ThemeToggle() {

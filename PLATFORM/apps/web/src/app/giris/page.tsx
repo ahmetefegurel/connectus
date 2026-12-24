@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
+import { takeReturn } from "@/lib/donus";
 import { useAuth } from "@/lib/store";
 
 export default function LoginPage() {
@@ -29,7 +30,7 @@ export default function LoginPage() {
           try {
             await login(email, password);
             const me = await api<{ org: { type: string } }>("/me");
-            router.push(me.org.type === "SELLER" ? "/satici/urun-ekle" : me.org.type === "PLATFORM" ? "/yonetim" : "/ajan");
+            router.push(takeReturn(me.org.type) ?? (me.org.type === "SELLER" ? "/satici/urun-ekle" : me.org.type === "PLATFORM" ? "/yonetim" : "/ajan"));
           } catch (err) {
             setError(errMsg(err));
           } finally {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
+import { saveReturn } from "@/lib/donus";
 import { useAuth, useCart, type Me } from "@/lib/store";
 import { AiPanel } from "./ai-panel";
 import { ThemeToggle } from "./theme-toggle";
@@ -57,7 +58,7 @@ export function Header() {
   const cart = nl("/sepet", <>Sepet{lines.length > 0 && <span className="cart-pill num">{lines.length}</span>}</>);
 
   return (
-    <header className="header">
+    <header className="header night">
       <div className="container header-inner">
         <Link href={role === "PLATFORM" ? "/yonetim" : "/"} className="logo" aria-label="Al Götür ana sayfa">
           <Logo />
@@ -175,19 +176,34 @@ export function packLabel(p: { packType: string; assortment?: Record<string, num
   return sharedPackLabel(p);
 }
 
+function LoginGate({ roles }: { roles: Me["org"]["type"][] }) {
+  const [q, setQ] = useState<string | null>(null);
+  useEffect(() => setQ(new URLSearchParams(location.search).get("q")), []);
+  return (
+    <div className="card empty stack login-gate">
+      <h1>{q ? "İsteğin hazır, giriş yapman yeterli." : "Devam etmek için giriş yap."}</h1>
+      {q && <p className="gate-q">{q}</p>}
+      <p>{q ? "Girişten sonra bu istek kendiliğinden çalışır." : "Girişten sonra bu sayfaya dönersin."}</p>
+      <div className="row gate-go">
+        <Link className="btn btn-accent btn-lg" href="/giris" onClick={() => saveReturn(roles)}>
+          Giriş yap
+        </Link>
+        {roles.includes("BUYER") && (
+          <Link className="btn btn-lg" href="/kayit" onClick={() => saveReturn(roles)}>
+            Hesap aç
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function RequireRole({ roles, children }: { roles: Me["org"]["type"][]; children: ReactNode }) {
   const { me, loading } = useAuth();
   if (loading) return <div className="empty">Yükleniyor…</div>;
   if (!me)
     return (
-      <div className="card empty stack" style={{ maxWidth: 520, margin: "40px auto" }}>
-        <p>Bu sayfayı görmek için giriş yapın.</p>
-        <div>
-          <Link className="btn btn-primary" href="/giris">
-            Giriş yap
-          </Link>
-        </div>
-      </div>
+      <LoginGate roles={roles} />
     );
   if (!roles.includes(me.org.type))
     return (

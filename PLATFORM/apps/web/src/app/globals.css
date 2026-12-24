@@ -1,6 +1,6 @@
 /*
  * Al Götür temel stiller. Renk, yazı ve köşe değişkenleri burada; görünümün imzası (şerit metre, raf, delikli pano) metre.css'te.
- * Palet: beyaz + çelik grisi zemin, siyah yazı, tek vurgu metre sarısı. Yeşil yalnızca para, kırmızı yalnızca eksik/hata.
+ * Palet: gündüz çinko grisi (saf beyaz yok, göz yormaz), gece kömür, siyah yazı, tek vurgu metre sarısı. Yeşil yalnızca para, kırmızı yalnızca eksik/hata.
  * Değişken adları eski sistemden kaldı: --copper = vurgu mürekkebi, --copper-glow = sarı, --copper-tint = açık sarı.
  */
 @font-face { font-family: "Archivo"; src: url("./fonts/archivo-latin-ext-standard-normal.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C0; }
@@ -10,20 +10,20 @@
   --yellow-deep: #e5ac00;
   --black: #161718;
 
-  --paper: #f2f4f3;
-  --paper-2: #e8ebea;
-  --stone: #ffffff;
-  --line: #dce0de;
-  --line-2: #bcc3c0;
+  --paper: #d5dad8;
+  --paper-2: #c6cdca;
+  --stone: #e6e9e8;
+  --line: #bcc4c1;
+  --line-2: #96a09c;
   --ink: #161718;
   --ink-soft: #33373a;
-  --ink-2: #474d50;
-  --ink-3: #636a6d;
+  --ink-2: #373d40;
+  --ink-3: #4b5356;
 
   --copper: #161718;
   --copper-deep: #161718;
   --copper-ink: #ffffff;
-  --copper-tint: #fff3c7;
+  --copper-tint: #ffe48f;
   --copper-glow: #ffc81a;
   --copper-gradient: #161718;
   /* Satın alma rengi: yalnızca para harcatan/kazandıran ana eylem (Sepete ekle, Ödemeye geç, Teklifi kabul et) */
@@ -31,18 +31,18 @@
   --buy-hover: #ffd54d;
   --buy-press: #f0b800;
 
-  --ok: #1d6b43;
-  --ok-tint: #e0f1e7;
-  --warn: #7d5200;
-  --warn-tint: #fdeccb;
-  --danger: #b5281c;
-  --danger-tint: #fce5e2;
-  --info: #24506f;
-  --info-tint: #e2edf4;
+  --ok: #125533;
+  --ok-tint: #bfe2cd;
+  --warn: #6a4400;
+  --warn-tint: #f8dda6;
+  --danger: #9f1f14;
+  --danger-tint: #f5cbc5;
+  --info: #1c4460;
+  --info-tint: #c4d8e4;
 
-  --r-card: 8px;
-  --r-inner: 6px;
-  --r-ctl: 6px;
+  --r-card: 12px;
+  --r-inner: 9px;
+  --r-ctl: 9px;
   --r-tech: 4px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -499,7 +499,7 @@ td.r, th.r { text-align: right; }
 .wf-bar.total { background: var(--copper-gradient, #a45630); }
 .wf-bar.neg { background: rgba(110, 90, 70, .28); border-radius: 4px; }
 .wf-bar.neg-total { background: #b4473a; }
-.wf-label { font-size: 12px; color: var(--muted, #8a7b6b); text-align: center; line-height: 1.2; }
+.wf-label { font-size: 12px; color: var(--ink-3); text-align: center; line-height: 1.2; }
 .tax-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tax-opt { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--stone, #f7f3ec); }
 .tax-opt strong { font-size: 22px; }
@@ -1021,7 +1021,7 @@ html .dd-panel { box-shadow: inset 0 1px 0 #fff, 0 28px 60px -24px rgba(20, 22, 
  * Eksik adım                → .cta-todo    : çerçevesiz kırmızı yazı, tıklayınca eksik alana gider
  * Silme                     → .btn-remove  : kırmızı çerçeveli küçük hap
  */
-:root { --money: #24784a; --money-tint: #e0f0e5; --money-deep: #17573a; }
+:root { --money: #17643b; --money-tint: #c2e3ce; --money-deep: #0f4a2b; }
 .checkout-side { position: sticky; top: 84px; }
 .step-h { display: flex; align-items: center; gap: 10px; margin: 16px 0 -2px; }
 .step-h h2 { font-size: 20px; margin: 0; }

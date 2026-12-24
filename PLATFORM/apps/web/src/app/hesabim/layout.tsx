@@ -10,25 +10,25 @@ const GROUPS: DashGroup[] = [
   {
     label: "Alışveriş",
     items: [
-      { href: "/hesabim", label: "Genel bakış", exact: true },
-      { href: "/hesabim/siparisler", label: "Siparişlerim" },
-      { href: "/hesabim/favoriler", label: "Favoriler" },
+      { icon: "grid", href: "/hesabim", label: "Genel bakış", exact: true },
+      { icon: "box", href: "/hesabim/siparisler", label: "Siparişlerim" },
+      { icon: "heart", href: "/hesabim/favoriler", label: "Favoriler" },
     ],
   },
   {
     label: "Para",
     items: [
-      { href: "/hesabim/odemeler", label: "Ödemeler ve faturalar", also: ["/hesabim/faturalar"] },
-      { href: "/hesabim/vadeler", label: "Vadeli alımlarım" },
-      { href: "/hesabim/uyelik", label: "Üyelik paketim" },
+      { icon: "wallet", href: "/hesabim/odemeler", label: "Ödemeler ve faturalar", also: ["/hesabim/faturalar"] },
+      { icon: "clock", href: "/hesabim/vadeler", label: "Vadeli alımlarım" },
+      { icon: "bolt", href: "/hesabim/uyelik", label: "Üyelik paketim" },
     ],
   },
   {
     label: "Firma",
     items: [
-      { href: "/hesabim/firma", label: "Firma ve adresler", also: ["/hesabim/adresler"] },
-      { href: "/hesabim/degerlendirmeler", label: "Değerlendirmelerim" },
-      { href: "/hesabim/izinler", label: "Gizlilik ve izinler" },
+      { icon: "store", href: "/hesabim/firma", label: "Firma ve adresler", also: ["/hesabim/adresler"] },
+      { icon: "star", href: "/hesabim/degerlendirmeler", label: "Değerlendirmelerim" },
+      { icon: "lock", href: "/hesabim/izinler", label: "Gizlilik ve izinler" },
     ],
   },
 ];

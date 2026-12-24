@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { ViewTransition, type ReactNode } from "react";
+import { ButtonLight } from "@/components/button-light";
 import { CookieNotice } from "@/components/cookie-notice";
 import { LegalFooter } from "@/components/legal";
 import { Onboarding } from "@/components/onboarding";
@@ -28,10 +29,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Providers>
           <Header />
           <SideRail />
-          <main className="container">{children}</main>
+          {/* Sayfa değişince eski içerik solar, yenisi yumuşakça gelir (globals: ::view-transition-*(.page)) */}
+          <ViewTransition default="page">
+            <main className="container">{children}</main>
+          </ViewTransition>
           <LegalFooter />
           <Onboarding />
           <CookieNotice />
+          <ButtonLight />
         </Providers>
       </body>
     </html>
