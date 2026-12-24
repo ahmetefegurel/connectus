@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Stars } from "@/components/dashboard";
 import { fmtRating, ReviewCard, type Review } from "@/components/reviews";
 import { Icon } from "@/components/icons";
+import { Tape } from "@/components/tape";
 import { ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { isFav, toggleFav } from "@/lib/favorites";
@@ -108,6 +109,8 @@ export default function ProductPage() {
   const nt = activeTier ? sortedTiers.find((t) => t.minPacks > maxPacks && t.unitPrice < activeTier.unitPrice) : undefined;
   const nextTier = nt ? { packsMore: nt.minPacks - maxPacks, unitPrice: nt.unitPrice } : null;
 
+  const single = p.variants.length === 1 && p.variants[0]!.stockPacks >= p.moqPacks ? p.variants[0]! : null;
+
   const addToCart = () => {
     for (const v of p.variants) {
       const packs = qty[v.id] ?? 0;
@@ -140,7 +143,7 @@ export default function ProductPage() {
   };
 
   return (
-    <div className="layout-detail has-buy-bar">
+    <div className="layout-detail pd has-buy-bar">
       <div className="stack">
         <Thumb title={p.title} image={p.images[0]} large />
         <div className="card">
@@ -178,7 +181,7 @@ export default function ProductPage() {
       </div>
 
       <div className="stack">
-        <div>
+        <div className="pd-head">
           <div className="row-between" style={{ alignItems: "flex-start", gap: 12 }}>
             <h1 style={{ margin: 0 }}>{p.title}</h1>
             <button className={`btn btn-sm ${fav ? "btn-primary" : "btn-ghost"}`} onClick={() => setFav(toggleFav(p.id))} aria-pressed={fav}>
@@ -204,12 +207,22 @@ export default function ProductPage() {
           </div>
         </div>
 
-        <div className="card">
-          <div className="row-between">
-            <h3 style={{ margin: 0 }}>Toptan fiyat kademeleri</h3>
-            <span className="subtle">{u} fiyatı {p.vatIncluded ? "KDV dahil" : "+ KDV"}</span>
+        <div className="pd-tape">
+          <div className="pd-price">
+            <strong className="num">{formatTL((activeTier ?? sortedTiers[0]!).unitPrice)}</strong>
+            <span>
+              {u} fiyatı {p.vatIncluded ? "KDV dahil" : "+ KDV"}
+              <small className="num">
+                {activeTier ? `${maxPacks} ${unit} seçili` : `${sortedTiers[0]!.minPacks} ${unit} alırsan`}
+                {!activeTier && sortedTiers.length > 1 ? `, ${sortedTiers[sortedTiers.length - 1]!.minPacks} ${unit} alırsan ${formatTL(sortedTiers[sortedTiers.length - 1]!.unitPrice)}` : ""}
+              </small>
+            </span>
           </div>
-          <table style={{ marginTop: 8 }}>
+          {/* Tek seçenekli üründe metre miktarı da seçer; çok seçenekte yalnızca gösterir */}
+          <Tape tiers={p.tiers} value={maxPacks} pack={unit} label={`${unit} sayısı`} onChange={single ? (n) => setQty({ [single.id]: Math.min(single.stockPacks, n) }) : undefined} />
+          {single && <p className="pd-hint">Metrenin ucunu çekerek miktarı seçebilirsin.</p>}
+          <table className="sr-only">
+            <caption>Toptan fiyat kademeleri</caption>
             <thead>
               <tr>
                 <th>Miktar ({unit} / {optLabel})</th>
@@ -235,7 +248,7 @@ export default function ProductPage() {
           </table>
         </div>
 
-        <div className="card">
+        <div className="card pd-buy">
           <h3>{optLabel === "renk" ? "Renk" : "Seçenek"} ve miktar seçin</h3>
           <p className="subtle">
             Her {optLabel} için en az {p.moqPacks} {unit}. 1 {unit} = {p.piecesPerPack} {u}.
@@ -295,7 +308,7 @@ export default function ProductPage() {
             </button>
             {added && (
               <div className="alert alert-ok">
-                Sepete eklendi. <Link href="/sepet"><strong>Sepete git →</strong></Link>
+                Sepete eklendi. <Link href="/sepet"><strong>Sepete git</strong></Link>
               </div>
             )}
             <div className="buy-secondary">
@@ -323,7 +336,7 @@ export default function ProductPage() {
         <div className="card">
           <div className="row-between">
             <div>
-              <Link href={`/magaza/${p.seller.id}`} className="store-link">{p.seller.legalName} →</Link>
+              <Link href={`/magaza/${p.seller.id}`} className="store-link">{p.seller.legalName}</Link>
               <div className="subtle">
                 {p.seller.district ? `${p.seller.district}, ` : ""}
                 {p.seller.city} · {p.seller.completedOrderCount} tamamlanan sipariş
@@ -343,7 +356,7 @@ export default function ProductPage() {
         <div className="stack" id="degerlendirmeler">
           <div className="row-between">
             <h3 style={{ margin: 0 }}>Bu ürünün değerlendirmeleri</h3>
-            <Link className="subtle" href={`/magaza/${p.seller.id}`}>Tüm mağaza yorumları →</Link>
+            <Link className="subtle" href={`/magaza/${p.seller.id}`}>Tüm mağaza yorumları</Link>
           </div>
           {rev && rev.items.length === 0 && <div className="subtle">Bu ürün için henüz değerlendirme yok. Değerlendirmeler yalnızca tamamlanmış siparişlerden gelir.</div>}
           {rev?.items.slice(0, 3).map((r) => (

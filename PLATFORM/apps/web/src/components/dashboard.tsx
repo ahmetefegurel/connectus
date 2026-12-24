@@ -35,7 +35,7 @@ export function VerificationBadge({ status }: { status: string }) {
   return <span className={`badge ${v.tone}`}>{v.label}</span>;
 }
 
-/** Firma adının baş harfleri (ör. "Demir Ahşap Mobilya" → "DA") */
+/** Firma adının baş harfleri (ör. "Demir Ahşap Mobilya" "DA") */
 export function orgInitials(name: string) {
   return name
     .split(/\s+/)
@@ -127,14 +127,14 @@ export function SubTabs({ items }: { items: { href: string; label: string; exact
   );
 }
 
-/** Sayfa başlığı: mono eyebrow + tek italik serif kelime */
+/** Sayfa başlığı. eyebrow ekran okuyucular için konumu söyler, görünür başlık tek satırdır. */
 export function PageHead({ eyebrow, title, accent, children }: { eyebrow: string; title: string; accent?: string; children?: ReactNode }) {
   return (
     <div className="dash-head">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
         <h1>
-          {title} {accent && <span className="serif">{accent}</span>}
+          <span className="sr-only">{eyebrow}: </span>
+          {title} {accent}
         </h1>
       </div>
       {children && <div className="row" style={{ flexWrap: "wrap" }}>{children}</div>}
@@ -214,7 +214,7 @@ export function fmtDate(d: string | Date | null | undefined, withTime = false) {
     : x.toLocaleDateString("tr-TR", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** baz puan → "%3" / "%1,99" */
+/** baz puan "%3" / "%1,99" */
 export function fmtBps(bps: number) {
   return `%${(bps / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
 }

@@ -139,7 +139,7 @@ function Detail() {
                 {o.vade.dueDate && <> · son ödeme {new Date(o.vade.dueDate).toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}</>}
                 {o.vade.reduced > 0 && <> · iadeyle {formatTL(o.vade.reduced)} düştü</>}
               </span>
-              <Link href="/hesabim/vadeler">{o.vade.statusLabel} →</Link>
+              <Link href="/hesabim/vadeler">{o.vade.statusLabel}</Link>
             </div>
           )}
         </div>

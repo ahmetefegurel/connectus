@@ -38,7 +38,7 @@ export function usePartners(): Partners | null {
 }
 
 const GENERIC = new Set(["mock"]);
-/** "Paycell (simülasyon)" → "Paycell"; adsız (genel) profilde null */
+/** "Paycell (simülasyon)" "Paycell"; adsız (genel) profilde null */
 export function partnerName(p: Partners | null, kind: keyof Partners): string | null {
   const part = p?.[kind];
   if (!part || GENERIC.has(part.name)) return null;

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
+import { takeReturn } from "@/lib/donus";
 import { useAuth } from "@/lib/store";
 
 /** Alıcı kaydı. Satıcılar saha ekibi / mobil uygulama üzerinden kaydolur. */
@@ -48,7 +49,7 @@ export default function RegisterPage() {
           try {
             const r = await api("/auth/register", { body: { ...f, orgType: "BUYER", consents: opt } });
             await setToken(r.token);
-            router.push("/");
+            router.push(takeReturn("BUYER") ?? "/");
           } catch (err) {
             setError(errMsg(err));
           } finally {
