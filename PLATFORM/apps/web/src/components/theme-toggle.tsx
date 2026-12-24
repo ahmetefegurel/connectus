@@ -21,7 +21,12 @@ export function ThemeToggle() {
 
   const toggle = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
+    const apply = () => {
+      document.documentElement.dataset.theme = next;
+    };
+    // Tüm ekran bir anda parlamasın: eski ve yeni tema kısa süre birbirine karışır
+    if (document.startViewTransition) document.startViewTransition(apply);
+    else apply();
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch {

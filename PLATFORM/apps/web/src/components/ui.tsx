@@ -43,6 +43,14 @@ export function Header() {
   useEffect(() => {
     setQ(path === "/satici/teklifler" ? (new URLSearchParams(window.location.search).get("q") ?? "") : "");
   }, [path]);
+  // İçerik altından geçmeye başlayınca üst menü sayfadan ayrılır
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const role = me?.org.type;
   // Operasyon hesabı alıcı/satıcı ekranlarında dolaşmaz: yönetim paneline gider (yasal metinler hariç)
   useEffect(() => {
@@ -58,7 +66,7 @@ export function Header() {
   const cart = nl("/sepet", <>Sepet{lines.length > 0 && <span className="cart-pill num">{lines.length}</span>}</>);
 
   return (
-    <header className="header">
+    <header className="header" data-scrolled={scrolled || undefined}>
       <div className="container header-inner">
         <Link href={role === "PLATFORM" ? "/yonetim" : "/"} className="logo" aria-label="Al Götür ana sayfa">
           <Logo />
@@ -116,13 +124,14 @@ export function Header() {
             </>
           ) : (
             <>
-              <button className="btn btn-ghost btn-sm" onClick={() => openOnboarding()}>
+              <button className="btn btn-ghost btn-sm nav-desktop" onClick={() => openOnboarding()}>
                 Nasıl çalışır?
               </button>
               {cart}
               {nl("/giris", "Giriş")}
               <Link href="/kayit" className="btn btn-primary btn-sm">
-                Toptancı hesabı aç
+                <span className="cta-long">Toptancı hesabı aç</span>
+                <span className="cta-short">Hesap aç</span>
               </Link>
             </>
           )}

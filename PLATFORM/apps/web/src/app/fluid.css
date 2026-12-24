@@ -1,0 +1,158 @@
+/*
+ * Akıcı arayüz katmanı: hareket, basma tepkisi, yarı saydam çubuklar, yazı ayarı, erişilebilirlik.
+ * En son yüklenir. Palet, kağıt dokusu ve ödeme ekranının renk dili (globals.css, dark.css) aynen kalır.
+ * İlkeler: Apple "Designing Fluid Interfaces" (apple-design becerisi).
+ *   1. Tepki parmak değince başlar, bırakınca değil.
+ *   2. Her hareket yarıda kesilip geri çevrilebilir; aşma (zıplama) yalnızca fırlatılan hareketlerde.
+ *   3. Yüzey geldiği yoldan geri gider, menü açan düğmeden büyür.
+ *   4. Kendi kendine dönen süs yok: hareket bir şey anlatıyorsa var.
+ */
+:root {
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-pop: var(--spring);
+  --bar: color-mix(in srgb, var(--paper) 84%, transparent);
+  --bar-raised: color-mix(in srgb, var(--stone) 88%, transparent);
+  --bar-blur: blur(20px) saturate(180%);
+  --edge: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+/* Kritik sönümlü yay (damping 1): hedefi aşmadan oturur */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --spring: linear(0, 0.0466, 0.15, 0.2734, 0.3966, 0.5093, 0.6074, 0.6897, 0.7573, 0.8118, 0.855, 0.889, 0.9155, 0.9359, 0.9516, 0.9636, 0.9727, 0.9796, 0.9847, 0.9886, 0.9916, 0.9937, 0.9954, 0.9966, 1); }
+}
+
+/* ── Yazı: harf aralığı boyuta göre ── */
+body { font-size: 0.9375rem; letter-spacing: -0.006em; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+h1 { letter-spacing: -0.028em; line-height: 1.08; }
+h2 { letter-spacing: -0.022em; line-height: 1.15; }
+h3 { letter-spacing: -0.014em; line-height: 1.25; }
+.subtle, small, label, .badge, .kpi-hint, .choice-sub, .term-meta, .legal-footer { letter-spacing: 0.002em; }
+.badge { font-size: 12px; }
+.rail-item { font-size: 12px; letter-spacing: 0; }
+.aip-stat span, .kpi-foot, .mt-bar, .wf-label, .bubble .meta, .cat-panel em { font-size: 12px; letter-spacing: 0.004em; }
+
+/* ── Basma tepkisi ── */
+a, button, label, summary, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:is(.btn, .chip, .suggestion, .rail-item, .dash-link, .dash-store, .ops-nav-item, .dd-btn, .dd-item, .dd-sector, .dd-all, .dd-filter, .vet-field, .vet-opt, .suggest-row, .pager-n, .theme-toggle, .photo-search, .ai-cta, .btn-remove, .cta-todo, .quick, .qf, .choice, .term, .option, .pay-switch-row, .import-source, .rfq-ai-chip, .agent-ex, .aimode-tab, .ob-role, .ob-close, .segmented button, .service, .ops-todo-item, .ops-list-item, .legal-card, .rfq-cta, .product-card, .agent-pcard, .add-big-opt, .add-cta-btn) {
+  transition: transform 420ms var(--spring), background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, box-shadow 260ms ease-out, opacity 160ms ease-out;
+}
+/* Küçük denetimler belirgin, büyük kartlar az çöker; basış anlık, bırakış yaylı */
+:is(.btn, .chip, .suggestion, .rail-item, .dash-store, .dd-btn, .pager-n, .theme-toggle, .photo-search, .ai-cta, .btn-remove, .quick, .rfq-ai-chip, .ob-close, .add-cta-btn):active:not(:disabled) { transform: scale(0.96); transition-duration: 90ms; }
+:is(.dash-link, .ops-nav-item, .vet-field, .cta-todo, .cta-pay, .btn-block, .qf, .choice:not(.off), .term:not(.off), .option:not(.disabled), .pay-switch-row, .import-source, .agent-ex, .aimode-tab, .ob-role, .service, .ops-todo-item, .ops-list-item, .legal-card, .rfq-cta, .product-card, .agent-pcard, .add-big-opt):active:not(:disabled) { transform: scale(0.985); transition-duration: 90ms; }
+:is(.dd-item, .dd-sector, .dd-all, .dd-filter, .vet-opt, .suggest-row, .dash-link, .ops-nav-item, .rail-item):active:not(.on):not(.active) { background-color: color-mix(in srgb, var(--copper) 16%, transparent); transition-duration: 60ms; }
+.theme-toggle:hover { transform: none; }
+@media (hover: none) {
+  :is(.product-card, .agent-pcard, .service, .qf, .aimode-tab, .agent-ex, .ob-role, .rfq-cta, .ai-cta, .legal-card, .ops-todo-item, .dash-store, .rfq-ai-chip, .template-qs .chip):hover:not(:active) { transform: none; }
+}
+/* Anahtarlar: basınca topuz uzar, geçince aşmadan oturur */
+.switch span { transition: transform 360ms var(--spring), width 200ms ease-out; }
+.switch:active:not(:disabled) span { width: 25px; }
+.switch.on:active:not(:disabled) span { transform: translateX(13px); }
+.pay-switch-knob::after { transition: transform 360ms var(--spring), width 200ms ease-out; }
+.pay-switch-row:active .pay-switch-knob::after { width: 27px; }
+.pay-switch-row.on:active .pay-switch-knob::after { transform: translateX(15px); }
+
+/* ── Çubuklar: içerik altından geçer; sayfa başındayken çizgi yok, kaydırınca kenar belirir ── */
+.header { background: transparent; border-bottom: 0; backdrop-filter: none; }
+.header::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bar); backdrop-filter: var(--bar-blur); box-shadow: 0 1px 0 var(--edge), 0 12px 28px -24px rgba(30, 20, 12, .5); opacity: 0; transition: opacity 220ms ease-out; }
+.header[data-scrolled]::before { opacity: 1; }
+.buy-bar, .import-bar { background: var(--bar-raised); backdrop-filter: var(--bar-blur); border-top-color: var(--edge); }
+.composer:not(.composer-hero) { background: var(--bar-raised); backdrop-filter: var(--bar-blur); border-color: var(--edge); }
+.rail { border-color: var(--edge); }
+.rail-bottom { border-top-color: var(--edge); }
+/* Sol menü ekranın tepesinden başlar, üst çubuk üstünden geçer: köşede kesik kalmaz */
+@media (min-width: 1180px) { .rail { top: 0; padding-top: 86px; } }
+/* Durum şeridi: genel kart kenarlığı kuralı bunları eziyordu */
+html .card.address-card.bad { border-left-color: var(--danger); }
+html .card.address-card.good, html .card.vade-card { border-left-color: var(--money); }
+@media (max-width: 1179px) {
+  .rail { background: var(--bar-raised); backdrop-filter: var(--bar-blur); }
+  .rail .rail-item { font-size: 11.5px; }
+}
+@media (max-width: 900px) { .pay-bar { background: var(--bar-raised); backdrop-filter: var(--bar-blur); border-top-color: var(--edge); } }
+
+/* ── Kayan seçim göstergesi ── */
+.segmented { position: relative; }
+.segmented-thumb { position: absolute; left: 0; top: 0; border-radius: 999px; pointer-events: none; }
+.segmented-thumb[data-ready] { transition: transform 420ms var(--spring), width 420ms var(--spring); }
+.segmented button { position: relative; }
+.segmented button.active { background: none; box-shadow: none; }
+.search-tabs { width: fit-content; }
+.search-tabs .segmented-thumb { background: var(--ink); }
+.period-toggle .segmented-thumb { background: var(--stone); box-shadow: 0 1px 3px rgba(30, 26, 23, .14); }
+
+/* ── Açılır menüler: açan düğmenin köşesinden ── */
+.pop { transform-origin: 28px 0; transition: transform 320ms var(--spring), opacity 140ms ease-out; }
+.pop[data-state="closed"] { opacity: 0; transform: translateY(-6px) scale(0.96); pointer-events: none; transition-duration: 180ms, 140ms; }
+.suggest.pop, .vet-menu.pop { transform-origin: 50% 0; }
+
+/* ── Yüzey (AI paneli, rehber) ── */
+.sheet { --shown: 0; position: fixed; inset: 0; z-index: 60; display: flex; pointer-events: none; }
+.sheet[data-open] { pointer-events: auto; }
+.sheet-scrim { position: absolute; inset: 0; background: rgba(24, 18, 13, .42); opacity: var(--shown); }
+.sheet-panel { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--stone); color: var(--ink); outline: none; }
+.sheet-handle { display: none; }
+.sheet[data-mode="right"] { justify-content: flex-end; }
+.sheet[data-mode="right"] .sheet-panel { height: 100%; box-shadow: 40px 0 0 var(--stone), -30px 0 80px -30px rgba(24, 16, 10, .5); }
+.sheet[data-mode="center"] { align-items: center; justify-content: center; padding: 20px; }
+.sheet[data-mode="center"] .sheet-panel { max-height: calc(100dvh - 40px); border-radius: var(--r-card); overflow: hidden; box-shadow: 0 40px 100px -30px rgba(24, 16, 10, .6); }
+.sheet[data-mode="bottom"] { align-items: flex-end; }
+/* Alttaki taşma: yukarı esnetilince altında boşluk görünmez */
+.sheet[data-mode="bottom"] .sheet-panel { width: 100%; max-height: calc(100dvh - 44px); padding-bottom: env(safe-area-inset-bottom); border-radius: 26px 26px 0 0; box-shadow: 0 90px 0 var(--stone), 0 -24px 60px -24px rgba(24, 16, 10, .5); }
+.sheet[data-mode="bottom"] .sheet-handle { display: grid; place-items: center; flex: none; height: 28px; cursor: grab; touch-action: none; }
+.sheet[data-mode="bottom"] .sheet-handle::before { content: ""; width: 38px; height: 5px; border-radius: 999px; background: var(--line-2); }
+.sheet[data-mode="bottom"] .sheet-handle:active { cursor: grabbing; }
+.sheet[data-mode="bottom"] [data-sheet-grip] { touch-action: none; }
+.sheet[data-mode="bottom"] .aip-head { padding-top: 4px; }
+.sheet[data-mode="bottom"] .ob-card { padding: 6px 20px 24px; }
+.sheet[data-mode="bottom"] .ob-close { top: 0; }
+.aip-list { overscroll-behavior: contain; }
+.aip-head .row-between { align-items: flex-start; }
+.ob-close { width: 36px; height: 36px; display: grid; place-items: center; flex: none; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); font-size: 22px; z-index: 1; }
+
+/* ── Sürekli dönen süsler: bir kez parlar, sonra durur ── */
+.ai-cta::after, .plan-silver::before { animation-iteration-count: 1; }
+.tier-gold, .tier-silver { animation-iteration-count: 1; animation-duration: 1.6s; animation-timing-function: ease-out; }
+.plan.plan-featured.plan-gold { animation-iteration-count: 1; animation-duration: 2.4s; animation-timing-function: ease-out; }
+.ai-cta:hover::after { animation: ai-shine-once 900ms ease-out 1; }
+@keyframes ai-shine-once { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* Gece / gündüz geçişi */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+
+/* ── Telefon üst menüsü: iki yana taşmaz, düğme kesilmez ── */
+.cta-short { display: none; }
+@media (max-width: 900px) { .header-inner { padding-left: 24px; padding-right: 24px; gap: 10px 14px; } }
+@media (max-width: 720px) {
+  .header-inner { padding: 10px 16px; gap: 8px 10px; }
+  .header .logo-svg { height: 28px; width: auto; }
+  .header .logo-word { height: 19px; width: auto; }
+  .header .nav { margin-left: auto; overflow: visible; gap: 10px; }
+  .header .nav .nav-desktop { display: none; }
+  .header .badge, .header .ai-panel-btn { order: 2; }
+  .header .search { order: 3; flex: 1 1 200px; }
+  .header .header-inner > div:empty { display: none; }
+  .cta-long { display: none; }
+  .cta-short { display: inline; }
+}
+
+/* ── Erişilebilirlik tercihleri ── */
+/* Az hareket: hareketsiz değil, yumuşak. Kayma ve yay yok; renk ve saydamlık geçişi kalır */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-property: opacity, color, background-color, border-color, box-shadow !important; transition-duration: 160ms !important; transition-timing-function: ease !important; }
+  .product-card, .bubble, .agent-msg, .ob-step { animation: fade 200ms ease backwards !important; }
+  .thinking i { animation: fade-pulse 1.4s ease-in-out infinite !important; }
+  .pop[data-state="closed"] { transform: none; }
+  :is(.btn, .chip, .suggestion, .rail-item, .dash-link, .dash-store, .ops-nav-item, .dd-btn, .pager-n, .theme-toggle, .photo-search, .ai-cta, .btn-remove, .cta-todo, .quick, .qf, .choice, .term, .option, .pay-switch-row, .import-source, .rfq-ai-chip, .agent-ex, .aimode-tab, .ob-role, .ob-close, .service, .ops-todo-item, .ops-list-item, .legal-card, .rfq-cta, .product-card, .agent-pcard, .add-big-opt, .add-cta-btn):is(:hover, :active) { transform: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms !important; }
+}
+@keyframes fade-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+/* Az saydamlık: çubuklar dolu renk */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --bar: var(--paper); --bar-raised: var(--stone); --bar-blur: none; }
+}
+/* Yüksek kontrast: dolu zemin, belirgin kenar */
+@media (prefers-contrast: more) {
+  :root { --bar: var(--paper); --bar-raised: var(--stone); --bar-blur: none; --edge: var(--ink); --line: var(--ink-3); --ink-3: var(--ink-2); }
+}

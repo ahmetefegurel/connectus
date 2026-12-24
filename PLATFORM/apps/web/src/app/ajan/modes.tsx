@@ -12,6 +12,7 @@ import { fmtDate, useLoad } from "@/components/dashboard";
 import { ComparisonView, NegotiationView, TrustBadge, VetView, type ComparisonResult, type NegotiationResult, type VetResult } from "@/components/connectus";
 import { aiErrorText, ErrorBox } from "@/components/ui";
 import { Icon, type IconName } from "@/components/icons";
+import { Popover } from "@/components/popover";
 import { api } from "@/lib/api";
 import type { BuyerRfqDetail, MyRfq } from "../hesabim/teklifler/shared";
 
@@ -190,27 +191,25 @@ function VetMod({ qs }: { qs: string[] }) {
             {picked && trust[picked.id] && <TrustBadge score={trust[picked.id]!.score} />}
             <Icon name="chevron" size={16} />
           </button>
-          {open && (
-            <div className="vet-menu" role="listbox">
-              <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad yaz: Demir, Siteler, Masko…" aria-label="Tedarikçi ara" />
-              <div className="vet-list">
-                {list === null && <div className="subtle" style={{ padding: 12 }}>Yükleniyor…</div>}
-                {list?.length === 0 && <div className="subtle" style={{ padding: 12 }}>Eşleşen tedarikçi yok</div>}
-                {(list ?? []).map((s) => (
-                  <button key={s.id} type="button" role="option" aria-selected={picked?.id === s.id} className={`vet-opt${picked?.id === s.id ? " on" : ""}`} onClick={() => run(s)}>
-                    <span>
-                      <strong>{s.name}</strong>
-                      <small>
-                        {s.city}
-                        {s.manufacturerBadge ? " · Üretici" : ""}
-                      </small>
-                    </span>
-                    {trust[s.id] ? <TrustBadge score={trust[s.id]!.score} /> : <span className="subtle">…</span>}
-                  </button>
-                ))}
-              </div>
+          <Popover open={open} className="vet-menu" role="listbox">
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ad yaz: Demir, Siteler, Masko…" aria-label="Tedarikçi ara" />
+            <div className="vet-list">
+              {list === null && <div className="subtle" style={{ padding: 12 }}>Yükleniyor…</div>}
+              {list?.length === 0 && <div className="subtle" style={{ padding: 12 }}>Eşleşen tedarikçi yok</div>}
+              {(list ?? []).map((s) => (
+                <button key={s.id} type="button" role="option" aria-selected={picked?.id === s.id} className={`vet-opt${picked?.id === s.id ? " on" : ""}`} onClick={() => run(s)}>
+                  <span>
+                    <strong>{s.name}</strong>
+                    <small>
+                      {s.city}
+                      {s.manufacturerBadge ? " · Üretici" : ""}
+                    </small>
+                  </span>
+                  {trust[s.id] ? <TrustBadge score={trust[s.id]!.score} /> : <span className="subtle">…</span>}
+                </button>
+              ))}
             </div>
-          )}
+          </Popover>
         </div>
         {picked && (
           <Link href={`/magaza/${picked.id}`} className="btn">

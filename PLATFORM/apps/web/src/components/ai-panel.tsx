@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/store";
+import { Sheet } from "./sheet";
 
 /**
  * Şeffaflık paneli: modelin her çağrısı (amaç, cevap veren model, süre, token, maliyet, girdi/çıktı).
@@ -116,44 +117,40 @@ export function AiPanel() {
       >
         <span className={`status-dot${fresh ? " pulse" : ""}`} /> AI paneli{fresh > 0 ? ` · ${fresh}` : ""}
       </button>
-      {open && (
-        <div className="aip-backdrop" role="dialog" aria-modal="true" aria-label="AI şeffaflık paneli" onClick={() => setOpen(false)}>
-          <aside className="aip" onClick={(e) => e.stopPropagation()}>
-            <header className="aip-head">
-              <div className="row-between">
-                <div>
-                  <div className="eyebrow">Şeffaflık</div>
-                  <h2 style={{ margin: "4px 0 2px" }}>
-                    AI <span className="serif">paneli</span>
-                  </h2>
-                  <p className="subtle" style={{ margin: 0 }}>
-                    Önce Muse Glimmer dener; düşerse Claude yedeği, model yoksa kural yedeği çalışır. Kararlar (fiyat, eleme, skor) her zaman koddadır.
-                  </p>
-                </div>
-                <button className="ob-close" onClick={() => setOpen(false)} aria-label="Kapat">
-                  ×
-                </button>
-              </div>
-              {totals && (
-                <div className="aip-stats">
-                  <Stat k="Çağrı" v={String(totals.count)} />
-                  <Stat k="Muse" v={String(totals.museCalls)} />
-                  <Stat k="Yedek / kural" v={`${totals.fallbackCalls} / ${totals.ruleCalls}`} />
-                  <Stat k="Ort. süre" v={totals.avgMs !== null ? `${(totals.avgMs / 1000).toFixed(1)} sn` : "—"} />
-                  <Stat k="Maliyet" v={`$${totals.costUsd.toFixed(4)}`} />
-                </div>
-              )}
-              <div className="subtle" style={{ fontSize: 12 }}>Son 6 saat · bu hesabın çağrıları</div>
-            </header>
-            <ol className="aip-list">
-              {runs.length === 0 && <li className="empty">Henüz çağrı yok. Bir talep yazın ya da ajana sorun.</li>}
-              {runs.map((r) => (
-                <RunRow key={r.id} r={r} />
-              ))}
-            </ol>
-          </aside>
-        </div>
-      )}
+      <Sheet open={open} onClose={() => setOpen(false)} label="AI şeffaflık paneli" side="right" className="aip">
+        <header className="aip-head" data-sheet-grip>
+          <div className="row-between">
+            <div>
+              <div className="eyebrow">Şeffaflık</div>
+              <h2 style={{ margin: "4px 0 2px" }}>
+                AI <span className="serif">paneli</span>
+              </h2>
+              <p className="subtle" style={{ margin: 0 }}>
+                Önce Muse Glimmer dener; düşerse Claude yedeği, model yoksa kural yedeği çalışır. Kararlar (fiyat, eleme, skor) her zaman koddadır.
+              </p>
+            </div>
+            <button className="ob-close" onClick={() => setOpen(false)} aria-label="Kapat">
+              ×
+            </button>
+          </div>
+          {totals && (
+            <div className="aip-stats">
+              <Stat k="Çağrı" v={String(totals.count)} />
+              <Stat k="Muse" v={String(totals.museCalls)} />
+              <Stat k="Yedek / kural" v={`${totals.fallbackCalls} / ${totals.ruleCalls}`} />
+              <Stat k="Ort. süre" v={totals.avgMs !== null ? `${(totals.avgMs / 1000).toFixed(1)} sn` : "—"} />
+              <Stat k="Maliyet" v={`$${totals.costUsd.toFixed(4)}`} />
+            </div>
+          )}
+          <div className="subtle" style={{ fontSize: 12 }}>Son 6 saat · bu hesabın çağrıları</div>
+        </header>
+        <ol className="aip-list">
+          {runs.length === 0 && <li className="empty">Henüz çağrı yok. Bir talep yazın ya da ajana sorun.</li>}
+          {runs.map((r) => (
+            <RunRow key={r.id} r={r} />
+          ))}
+        </ol>
+      </Sheet>
     </>
   );
 }

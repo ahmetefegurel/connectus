@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon, SECTOR_ICON, type IconName } from "@/components/icons";
 import { openOnboarding } from "@/components/onboarding";
+import { Popover } from "@/components/popover";
+import { Segmented } from "@/components/segmented";
 import { ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
 import { BuyerTierBadge } from "@/components/membership";
 import { api, errMsg } from "@/lib/api";
@@ -80,13 +82,7 @@ function SearchBlock({ compact }: { compact: boolean }) {
   const m = MODES.find((x) => x.k === mode)!;
   return (
     <section className={`home-search${compact ? " compact" : ""}`}>
-      <div className="search-tabs" role="tablist">
-        {MODES.map((x) => (
-          <button key={x.k} role="tab" aria-selected={mode === x.k} className={mode === x.k ? "active" : ""} onClick={() => setMode(x.k)}>
-            {x.label}
-          </button>
-        ))}
-      </div>
+      <Segmented kind="tab" className="search-tabs" label="Ne arıyorsun?" value={mode} onChange={setMode} options={MODES.map((x) => ({ value: x.k, label: x.label }))} />
       <div className="search-row">
         <form
           className="big-search"
@@ -110,8 +106,9 @@ function SearchBlock({ compact }: { compact: boolean }) {
             aria-label={m.label}
             autoComplete="off"
           />
-          {open && sug && (sug.products.length > 0 || sug.categories.length > 0) && (
-            <div className="suggest" role="listbox">
+          <Popover open={open && !!sug && (sug.products.length > 0 || sug.categories.length > 0)} className="suggest" role="listbox">
+            {sug && (
+              <>
               {sug.corrections && Object.keys(sug.corrections).length > 0 && (
                 <div className="suggest-note">
                   Bunu mu demek istediniz: <strong>{Object.values(sug.corrections).join(" ")}</strong>
@@ -138,8 +135,9 @@ function SearchBlock({ compact }: { compact: boolean }) {
               <button type="submit" className="suggest-all">
                 “{text.trim()}” için tüm sonuçları gör →
               </button>
-            </div>
-          )}
+              </>
+            )}
+          </Popover>
           <button className="btn btn-primary" type="submit">
             Ara
           </button>
@@ -555,30 +553,28 @@ function Catalog() {
               <span>{catName ?? (sector || "Kategori seç")}</span>
               <Icon name="chevron" size={15} />
             </button>
-            {menu === "cat" && (
-              <div className="dd-panel dd-cats" role="menu">
-                <button type="button" className={`dd-all${!sector ? " on" : ""}`} onClick={() => nav({ sector: null, category: null })}>
-                  Tüm kategoriler <span className="num">{sectorStats.reduce((a, x) => a + x.count, 0)}</span>
-                </button>
-                <div className="dd-cols">
-                  {sectors.map((sc) => (
-                    <div key={sc} className="dd-col">
-                      <button type="button" className={`dd-sector${sector === sc && !category ? " on" : ""}`} onClick={() => nav({ sector: sc, category: null })}>
-                        <Icon name={SECTOR_ICON[sc] ?? "box"} size={16} /> {sc}
-                      </button>
-                      {cats
-                        .filter((c) => c.sector === sc)
-                        .map((c) => (
-                          <button key={c.slug} type="button" className={`dd-item${category === c.slug ? " on" : ""}`} onClick={() => nav({ sector: sc, category: c.slug })}>
-                            <span>{c.name}</span>
-                            {c.productCount ? <em className="num">{c.productCount}</em> : null}
-                          </button>
-                        ))}
-                    </div>
-                  ))}
-                </div>
+            <Popover open={menu === "cat"} className="dd-panel dd-cats" role="menu">
+              <button type="button" className={`dd-all${!sector ? " on" : ""}`} onClick={() => nav({ sector: null, category: null })}>
+                Tüm kategoriler <span className="num">{sectorStats.reduce((a, x) => a + x.count, 0)}</span>
+              </button>
+              <div className="dd-cols">
+                {sectors.map((sc) => (
+                  <div key={sc} className="dd-col">
+                    <button type="button" className={`dd-sector${sector === sc && !category ? " on" : ""}`} onClick={() => nav({ sector: sc, category: null })}>
+                      <Icon name={SECTOR_ICON[sc] ?? "box"} size={16} /> {sc}
+                    </button>
+                    {cats
+                      .filter((c) => c.sector === sc)
+                      .map((c) => (
+                        <button key={c.slug} type="button" className={`dd-item${category === c.slug ? " on" : ""}`} onClick={() => nav({ sector: sc, category: c.slug })}>
+                          <span>{c.name}</span>
+                          {c.productCount ? <em className="num">{c.productCount}</em> : null}
+                        </button>
+                      ))}
+                  </div>
+                ))}
               </div>
-            )}
+            </Popover>
           </div>
           <div className="dd">
             <button type="button" className={`dd-btn${menu === "filter" ? " open" : ""}`} onClick={() => setMenu(menu === "filter" ? null : "filter")} aria-expanded={menu === "filter"}>
@@ -587,23 +583,21 @@ function Catalog() {
               {[sample, dropship, manufacturerOnly].filter(Boolean).length > 0 && <span className="dd-count num">{[sample, dropship, manufacturerOnly].filter(Boolean).length}</span>}
               <Icon name="chevron" size={15} />
             </button>
-            {menu === "filter" && (
-              <div className="dd-panel dd-filters" role="menu">
-                {QUICK_FILTERS.map((f) => {
-                  const on = params.get(f.k) === "1";
-                  return (
-                    <button key={f.k} type="button" className={`dd-filter${on ? " on" : ""}`} onClick={() => nav({ [f.k]: on ? null : "1" })} aria-pressed={on}>
-                      <span className="qf-check" aria-hidden>{on ? <Icon name="check" size={13} /> : null}</span>
-                      <Icon name={f.icon} size={17} />
-                      <span>
-                        <strong>{f.title}</strong>
-                        <small>{f.text}</small>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <Popover open={menu === "filter"} className="dd-panel dd-filters" role="menu">
+              {QUICK_FILTERS.map((f) => {
+                const on = params.get(f.k) === "1";
+                return (
+                  <button key={f.k} type="button" className={`dd-filter${on ? " on" : ""}`} onClick={() => nav({ [f.k]: on ? null : "1" })} aria-pressed={on}>
+                    <span className="qf-check" aria-hidden>{on ? <Icon name="check" size={13} /> : null}</span>
+                    <Icon name={f.icon} size={17} />
+                    <span>
+                      <strong>{f.title}</strong>
+                      <small>{f.text}</small>
+                    </span>
+                  </button>
+                );
+              })}
+            </Popover>
           </div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {activeFilters.map((f) => (

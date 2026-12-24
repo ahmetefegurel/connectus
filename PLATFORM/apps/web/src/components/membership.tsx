@@ -4,6 +4,7 @@ import { BUYER_PLANS, formatTL, MEMBERSHIP_PLANS, planFor, TIER_RANK, type Membe
 import Link from "next/link";
 import { useState } from "react";
 import { Icon } from "./icons";
+import { Segmented } from "./segmented";
 
 export function TierBadge({ tier }: { tier?: string | null }) {
   if (tier === "ALTIN") return <span className="badge tier-gold">★ Altın Paket</span>;
@@ -15,14 +16,16 @@ export type Period = "MONTHLY" | "YEARLY";
 
 export function PeriodToggle({ period, setPeriod, save = "%20 indirim" }: { period: Period; setPeriod: (p: Period) => void; save?: string | null }) {
   return (
-    <div className="period-toggle" role="radiogroup" aria-label="Ödeme dönemi">
-      <button role="radio" aria-checked={period === "MONTHLY"} className={period === "MONTHLY" ? "active" : ""} onClick={() => setPeriod("MONTHLY")}>
-        Aylık
-      </button>
-      <button role="radio" aria-checked={period === "YEARLY"} className={period === "YEARLY" ? "active" : ""} onClick={() => setPeriod("YEARLY")}>
-        Yıllık {save && <span className="save">{save}</span>}
-      </button>
-    </div>
+    <Segmented
+      className="period-toggle"
+      label="Ödeme dönemi"
+      value={period}
+      onChange={setPeriod}
+      options={[
+        { value: "MONTHLY", label: "Aylık" },
+        { value: "YEARLY", label: <>Yıllık {save && <span className="save">{save}</span>}</> },
+      ]}
+    />
   );
 }
 

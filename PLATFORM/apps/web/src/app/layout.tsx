@@ -11,6 +11,7 @@ import { Providers } from "@/lib/store";
 import "./globals.css";
 import "./ai.css";
 import "./dark.css";
+import "./fluid.css";
 
 const sans = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-sans", display: "swap" });
 const serif = Instrument_Serif({ subsets: ["latin", "latin-ext"], weight: "400", style: "italic", variable: "--font-serif", display: "swap" });

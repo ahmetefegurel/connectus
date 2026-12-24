@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/store";
 import { Icon, type IconName } from "./icons";
+import { Sheet } from "./sheet";
 
 const SEEN_KEY = "th_onboarded_v1";
 const EVENT = "th:onboarding";
@@ -53,13 +54,6 @@ export function Onboarding() {
     if (!localStorage.getItem(SEEN_KEY)) setOpen(true);
   }, [loading, me, path]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
-
   const close = () => {
     localStorage.setItem(SEEN_KEY, "1");
     setOpen(false);
@@ -79,11 +73,9 @@ export function Onboarding() {
     }
   };
 
-  if (!open) return null;
-
   return (
-    <div className="ob-backdrop" role="dialog" aria-modal="true" aria-label="Al Götür nasıl çalışır" onClick={close}>
-      <div className="ob-card" onClick={(e) => e.stopPropagation()}>
+    <Sheet open={open} onClose={close} label="Al Götür nasıl çalışır" className="ob-sheet">
+      <div className="ob-card">
         <button className="ob-close" onClick={close} aria-label="Kapat">
           ×
         </button>
@@ -185,6 +177,6 @@ export function Onboarding() {
           </div>
         )}
       </div>
-    </div>
+    </Sheet>
   );
 }
