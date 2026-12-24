@@ -1,86 +1,40 @@
 /*
  * Gece modu: <html data-theme="dark">. Seçim localStorage "ag_theme" içinde, ilk boyamadan önce layout'taki betikle uygulanır.
- * Renklerin çoğu değişkenden geldiği için burada önce paleti çeviriyoruz; ardından elle yazılmış açık renkleri tek tek eziyoruz.
- * Bakır gradyanlı alanlar (AI kutuları, Altın Paket) zaten koyu; olduğu gibi kalır.
+ * Zemin nötr koyu gri; sarı aynı kalır, siyah yazılı sarı yüzeyler gece de siyah yazılıdır.
  */
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #110e0b;
-  --paper-2: #2c251f;
-  --stone: #221c17;
-  --line: #3e342b;
-  --line-2: #56493d;
-  --ink: #f1e9de;
-  --ink-2: #ddd2c4;
-  --ink-3: #ae9f8e;
+  --paper: #161819;
+  --paper-2: #2a2e30;
+  --stone: #1f2224;
+  --line: #34393b;
+  --line-2: #51585b;
+  --ink: #f2f4f3;
+  --ink-soft: #ffffff;
+  --ink-2: #ccd1cf;
+  --ink-3: #a0a7a5;
 
-  --copper: #d58353;
-  --copper-deep: #f0b48a;
-  --copper-tint: #34221a;
-  --copper-glow: #b77a52;
-  --buy: #b7613a;
-  --buy-hover: #c96f45;
-  --buy-press: #a3552f;
+  --copper: #ffc81a;
+  --copper-deep: #ffd75c;
+  --copper-ink: #161718;
+  --copper-tint: #38301a;
+  --copper-glow: #b98f0c;
+  --copper-gradient: #ffc81a;
 
-  --ok: #93b893;
-  --ok-tint: #1e2a20;
-  --warn: #dcaa70;
-  --warn-tint: #30241a;
-  --danger: #e6959a;
-  --danger-tint: #361d20;
-  --info: #9ab3d6;
-  --info-tint: #1a2331;
-  --money: #6cc28e;
-  --money-tint: #15281d;
-  --money-deep: #a3e0b9;
-
-  --logo-dark: #8a4527;
-  --logo-copper: #d0763f;
-  --logo-ink: #f1e9de;
-  --logo-accent: #d0763f;
-
-  --grain-soft: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 0.9  0 0 0 0 0.8  0 0 0 0.03 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  --sheen: linear-gradient(180deg, rgba(255, 240, 225, .035) 0%, rgba(255, 240, 225, 0) 46%);
-  --lift: inset 0 1px 0 rgba(255, 240, 225, .05), 0 1px 2px rgba(0, 0, 0, .3), 0 16px 32px -24px rgba(0, 0, 0, .7);
+  --ok: #83cfa3;
+  --ok-tint: #1a2f24;
+  --warn: #f0be62;
+  --warn-tint: #352a15;
+  --danger: #ff9d92;
+  --danger-tint: #3d1f1c;
+  --info: #9cc6e2;
+  --info-tint: #1b2c37;
+  --money: #6fce96;
+  --money-tint: #17301f;
+  --money-deep: #a6e6be;
 }
-
-/* Elle yazılmış açık renkler */
-html[data-theme="dark"] .eyebrow { color: var(--ink-3); }
-html[data-theme="dark"] :is(.card, .panel, .board, .org-hero, .plan, .rfq-quote):not(.copper) { border-color: var(--line); }
-html[data-theme="dark"] .product-card:hover { box-shadow: 0 24px 40px -26px rgba(0, 0, 0, .8); }
-html[data-theme="dark"] .dd-panel { box-shadow: 0 28px 60px -24px rgba(0, 0, 0, .8); }
-html[data-theme="dark"] .qf-check { background: var(--paper-2); }
-html[data-theme="dark"] .dd-btn.primary:hover { background: #fff; }
-html[data-theme="dark"] .cookie-bar { box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
-
-
-/* Kutular zeminden, form alanları kutudan ayrışsın (düşük özgüllük: arama/AI kutularının kendi şeffaf zemini korunur) */
-:where(html[data-theme="dark"]) :is(input, select, textarea) { background-color: var(--paper-2); border-color: var(--line-2); }
-html[data-theme="dark"] .trust-lines { color: var(--ink-2); }
-html[data-theme="dark"] .btn-primary:hover { background: #fff; border-color: #fff; }
 html[data-theme="dark"] :is(input, textarea)::placeholder { color: var(--ink-3); }
-
-/* Bakır alanların üstündeki krem kartlar krem kalır: içlerinde gündüz paleti geçerli (yazı koyu, okunur) */
-html[data-theme="dark"] :is(.add-big-opt, .add-cta-btn, .composer-hero, .template-qs .chip, .aimode-row .aimode-tab.active, .big-search, .rfq-cta-btn, .btn-light) {
-  --paper: #f1ece3; --paper-2: #e9e2d6; --stone: #f8f5ef; --line: #ddd4c6; --line-2: #cec6b9;
-  --ink: #1e1a17; --ink-2: #4a4038; --ink-3: #857a6d;
-  --copper: #a45630; --copper-deep: #5d2e1c; --copper-tint: #f3e3cf; --copper-glow: #eac18d;
-  color-scheme: light;
-}
-html[data-theme="dark"] .big-search input { color: var(--ink); }
-
-/* Sayfa zeminindeki beyaz yüzeyler koyulaşır */
-html[data-theme="dark"] .dash-link.active { background: linear-gradient(90deg, var(--copper-tint) 0%, #2a1d16 100%); }
-html[data-theme="dark"] :is(.field input, .rfq-affix, .vet-menu input) { background: var(--paper-2); color: var(--ink); }
-html[data-theme="dark"] .suggest { background: var(--stone); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .8); }
-html[data-theme="dark"] .ob-role:hover { background: var(--copper-tint); }
-html[data-theme="dark"] .compare-table tbody tr:nth-child(even) td { background: rgba(255, 240, 225, .03); }
-html[data-theme="dark"] :is(.rfq-fit-chips span, .import-live .bar-track) { background: rgba(255, 240, 225, .08); }
-html[data-theme="dark"] .way.on { box-shadow: inset 0 0 0 1px var(--ink), 0 18px 34px -26px rgba(0, 0, 0, .8); }
-
-/* Fotoğraflar gece biraz kısılsın */
-html[data-theme="dark"] :is(.cover img, .product-card img) { filter: brightness(.92); }
-
-/* Tema düğmesi */
-.theme-toggle { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 999px; border: 1px solid var(--line); background: var(--stone); color: var(--ink-2); cursor: pointer; transition: border-color 160ms, color 160ms, transform 220ms var(--ease-pop); flex-shrink: 0; }
-.theme-toggle:hover { border-color: var(--copper); color: var(--copper); transform: rotate(-12deg); }
+html[data-theme="dark"] :is(.cover img, .shelf-photo img, .hero-photo > img) { filter: brightness(.92); }
+/* Para ve durum renkleri gece açık tonda: üstündeki yazı koyu olur */
+html[data-theme="dark"] :is(.step-h.bad .step-n, .step-h.good .step-n, .field-state.good, .term-check, .btn-danger, .btn-ok, .btn-addr) { color: #161718; }
+html[data-theme="dark"] .btn-danger:hover { background: #ffb8b0; border-color: #ffb8b0; }

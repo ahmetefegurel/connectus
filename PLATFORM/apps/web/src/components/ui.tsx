@@ -11,7 +11,6 @@ import { ThemeToggle } from "./theme-toggle";
 import { Icon } from "./icons";
 import { Logo } from "./logo";
 import { TierBadge } from "./membership";
-import { openOnboarding } from "./onboarding";
 
 /** API sahte modelle (AI_PROVIDER=mock) çalışıyorsa görünür uyarı. */
 function AiModeBadge() {
@@ -63,14 +62,7 @@ export function Header() {
         <Link href={role === "PLATFORM" ? "/yonetim" : "/"} className="logo" aria-label="Al Götür ana sayfa">
           <Logo />
         </Link>
-        {role === "PLATFORM" ? (
-          <span className="ops-mark">Operasyon</span>
-        ) : (
-          <>
-            <AiModeBadge />
-            {mounted && <AiPanel />}
-          </>
-        )}
+        {role === "PLATFORM" && <span className="ops-mark">Operasyon</span>}
         {showSearch ? (
           <form
             className="search"
@@ -82,7 +74,7 @@ export function Header() {
               else router.push(t ? `/?q=${encodeURIComponent(t)}` : "/");
             }}
           >
-            <Icon name="search" size={17} style={{ color: "var(--ink-3)", flexShrink: 0, marginRight: 8 }} />
+            <Icon name="search" size={18} style={{ color: "var(--ink-3)", flexShrink: 0 }} />
             <input
               placeholder={sellerSearch ? "Alıcı taleplerinde ara: sandalye, menteşe, Ankara…" : "Ürün, kategori, şehir veya satıcı ara"}
               aria-label={sellerSearch ? "Alıcı taleplerinde ara" : "Ürün ara"}
@@ -97,6 +89,12 @@ export function Header() {
           <div style={{ flex: 1 }} />
         )}
         <nav className="nav">
+          {role !== "PLATFORM" && (
+            <span className="nav-ai">
+              <AiModeBadge />
+              {mounted && <AiPanel />}
+            </span>
+          )}
           <ThemeToggle />
           {!mounted ? null : role === "PLATFORM" ? (
             <>
@@ -116,13 +114,10 @@ export function Header() {
             </>
           ) : (
             <>
-              <button className="btn btn-ghost btn-sm" onClick={() => openOnboarding()}>
-                Nasıl çalışır?
-              </button>
               {cart}
               {nl("/giris", "Giriş")}
               <Link href="/kayit" className="btn btn-primary btn-sm">
-                Toptancı hesabı aç
+                Hesap aç
               </Link>
             </>
           )}
@@ -132,27 +127,14 @@ export function Header() {
   );
 }
 
-/** "Textured gradients" paletinden, ürün adına göre sabit seçilen kapaklar (fotoğraf yoksa). */
-const COVERS = [
-  "linear-gradient(165deg, #24150e, #5d2e1c 38%, #a45630 70%, #d38d5c)",
-  "linear-gradient(165deg, #1e1a17, #3a312a 40%, #685c50 75%, #a09486)",
-  "linear-gradient(165deg, #1a2b49, #486285 45%, #b2b4af 80%, #cda371)",
-  "linear-gradient(165deg, #10121e, #2d1827 35%, #7c2d32 70%, #c57b72)",
-  "linear-gradient(165deg, #08130f, #15342f 40%, #52664d 75%, #a5a46e)",
-  "linear-gradient(165deg, #0f1a30, #253952 40%, #61687b 72%, #b18886)",
-  "linear-gradient(165deg, #222836, #3a404e 40%, #747883 72%, #a19e99)",
-];
-
+/** Fotoğrafı olmayan ürün: düz çelik zemin üstünde adı */
 export function Thumb({ title, image, large, kicker, footer }: { title: string; image?: string; large?: boolean; kicker?: string; footer?: ReactNode }) {
-  let h = 0;
-  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return (
-    <div className={`cover ${large ? "cover-lg" : ""}`} style={{ background: COVERS[h % COVERS.length] }}>
+    <div className={`cover ${large ? "cover-lg" : ""}${image ? "" : " cover-none"}`}>
       {image && <img src={image} alt={title} />}
       {!image && (
         <div className="cover-top">
           <span>{kicker ?? "Hazır stok"}</span>
-          <span>TR</span>
         </div>
       )}
       {image ? <div /> : <div className="cover-title">{title.split(" ").slice(0, 3).join(" ")}</div>}

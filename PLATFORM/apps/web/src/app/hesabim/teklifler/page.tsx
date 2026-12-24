@@ -285,7 +285,7 @@ function RfqForm({ onCreated }: { onCreated: () => void }) {
       {done && (
         <div className="alert alert-ok">
           Talebiniz yayınlandı. AI uygun üreticileri sıraladı; satıcılar teklif verdikçe aşağıda göreceksiniz.{" "}
-          {createdId && <Link href={`/hesabim/teklifler/${createdId}`} style={{ fontWeight: 650, textDecoration: "underline" }}>Eşleşen üreticileri gör →</Link>}
+          {createdId && <Link href={`/hesabim/teklifler/${createdId}`} style={{ fontWeight: 650, textDecoration: "underline" }}>Eşleşen üreticileri gör</Link>}
         </div>
       )}
       <div>

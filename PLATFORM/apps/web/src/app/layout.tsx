@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { CookieNotice } from "@/components/cookie-notice";
 import { LegalFooter } from "@/components/legal";
@@ -11,10 +10,7 @@ import { Providers } from "@/lib/store";
 import "./globals.css";
 import "./ai.css";
 import "./dark.css";
-
-const sans = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-sans", display: "swap" });
-const serif = Instrument_Serif({ subsets: ["latin", "latin-ext"], weight: "400", style: "italic", variable: "--font-serif", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-mono", display: "swap" });
+import "./metre.css";
 
 export const metadata: Metadata = {
   title: "Al Götür — Üreticiden toptana B2B pazar yeri",
@@ -23,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="tr" className={`${sans.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="tr" suppressHydrationWarning>
       <head>
         {/* Gece modu: ilk boyamadan önce uygulanır */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />

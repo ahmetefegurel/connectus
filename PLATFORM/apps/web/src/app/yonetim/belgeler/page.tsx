@@ -80,7 +80,7 @@ export default function DocFraud() {
           <div className="row-between" style={{ marginTop: 10 }}>
             {d.source === "demo" ? <span className="subtle">Kurgusal demo kaydı.</span> : <span />}
             <Link href={`/yonetim/saticilar?id=${d.orgId}`} className="link-btn">
-              Satıcı dosyasını aç →
+              Satıcı dosyasını aç
             </Link>
           </div>
         </details>

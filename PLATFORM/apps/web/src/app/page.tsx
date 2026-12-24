@@ -1,13 +1,14 @@
 "use client";
 
-import { formatTL } from "@tedarikhub/shared";
+import { formatTL, packNoun } from "@tedarikhub/shared";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Icon, SECTOR_ICON, type IconName } from "@/components/icons";
 import { openOnboarding } from "@/components/onboarding";
-import { ErrorBox, packLabel, SellerBadges, Thumb } from "@/components/ui";
-import { BuyerTierBadge } from "@/components/membership";
+import { BuyerTierBadge, TierBadge } from "@/components/membership";
+import { Tape, type Tier } from "@/components/tape";
+import { ErrorBox, packLabel, Thumb } from "@/components/ui";
 import { api, errMsg } from "@/lib/api";
 import { useAuth, useCart } from "@/lib/store";
 
@@ -47,8 +48,8 @@ const HOT = ["ahşap sandalye", "ofis koltuğu", "yaylı yatak", "menteşe", "su
 
 type Mode = "urun" | "uretici";
 const MODES: { k: Mode; label: string; placeholder: string }[] = [
-  { k: "urun", label: "Ürün bul", placeholder: "Ürün, kategori, şehir veya satıcı: “sandalye İnegöl”, “sunta vidası”" },
-  { k: "uretici", label: "Üretici bul", placeholder: "Doğrulanmış üreticilerde ara: “koltuk”, “yatak”, “menteşe”" },
+  { k: "urun", label: "Ürün bul", placeholder: "Ürün, kategori, şehir veya satıcı ara" },
+  { k: "uretici", label: "Üretici bul", placeholder: "Doğrulanmış üreticilerde ara" },
 ];
 
 function SearchBlock({ compact }: { compact: boolean }) {
@@ -136,7 +137,7 @@ function SearchBlock({ compact }: { compact: boolean }) {
                 </Link>
               ))}
               <button type="submit" className="suggest-all">
-                “{text.trim()}” için tüm sonuçları gör →
+                “{text.trim()}” için tüm sonuçları gör
               </button>
             </div>
           )}
@@ -151,7 +152,7 @@ function SearchBlock({ compact }: { compact: boolean }) {
       </div>
       {!compact && (
         <div className="hot-words">
-          <span className="eyebrow">Sık arananlar</span>
+          <span>Sık arananlar</span>
           {HOT.map((h) => (
             <button key={h} onClick={() => router.push(`/?q=${encodeURIComponent(h)}`)}>
               {h}
@@ -163,50 +164,183 @@ function SearchBlock({ compact }: { compact: boolean }) {
   );
 }
 
-/* ───────────────────────── Ana sayfa blokları ───────────────────────── */
+/* ───────────────────────── Açılış: çek, ucuzlasın ───────────────────────── */
 
-function CategoryPanel({ sectors, cats }: { sectors: { sector: string; count: number; cats: number }[]; cats: { slug: string; name: string; sector: string; productCount?: number }[] }) {
-  const total = sectors.reduce((a, x) => a + x.count, 0);
+interface HeroProduct {
+  id: string;
+  title: string;
+  unit: string;
+  packType: string;
+  packName: string | null;
+  piecesPerPack: number;
+  vatIncluded: boolean;
+  images: string[];
+  tiers: Tier[];
+  seller: { legalName: string; city: string };
+}
+const HERO_QUERIES = ["berjer", "döner tablalı mobilya tekeri", "ahşap kafe sandalyesi", "kurbağacık anahtar"];
+
+function Hero() {
+  const [items, setItems] = useState<HeroProduct[]>([]);
+  const [sel, setSel] = useState(0);
+  const [packs, setPacks] = useState(0);
+  const touched = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all(
+      HERO_QUERIES.map((q) =>
+        api<ListResult>(`/products?pageSize=1&q=${encodeURIComponent(q)}`)
+          .then((r) => (r.items[0] ? api<HeroProduct>(`/products/${r.items[0].id}`) : null))
+          .catch(() => null),
+      ),
+    ).then((list) => live && setItems(list.filter((p): p is HeroProduct => !!p && p.images.length > 0 && p.tiers.length > 1)));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const p = items[sel];
+  const tiers = p ? [...p.tiers].sort((a, b) => a.minPacks - b.minPacks) : [];
+  // Ürün gelince metre bir kez ikinci kademeye kadar çekilir
+  useEffect(() => {
+    if (!tiers.length) return;
+    if (touched.current) return setPacks(tiers[1]!.minPacks);
+    setPacks(tiers[0]!.minPacks);
+    const t = setTimeout(() => !touched.current && setPacks(tiers[1]!.minPacks), 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p?.id]);
+
+  const pack = p ? packNoun(p) : "koli";
+  const now = tiers.length ? [...tiers].reverse().find((t) => packs >= t.minPacks) ?? tiers[0]! : null;
+  const off = now && tiers[0] ? Math.round((1 - now.unitPrice / tiers[0].unitPrice) * 100) : 0;
+
   return (
-    <div className="panel cat-panel">
-      <h3>
-        Tüm kategoriler <span className="subtle num">{total ? `${total} ürün` : ""}</span>
-      </h3>
-      <ul>
-        {sectors.map(({ sector: sc, count: n, cats: k }) => (
-          <li key={sc}>
-            <Link href={`/?sector=${encodeURIComponent(sc)}#katalog`} title={`${k} kategori`} className="cat-sector">
-              <Icon name={SECTOR_ICON[sc] ?? "box"} size={18} />
-              <span>{sc}</span>
-              {n ? <em className="num">{n}</em> : null}
-            </Link>
-            <ul className="cat-sub">
-              {cats
-                .filter((c) => c.sector === sc && (c.productCount ?? 0) > 0)
-                .map((c) => (
-                  <li key={c.slug}>
-                    <Link href={`/?sector=${encodeURIComponent(sc)}&category=${c.slug}#katalog`}>
-                      <span>{c.name}</span>
-                      <em className="num">{c.productCount}</em>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <section className="hero-shelf bleed">
+      <div className="hero-in">
+        <div className="hero-copy">
+          <h1>Çok al, ucuza götür.</h1>
+          <p>Mobilya ve hırdavatı doğrulanmış üretici ve toptancıdan koliyle al. Miktar arttıkça birim fiyat düşer.</p>
+          <SearchBlock compact={false} />
+        </div>
+        <div className="hero-photo">
+          {p ? <img key={p.id} src={p.images[0]} alt={p.title} /> : <span className="skeleton" />}
+          <div className="hero-picks" role="group" aria-label="Metredeki ürün">
+            {items.map((x, i) => (
+              <button
+                key={x.id}
+                type="button"
+                className={i === sel ? "on" : ""}
+                aria-pressed={i === sel}
+                aria-label={x.title}
+                onClick={() => {
+                  touched.current = true;
+                  setSel(i);
+                }}
+              >
+                <img src={x.images[0]} alt="" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="hero-tape">
+        <div className="hero-read">
+          {p && now ? (
+            <>
+              <div className="hero-read-price">
+                <strong className="num">{formatTL(now.unitPrice)}</strong>
+                <span>
+                  {p.unit} fiyatı {p.vatIncluded ? "KDV dahil" : "+ KDV"}
+                </span>
+              </div>
+              <div className="hero-read-what">
+                <Link href={`/urun/${p.id}`}>{p.title}</Link>
+                <span className="num">
+                  {packs} {pack} alırsan{off > 0 ? `, ilk kademeye göre %${off} ucuz` : ""}
+                </span>
+              </div>
+            </>
+          ) : (
+            <span className="skeleton hero-read-wait" />
+          )}
+        </div>
+        {p && (
+          <Tape
+            key={p.id}
+            tiers={tiers}
+            value={packs}
+            pack={pack}
+            label={`${p.title}: ${pack} sayısı`}
+            onChange={(n) => {
+              touched.current = true;
+              setPacks(n);
+            }}
+          />
+        )}
+      </div>
+    </section>
   );
 }
 
-const GROUPS: { title: string; tag: string; href: string; query: string }[] = [
-  { title: "Nalbur rafı", tag: "Hırdavat", href: `/?sector=${encodeURIComponent("Hırdavat")}`, query: `sector=${encodeURIComponent("Hırdavat")}` },
-  { title: "Tek adetten başla", tag: "Tek adet", href: "/?dropship=1", query: "dropship=1" },
-  { title: "Numune iste, sonra al", tag: "Numune", href: "/?sample=1", query: "sample=1" },
-  { title: "Fabrikadan direkt", tag: "Üretici", href: "/?manufacturerOnly=1", query: "manufacturerOnly=true" },
+/* ───────────────────────── Ana sayfa blokları ───────────────────────── */
+
+type Cat = { slug: string; name: string; sector: string; productCount?: number };
+
+function CategoryWall({ sectors, cats }: { sectors: { sector: string; count: number }[]; cats: Cat[] }) {
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const names = sectors.map((s) => `${s.sector}:${Math.ceil(s.count / 60)}`).join("|");
+  // Her kategoriye kendi ürünlerinden bir fotoğraf
+  useEffect(() => {
+    if (!names) return;
+    const pages = names.split("|").flatMap((n) => {
+      const [sector, count] = n.split(":");
+      return Array.from({ length: Number(count) }, (_, i) => `/products?pageSize=60&page=${i + 1}&sector=${encodeURIComponent(sector!)}`);
+    });
+    Promise.all(pages.map((u) => api<ListResult>(u).catch(() => ({ items: [] as ListItem[], total: 0 })))).then((lists) => {
+      const map: Record<string, string> = {};
+      for (const i of lists.flatMap((l) => l.items)) if (i.images[0] && !Object.values(map).includes(i.images[0])) map[i.category.name] ??= i.images[0];
+      setPhotos(map);
+    });
+  }, [names]);
+  return (
+    <section className="wall">
+      {sectors.map((s) => (
+        <div key={s.sector} className="wall-row">
+          <div className="wall-head">
+            <h2>
+              <Link href={`/?sector=${encodeURIComponent(s.sector)}#katalog`}>{s.sector}</Link>
+            </h2>
+            <span className="num">{s.count} ürün</span>
+          </div>
+          <ul className="wall-list">
+            {cats
+              .filter((c) => c.sector === s.sector && (c.productCount ?? 0) > 0)
+              .map((c) => (
+                <li key={c.slug}>
+                  <Link href={`/?sector=${encodeURIComponent(s.sector)}&category=${c.slug}#katalog`}>
+                    <span className="wall-photo">{photos[c.name] && <img src={photos[c.name]} alt="" loading="lazy" />}</span>
+                    <span className="wall-name">{c.name}</span>
+                    <span className="wall-n num">{c.productCount}</span>
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+const GROUPS: { title: string; note: string; href: string; query: string }[] = [
+  { title: "Nalbur rafı", note: "Hırdavat", href: `/?sector=${encodeURIComponent("Hırdavat")}`, query: `sector=${encodeURIComponent("Hırdavat")}` },
+  { title: "Tek adetten başla", note: "Koli şartı yok", href: "/?dropship=1", query: "dropship=1" },
+  { title: "Numune iste, sonra al", note: "Önce tek parça dene", href: "/?sample=1", query: "sample=1" },
+  { title: "Fabrikadan direkt", note: "Üreticinin kendisi", href: "/?manufacturerOnly=1", query: "manufacturerOnly=true" },
 ];
 
-function DealsPanel() {
+function WeekShelf() {
   const [groups, setGroups] = useState<ListItem[][] | null>(null);
   useEffect(() => {
     // Her kutu farklı ürün ve mümkünse farklı kategori göstersin; seçim güne göre döner
@@ -230,46 +364,44 @@ function DealsPanel() {
       .catch(() => setGroups([]));
   }, []);
   return (
-    <div className="panel deals">
-      <div className="row-between">
-        <h3 style={{ margin: 0 }}>
-          Bu hafta <span className="serif" style={{ color: "var(--copper)" }}>öne çıkanlar</span>
-        </h3>
-        <Link href="#katalog" className="subtle">
-          Tümü →
-        </Link>
+    <section>
+      <div className="sec-head">
+        <h2>Bu hafta öne çıkanlar</h2>
+        <Link href="#katalog">Tüm katalog</Link>
       </div>
-      <div className="deal-grid">
+      <div className="week">
         {GROUPS.map((g, gi) => (
-          <div key={g.title} className="deal">
-            <Link href={g.href} className="deal-head">
-              <Icon name="bolt" size={14} style={{ color: "var(--copper)" }} />
+          <div key={g.title} className="week-bay">
+            <Link href={g.href} className="week-head">
               <strong>{g.title}</strong>
-              <span className="badge badge-brand">{g.tag}</span>
+              <span>{g.note}</span>
             </Link>
-            <div className="deal-items">
-              {(groups?.[gi] ?? [null, null]).map((p, i) =>
+            <div className="week-items">
+              {(groups ? (groups[gi] ?? []) : [null, null]).map((p, i) =>
                 p ? (
-                  <Link key={p.id} href={`/urun/${p.id}`} className="deal-item" title={p.title}>
-                    <img src={p.images[0]} alt={p.title} loading="lazy" />
-                    <span className="price-tag num">
+                  <Link key={p.id} href={`/urun/${p.id}`} title={p.title}>
+                    <span className="shelf-photo">
+                      <img src={p.images[0]} alt={p.title} loading="lazy" />
+                    </span>
+                    <span className="shelf-rail" aria-hidden />
+                    <span className="price-plate num">
                       {formatTL(p.minUnitPrice)}
                       <small>/{p.unit}</small>
                     </span>
                   </Link>
                 ) : (
-                  <span key={i} className="deal-item skeleton" />
+                  <span key={i} className="skeleton" />
                 ),
               )}
             </div>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
-function UserCard() {
+function UserStrip() {
   const { me } = useAuth();
   const { lines } = useCart();
   const [mounted, setMounted] = useState(false);
@@ -278,79 +410,57 @@ function UserCard() {
     setMounted(true);
     api<{ products: number; verifiedSellers: number }>("/catalog/stats").then(setStats).catch(() => setStats(null));
   }, []);
-  if (!mounted) return <div className="panel user-card" />;
+  if (!mounted) return <div className="ustrip" />;
 
   if (!me)
     return (
-      <div className="panel user-card">
-        <span className="eyebrow">Hoş geldiniz</span>
-        <h3 style={{ margin: "6px 0 4px", fontSize: 20 }}>
-          Toptan alım, <span className="serif">üreticiden</span>.
-        </h3>
-        <ul className="benefits">
-          <li><Icon name="factory" size={16} /> {stats ? `${stats.verifiedSellers} doğrulanmış üretici ve toptancı` : "Doğrulanmış üretici ve toptancı"}</li>
-          <li><Icon name="shield" size={16} /> Ödeme, teslim onayınızdan sonra satıcıya geçer</li>
-          <li><Icon name="spark" size={16} /> AI ajan sepetini hazırlar</li>
-        </ul>
-        <Link href="/giris" className="btn btn-primary btn-block">
-          Giriş yap
-        </Link>
-        <div className="row" style={{ gap: 8, marginTop: 8 }}>
-          <Link href="/kayit" className="btn btn-sm" style={{ flex: 1, justifyContent: "center" }}>
-            Hesap aç
-          </Link>
-          <button className="btn btn-sm btn-ghost" style={{ flex: 1 }} onClick={() => openOnboarding()}>
-            Nasıl çalışır?
-          </button>
+      <div className="ustrip">
+        <p>
+          <strong>{stats ? `${stats.verifiedSellers} doğrulanmış satıcı, ${stats.products} ürün.` : "Doğrulanmış üretici ve toptancılar."}</strong> Sipariş vermek için ücretsiz hesap aç.
+        </p>
+        <div className="ustrip-links">
+          <Link href="/giris" className="btn btn-primary btn-sm">Giriş yap</Link>
+          <Link href="/kayit" className="btn btn-sm">Hesap aç</Link>
+          <button className="btn btn-ghost btn-sm" onClick={() => openOnboarding()}>Nasıl çalışır?</button>
+          <Link href="/uyelik" className="btn btn-ghost btn-sm">Satıcı paketleri</Link>
         </div>
-        <Link href="/uyelik" className="subtle" style={{ textAlign: "center", marginTop: 10, fontSize: 13 }}>
-          Satıcı mısın? Paketleri gör →
-        </Link>
       </div>
     );
 
   if (me.org.type === "SELLER")
     return (
-      <div className="panel user-card">
-        <span className="eyebrow">Satıcı görünümü</span>
-        <h3 style={{ margin: "6px 0 10px", fontSize: 20 }}>{me.org.legalName}</h3>
-        <p className="muted">Bu sayfa alıcıların gördüğü vitrin. Siparişler, ürünler ve finans Firmam’da; alıcı talepleri solda.</p>
-        <Link href="/satici" className="btn btn-primary btn-block">
-          Firmam’a git
-        </Link>
-
+      <div className="ustrip">
+        <p>
+          <strong>Burası alıcıların gördüğü vitrin.</strong> Siparişler, ürünler ve finans Firmam sayfasında.
+        </p>
+        <div className="ustrip-links">
+          <Link href="/satici" className="btn btn-primary btn-sm">Firmam’a git</Link>
+        </div>
       </div>
     );
 
   const first = (me.user?.fullName ?? me.org.legalName).split(" ")[0];
-  const tier = me.org.membershipTier;
   const quick: { href: string; icon: IconName; label: string; n?: number }[] = [
     { href: "/hesabim/teklifler", icon: "quote", label: "Taleplerim" },
     { href: "/hesabim/siparisler", icon: "box", label: "Siparişlerim" },
     { href: "/hesabim/favoriler", icon: "heart", label: "Favoriler" },
     { href: "/sepet", icon: "cart", label: "Sepet", n: lines.length },
+    { href: "/hesabim", icon: "store", label: "Firmam" },
   ];
   return (
-    <div className="panel user-card">
-      <div className="row-between" style={{ gap: 6 }}>
-        <span className="eyebrow">Alıcı hesabı</span>
-        <BuyerTierBadge tier={tier} />
-      </div>
-      <h3 style={{ margin: "6px 0 12px", fontSize: 20 }}>
-        İyi günler, <span className="serif">{first}</span>
-      </h3>
-      <div className="quick-grid">
+    <div className="ustrip">
+      <p>
+        <strong>İyi günler, {first}.</strong> <BuyerTierBadge tier={me.org.membershipTier} />
+      </p>
+      <nav className="ustrip-links" aria-label="Kısayollar">
         {quick.map((x) => (
-          <Link key={x.href} href={x.href} className="quick">
-            <Icon name={x.icon} size={20} />
-            <span>{x.label}</span>
+          <Link key={x.href} href={x.href} className="ustrip-link">
+            <Icon name={x.icon} size={18} />
+            {x.label}
             {!!x.n && <em className="cart-pill num">{x.n}</em>}
           </Link>
         ))}
-      </div>
-      <Link href="/hesabim" className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 10 }}>
-        Firmam →
-      </Link>
+      </nav>
     </div>
   );
 }
@@ -362,55 +472,18 @@ const QUICK_FILTERS: { k: "sample" | "dropship" | "manufacturerOnly"; icon: Icon
   { k: "manufacturerOnly", icon: "factory", title: "Doğrulanmış üreticiler", text: "Saha ekibiyle kontrol edildi" },
 ];
 
-function FilterStrip() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const toggle = (k: string) => {
-    const sp = new URLSearchParams(params.toString());
-    if (sp.get(k) === "1") sp.delete(k);
-    else sp.set(k, "1");
-    sp.delete("p");
-    router.push(sp.size ? `/?${sp}#katalog` : "/");
-  };
-  return (
-    <div className="quick-filters" role="group" aria-label="Hızlı filtreler">
-      <div className="qf-label">
-        <Icon name="sliders" size={18} />
-        <span>
-          <strong>Hızlı filtre</strong>
-          <small>Bas, katalog süzülsün</small>
-        </span>
-      </div>
-      {QUICK_FILTERS.map((f) => {
-        const on = params.get(f.k) === "1";
-        return (
-          <button key={f.k} type="button" className={`qf${on ? " on" : ""}`} aria-pressed={on} onClick={() => toggle(f.k)}>
-            <span className="qf-check" aria-hidden>{on ? <Icon name="check" size={14} /> : null}</span>
-            <span className="service-icon"><Icon name={f.icon} size={20} /></span>
-            <span>
-              <strong>{f.title}</strong>
-              <small>{f.text}</small>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /** Teklif talebi: aradığını bulamayan alıcı için ana yol */
-function RfqCta() {
+function RfqBand() {
   const { me } = useAuth();
   const href = me ? "/hesabim/teklifler" : "/giris";
   return (
-    <Link href={href} className="copper rfq-cta">
-      <span className="eyebrow">Teklif talebi</span>
-      <strong>Aradığını bulamadın mı?</strong>
-      <span>Miktarı ve hedef fiyatı yaz, satıcılar geri teklif versin.</span>
-      <span className="rfq-cta-btn">
-        Teklif talebi aç <Icon name="arrow" size={16} />
-      </span>
-    </Link>
+    <section className="rfq-band">
+      <h2>Aradığını bulamadın mı?</h2>
+      <p>Miktarı ve hedef fiyatı yaz, satıcılar sana teklif versin. Fiyat ve süreye göre karşılaştırıp seç.</p>
+      <Link href={href} className="btn btn-primary btn-lg">
+        Teklif talebi aç
+      </Link>
+    </section>
   );
 }
 
@@ -421,29 +494,99 @@ const EXAMPLES = [
   "Ofis kurulumu: 30 ergonomik ofis koltuğu, üretici olsun",
 ];
 
-function AgentBanner() {
+function AgentBoard() {
   const router = useRouter();
+  const [text, setText] = useState("");
+  const ask = (t: string) => router.push(t.trim() ? `/ajan?q=${encodeURIComponent(t.trim())}` : "/ajan");
   return (
-    <section className="copper agent-banner" id="odeme">
-      <div>
-        <div className="eyebrow">AI tedarik ajanı</div>
-        <h2>
-          İhtiyacını yaz, <span className="serif">sepetin</span> hazır gelsin.
-        </h2>
-        <p>Ajan kataloğu arar, kademe fiyatını ve minimumu fiyat motoruyla hesaplar, bütçene uyan sepeti önerir.</p>
-        <div className="suggestions">
-          {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" className="suggestion" onClick={() => router.push(`/ajan?q=${encodeURIComponent(ex)}`)}>
-              {ex}
+    <section className="peg bleed">
+      <div className="peg-in">
+        <div className="peg-copy">
+          <h2>İhtiyacını yaz, sepeti ajan hazırlasın.</h2>
+          <p>Kataloğu tarar, kademe fiyatını ve en az siparişi hesaplar, bütçene uyan sepeti önerir. Son kararı sen verirsin.</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              ask(text);
+            }}
+          >
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ne lazım, kaç tane, bütçen ne?" aria-label="Ajana ihtiyacını yaz" />
+            <button className="btn btn-accent" type="submit">
+              Ajana sor
             </button>
-          ))}
+          </form>
         </div>
-      </div>
-      <div className="hero-meta">
-        <div><strong>Gizli kesinti yok</strong>tüm bedeller ödemeden önce açıkça görünür</div>
-        <div><strong className="num">48–72 sa</strong>teslim sonrası onay süresi</div>
+        <ul className="slips" aria-label="Örnek istekler">
+          {EXAMPLES.map((ex) => (
+            <li key={ex}>
+              <button type="button" onClick={() => ask(ex)}>
+                {ex}
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
+  );
+}
+
+const PAY_STEPS: { icon: IconName; title: string; text: string }[] = [
+  { icon: "card", title: "Öde", text: "Kartla ya da havaleyle. Tüm bedeller ödemeden önce açıkça görünür." },
+  { icon: "lock", title: "Para bekler", text: "Tutar lisanslı ödeme kuruluşunda bloke durur, satıcıya geçmez." },
+  { icon: "truck", title: "Mal gelir", text: "Satıcı kargolar. Teslim sonrası kontrol için 48–72 saatin olur." },
+  { icon: "check", title: "Onayla", text: "“Teslim aldım” dersin, para satıcıya geçer. Sorun varsa itiraz edersin." },
+];
+
+function PaySteps() {
+  return (
+    <section id="odeme" className="paysteps">
+      <h2>Paran, malı teslim alana kadar bekler.</h2>
+      <ol>
+        {PAY_STEPS.map((s) => (
+          <li key={s.title}>
+            <Icon name={s.icon} size={24} />
+            <strong>{s.title}</strong>
+            <span>{s.text}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Raftaki ürün: fotoğraf rafta durur, altında fiyat etiketi */
+function ShelfCard({ p }: { p: ListItem }) {
+  return (
+    <Link href={`/urun/${p.id}`} className="shelf-card">
+      <span className="shelf-photo">
+        <Thumb title={p.title} image={p.images[0]} kicker={p.category.sector} />
+      </span>
+      <span className="shelf-rail" aria-hidden />
+      <span className="shelf-label">
+        <span className="shelf-price">
+          <strong className="num">{formatTL(p.minUnitPrice)}</strong>
+          <small>
+            /{p.unit} {p.vatIncluded ? "KDV dahil" : "+ KDV"}
+          </small>
+        </span>
+        <span className="shelf-title">{p.title}</span>
+        <span className="shelf-pack num">
+          {packLabel(p)}, en az {p.moqPacks}
+        </span>
+        <span className="shelf-seller">
+          <Icon name="shield" size={14} />
+          <span>
+            {p.seller.legalName}, {p.seller.city}
+          </span>
+        </span>
+        <span className="shelf-tags">
+          <TierBadge tier={p.seller.membershipTier} />
+          {(p.seller.manufacturerBadge || p.seller.sellerKind === "MANUFACTURER") && <span className="badge">Üretici</span>}
+          {p.sampleAvailable && <span className="badge">Numune</span>}
+          {p.dropshipAvailable && <span className="badge">Tek adet</span>}
+        </span>
+      </span>
+    </Link>
   );
 }
 
@@ -462,7 +605,7 @@ function Catalog() {
   const dropship = params.get("dropship") === "1";
   const page = Math.max(1, Number(params.get("p") ?? 1) || 1);
   const filtered = !!(q || category || sector || manufacturerOnly || sample || dropship);
-  const [menu, setMenu] = useState<"cat" | "filter" | null>(null);
+  const [menu, setMenu] = useState<"cat" | null>(null);
   const { me } = useAuth();
   const [cats, setCats] = useState<{ slug: string; name: string; sector: string; productCount?: number }[]>([]);
   const [data, setData] = useState<ListResult | null>(null);
@@ -509,44 +652,30 @@ function Catalog() {
   const activeFilters = [
     q && { k: "q", label: `“${q}”` },
     sector && { k: "sector", label: catName ? `${sector} › ${catName}` : sector },
-    manufacturerOnly && { k: "manufacturerOnly", label: "Doğrulanmış üreticiler" },
-    sample && { k: "sample", label: "Numune istenebilirler" },
-    dropship && { k: "dropship", label: "Tek adetler" },
   ].filter(Boolean) as { k: string; label: string }[];
 
   return (
-    <div className="stack-lg">
-      <SearchBlock compact={filtered} />
-
-      {!filtered && (
+    <div className={filtered ? "stack-lg" : "home"}>
+      {filtered ? (
+        <SearchBlock compact />
+      ) : (
         <>
-          <AgentBanner />
-          <div className="home-top">
-            <CategoryPanel sectors={sectorStats} cats={cats} />
-            <DealsPanel />
-            <div className="home-side">
-              <UserCard />
-              {me?.org.type !== "SELLER" && <RfqCta />}
-            </div>
-          </div>
-          <FilterStrip />
+          <Hero />
+          <UserStrip />
+          <CategoryWall sectors={sectorStats} cats={cats} />
+          <WeekShelf />
+          <AgentBoard />
+          <PaySteps />
+          {me?.org.type !== "SELLER" && <RfqBand />}
         </>
       )}
 
       <div id="katalog">
         <div className="row-between" style={{ margin: "4px 0 14px", alignItems: "baseline" }}>
           <h2 style={{ margin: 0 }}>
-            {filtered ? (
-              <>
-                Sonuçlar <span className="serif">{sector || (q ? `“${q}”` : "")}</span>
-              </>
-            ) : (
-              <>
-                Katalog <span className="serif">bu hafta</span>
-              </>
-            )}
+            {!filtered ? "Katalog" : q ? `“${q}” için sonuçlar` : (catName ?? (sector || "Sonuçlar"))}
           </h2>
-          <span className="eyebrow num">{data ? `${data.total} ürün` : "Yükleniyor"}</span>
+          <span className="subtle num">{data ? `${data.total} ürün` : "Yükleniyor"}</span>
         </div>
         <div className="cat-toolbar">
           <div className="dd">
@@ -580,30 +709,16 @@ function Catalog() {
               </div>
             )}
           </div>
-          <div className="dd">
-            <button type="button" className={`dd-btn${menu === "filter" ? " open" : ""}`} onClick={() => setMenu(menu === "filter" ? null : "filter")} aria-expanded={menu === "filter"}>
-              <Icon name="sliders" size={17} />
-              <span>Filtre ekle</span>
-              {[sample, dropship, manufacturerOnly].filter(Boolean).length > 0 && <span className="dd-count num">{[sample, dropship, manufacturerOnly].filter(Boolean).length}</span>}
-              <Icon name="chevron" size={15} />
-            </button>
-            {menu === "filter" && (
-              <div className="dd-panel dd-filters" role="menu">
-                {QUICK_FILTERS.map((f) => {
-                  const on = params.get(f.k) === "1";
-                  return (
-                    <button key={f.k} type="button" className={`dd-filter${on ? " on" : ""}`} onClick={() => nav({ [f.k]: on ? null : "1" })} aria-pressed={on}>
-                      <span className="qf-check" aria-hidden>{on ? <Icon name="check" size={13} /> : null}</span>
-                      <Icon name={f.icon} size={17} />
-                      <span>
-                        <strong>{f.title}</strong>
-                        <small>{f.text}</small>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+          <div className="qf-set" role="group" aria-label="Hızlı filtreler">
+            {QUICK_FILTERS.map((f) => {
+              const on = params.get(f.k) === "1";
+              return (
+                <button key={f.k} type="button" className={`qf${on ? " on" : ""}`} onClick={() => nav({ [f.k]: on ? null : "1" })} aria-pressed={on} title={f.text}>
+                  <Icon name={on ? "check" : f.icon} size={17} />
+                  {f.title}
+                </button>
+              );
+            })}
           </div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {activeFilters.map((f) => (
@@ -649,32 +764,9 @@ function Catalog() {
         </div>
       )}
 
-      <div className="product-grid">
-        {data?.items.map((p) => (
-          <Link key={p.id} href={`/urun/${p.id}`} className="product-card">
-            <Thumb title={p.title} image={p.images[0]} kicker={p.category.sector} />
-            <div>
-              <div className="title">{p.title}</div>
-              <div className="subtle" style={{ marginTop: 2 }}>
-                {p.seller.legalName} · {p.seller.city}
-              </div>
-            </div>
-            <div className="meta">
-              <span>
-                <span className="price num" style={{ fontSize: 19 }}>{formatTL(p.minUnitPrice)}</span>
-                <span className="subtle"> /{p.unit} {p.vatIncluded ? "KDV dahil" : "+KDV"}</span>
-              </span>
-            </div>
-            <div className="subtle mono" style={{ fontSize: 11.5 }}>
-              {packLabel(p)} · min {p.moqPacks}
-            </div>
-            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-              <SellerBadges seller={p.seller} />
-              {p.sampleAvailable && <span className="badge">Numune</span>}
-              {p.dropshipAvailable && <span className="badge">Tek adet</span>}
-            </div>
-          </Link>
-        ))}
+      <div className="shelf-grid">
+        {!data && !error && Array.from({ length: 8 }, (_, i) => <span key={i} className="skeleton shelf-wait" />)}
+        {data?.items.map((p) => <ShelfCard key={p.id} p={p} />)}
       </div>
       {data && pages > 1 && (
         <nav className="pager" aria-label="Sayfalar">

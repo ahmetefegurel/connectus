@@ -89,7 +89,7 @@ export default function SellerTransactions() {
             <div className="row-between" style={{ padding: "12px 22px" }}>
               <button className="btn btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>← Önceki sayfa</button>
               <span className="subtle num">{page} / {pages}</span>
-              <button className="btn btn-sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sonraki sayfa →</button>
+              <button className="btn btn-sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>Sonraki sayfa</button>
             </div>
           )}
         </div>
